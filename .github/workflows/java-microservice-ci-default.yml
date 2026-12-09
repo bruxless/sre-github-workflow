@@ -106,6 +106,8 @@ jobs:
       # Setup helm
       - name: Set up helm
         uses: azure/setup-helm@v5
+        with:
+          version: v3.22.1
 
       # Cache Sonarcloud packages
       - name: Cache SonarCloud packages
