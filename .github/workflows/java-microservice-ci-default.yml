@@ -97,7 +97,7 @@ jobs:
 
       # Setup Java
       - name: Set up JDK ${{ inputs.java_distribution }}/${{ inputs.java_version }}
-        uses: actions/setup-java@v6.3.0
+        uses: actions/setup-java@v6.1.0
         with:
           java-version: ${{ inputs.java_version }}
           distribution: ${{ inputs.java_distribution }}
@@ -126,7 +126,7 @@ jobs:
       # Slack message start
       - name: Slack - ci - started
         id: slack
-        uses: slackapi/slack-github-action@v4.1.0
+        uses: slackapi/slack-github-action@v4.0.0
         with:
           method: chat.postMessage
           token: ${{ secrets.SLACK_BOT_TOKEN }}
@@ -325,7 +325,7 @@ jobs:
 
       # Docker SBOM
       - name: Generate sbom docker db
-        uses: anchore/sbom-action@v0.24.4
+        uses: anchore/sbom-action@v0.24.3
         if: ${{ inputs.enable_database_docker }}
         with:
           image: docker.io/bruxless/${{ inputs.project_name }}-db:${{ steps.get_version.outputs.project_version }}
@@ -341,7 +341,7 @@ jobs:
           path: ${{github.workspace}}/target/docker-sbom-${{ inputs.project_name }}-db.json
 
       - name: Generate sbom docker service
-        uses: anchore/sbom-action@v0.24.4
+        uses: anchore/sbom-action@v0.24.3
         with:
           image: docker.io/bruxless/${{ inputs.project_name }}-service:${{ steps.get_version.outputs.project_version }}
           format: cyclonedx-json
@@ -471,7 +471,7 @@ jobs:
 
       # Aws login if master, develop or release branches
       - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v6.3.2
+        uses: aws-actions/configure-aws-credentials@v6.3.0
         if: |
           contains(github.ref, 'refs/heads/main') ||
           contains(github.ref, 'refs/heads/develop') ||
@@ -509,12 +509,12 @@ jobs:
           contains(github.ref, 'refs/heads/develop')
         run: |
           aws ecr get-login-password --region ${{ inputs.aws_region }} | helm registry login --username AWS --password-stdin ${{ inputs.ecr_url }}
-          helm push ${{ inputs.project_name }}-service/target/helm/${{ inputs.project_name }}-${{ steps.get_version.outputs.project_version }}.tgz oci://${{ inputs.ecr_url }}/
+          helm push ${{ inputs.project_name }}-service/target/helm/${{ inputs.project_name }}-${{ steps.get_version.outputs.project_version }}.tgz oci://${{ inputs.ecr_url }}
 
       # Slack message if succeed
       - name: Slack - ci - succeed
         if: success()
-        uses: slackapi/slack-github-action@v4.1.0
+        uses: slackapi/slack-github-action@v4.0.0
         with:
           method: chat.update
           token: ${{ secrets.SLACK_BOT_TOKEN }}
@@ -547,7 +547,7 @@ jobs:
       # Slack message if failed
       - name: Slack - ci - failed
         if: failure()
-        uses: slackapi/slack-github-action@v4.1.0
+        uses: slackapi/slack-github-action@v4.0.0
         with:
           method: chat.update
           token: ${{ secrets.SLACK_BOT_TOKEN }}
@@ -589,7 +589,7 @@ jobs:
           sed -n "/\[${{ steps.get_version.outputs.project_version }}\]/,/## \[/p" CHANGELOG.md | sed -e '1d' -e '$d' > part_changelog.md
 
       - name: Create GitHub release
-        uses: softprops/action-gh-release@v3.0.5
+        uses: softprops/action-gh-release@v3.0.3
         if:
           success() &&
           (
@@ -619,7 +619,7 @@ jobs:
           contains(github.ref, 'refs/heads/main') ||
           contains(github.ref, 'refs/heads/release')
           )
-        uses: slackapi/slack-github-action@v4.1.0
+        uses: slackapi/slack-github-action@v4.0.0
         with:
           method: chat.postMessage
           token: ${{ secrets.SLACK_BOT_TOKEN }}
@@ -654,7 +654,7 @@ jobs:
           contains(github.ref, 'refs/heads/main') ||
           contains(github.ref, 'refs/heads/release')
           )
-        uses: slackapi/slack-github-action@v4.1.0
+        uses: slackapi/slack-github-action@v4.0.0
         with:
           method: chat.postMessage
           token: ${{ secrets.SLACK_BOT_TOKEN }}
