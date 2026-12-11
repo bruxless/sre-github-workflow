@@ -89,6 +89,21 @@ jobs:
 
     steps:
 
+      # Free unused disk space
+      - name: Free disk space
+        shell: bash
+        run: |
+          echo "Disk space before cleanup:"
+          df -h
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /usr/local/share/boost
+          sudo rm -rf /usr/local/share/chromium
+          sudo apt-get clean
+          echo "Disk space after cleanup:"
+          df -h    
+
       # Checkout project
       - name: Checkout
         uses: actions/checkout@v7
@@ -178,6 +193,7 @@ jobs:
         run: mvn -B integration-test -Pci -Dfull.build.number=${{ github.run_id }}-${{ github.run_number }} --file pom.xml
       - name: Maven package
         run: mvn -B install -Pci -DskipTests -Dfull.build.number=${{ github.run_id }}-${{ github.run_number }} --file pom.xml
+
       - name: Upload test logs on failure
         if: failure()
         uses: actions/upload-artifact@v7
@@ -185,6 +201,16 @@ jobs:
           name: logs
           retention-days: 1
           path: ${{github.workspace}}/**/*.log
+
+      # Remove Docker resources used by integration tests
+      - name: Clean Docker test resources
+        run: |
+          echo "Docker disk usage before cleanup:"
+          docker system df
+          docker system prune -a -f --volumes
+          echo "Docker disk usage after cleanup:"
+          docker system df
+          df -h
 
       - name: Upload Cyclonedx bom
         uses: actions/upload-artifact@v7
@@ -324,6 +350,15 @@ jobs:
         run: docker build -f ${{ inputs.project_name }}-service/target/service.Dockerfile ${{ inputs.project_name }}-service/target/ -t bruxless/${{ inputs.project_name }}-service:${{ steps.get_version.outputs.project_version }}
       - name: Helm Package
         run: helm package ${{ inputs.project_name }}-service/target/helm/${{ inputs.project_name }} -d ${{ inputs.project_name }}-service/target/helm/
+      # Remove Docker build cache while preserving built images
+      - name: Clean Docker build cache
+        run: |
+          echo "Docker disk usage before cleanup:"
+          docker system df
+          docker builder prune --all --force
+          echo "Docker disk usage after cleanup:"
+          docker system df
+          df -h
 
       # Docker SBOM
       - name: Generate sbom docker db
