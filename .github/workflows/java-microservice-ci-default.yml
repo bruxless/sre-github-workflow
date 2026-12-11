@@ -202,15 +202,16 @@ jobs:
           retention-days: 1
           path: ${{github.workspace}}/**/*.log
 
-      # Remove Docker resources used by integration tests
+      # Remove unused Docker resources while preserving tagged images
       - name: Clean Docker test resources
         run: |
           echo "Docker disk usage before cleanup:"
           docker system df
-          docker system prune -a -f --volumes
+          docker builder prune --all --force
+          docker image prune --force
           echo "Docker disk usage after cleanup:"
           docker system df
-          df -h
+          df -h /
 
       - name: Upload Cyclonedx bom
         uses: actions/upload-artifact@v7
