@@ -143,7 +143,7 @@ jobs:
       # Slack message start
       - name: Slack - ci - started
         id: slack
-        uses: slackapi/slack-github-action@v4.0.0
+        uses: slackapi/slack-github-action@v4.1.0
         with:
           method: chat.postMessage
           token: ${{ secrets.SLACK_BOT_TOKEN }}
@@ -552,7 +552,7 @@ jobs:
       # Slack message if succeed
       - name: Slack - ci - succeed
         if: success()
-        uses: slackapi/slack-github-action@v4.0.0
+        uses: slackapi/slack-github-action@v4.1.0
         with:
           method: chat.update
           token: ${{ secrets.SLACK_BOT_TOKEN }}
@@ -585,7 +585,7 @@ jobs:
       # Slack message if failed
       - name: Slack - ci - failed
         if: failure()
-        uses: slackapi/slack-github-action@v4.0.0
+        uses: slackapi/slack-github-action@v4.1.0
         with:
           method: chat.update
           token: ${{ secrets.SLACK_BOT_TOKEN }}
@@ -657,7 +657,7 @@ jobs:
           contains(github.ref, 'refs/heads/main') ||
           contains(github.ref, 'refs/heads/release')
           )
-        uses: slackapi/slack-github-action@v4.0.0
+        uses: slackapi/slack-github-action@v4.1.0
         with:
           method: chat.postMessage
           token: ${{ secrets.SLACK_BOT_TOKEN }}
@@ -692,7 +692,7 @@ jobs:
           contains(github.ref, 'refs/heads/main') ||
           contains(github.ref, 'refs/heads/release')
           )
-        uses: slackapi/slack-github-action@v4.0.0
+        uses: slackapi/slack-github-action@v4.1.0
         with:
           method: chat.postMessage
           token: ${{ secrets.SLACK_BOT_TOKEN }}
