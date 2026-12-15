@@ -59,3 +59,14 @@ describe('Runner cleanup', () => {
         });
     });
 });
+
+
+describe('Runner selection', () => {
+    it('inherits defaults and replaces label arrays', () => {
+        const defaults = { runners: { default: 'ubuntu-26.04', maven_build: null, docker_build: ['self-hosted', 'linux'] } };
+        const config = merge(defaults, { runners: { default: 'ubuntu-24.04', docker_build: ['self-hosted', 'linux', 'x64'] } });
+        expect(config.runners.maven_build || config.runners.default).toBe('ubuntu-24.04');
+        expect(config.runners.docker_build).toEqual(['self-hosted', 'linux', 'x64']);
+        expect(merge(config, { runners: { docker_build: null } }).runners.docker_build).toBeNull();
+    });
+});

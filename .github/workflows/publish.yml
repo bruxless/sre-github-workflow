@@ -34,7 +34,7 @@ on:
 jobs:
   run:
     name: "Publish"
-    runs-on: ubuntu-26.04
+    runs-on: ${{ fromJSON(inputs.config).runners.publish || fromJSON(inputs.config).runners.default }}
     env:
       CI_CONFIG: ${{ inputs.config }}
       BUILD_NUMBER: ${{ inputs.build_number }}

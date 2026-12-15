@@ -14,7 +14,7 @@ on:
 jobs:
   run:
     name: "Prepare & Build"
-    runs-on: ubuntu-26.04
+    runs-on: ${{ fromJSON(inputs.config).runners.docker_build || fromJSON(inputs.config).runners.default }}
     env:
       CI_CONFIG: ${{ inputs.config }}
       BUILD_NUMBER: ${{ inputs.build_number }}
@@ -81,7 +81,7 @@ jobs:
 
       # Remove unused build cache, not tagged images needed by subsequent steps.
       - name: Clean build cache
-        if: ${{ fromJSON(inputs.config).cleanup.docker_build_cache }}
+        if: ${{ runner.environment == 'github-hosted' && fromJSON(inputs.config).cleanup.docker_build_cache }}
         shell: bash
         run: |
           docker builder prune --all --force
@@ -105,7 +105,7 @@ jobs:
           path: ~/.m2/repository
           key: ${{ steps.maven.outputs.cache-primary-key }}
       - name: Release disk space before export
-        if: ${{ success() && fromJSON(inputs.config).cleanup.docker_before_export }}
+        if: ${{ success() && runner.environment == 'github-hosted' && fromJSON(inputs.config).cleanup.docker_before_export }}
         shell: bash
         run: |
           rm -rf ~/.m2/repository "$RUNNER_TEMP/maven-build"

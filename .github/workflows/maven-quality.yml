@@ -29,7 +29,7 @@ on:
 jobs:
   run:
     name: "Analyze"
-    runs-on: ubuntu-26.04
+    runs-on: ${{ fromJSON(inputs.config).runners.maven_quality || fromJSON(inputs.config).runners.default }}
     env:
       CI_CONFIG: ${{ inputs.config }}
       BUILD_NUMBER: ${{ inputs.build_number }}

@@ -14,7 +14,7 @@ on:
 jobs:
   run:
     name: "Prepare & Package"
-    runs-on: ubuntu-26.04
+    runs-on: ${{ fromJSON(inputs.config).runners.helm_build || fromJSON(inputs.config).runners.default }}
     env:
       CI_CONFIG: ${{ inputs.config }}
       BUILD_NUMBER: ${{ inputs.build_number }}

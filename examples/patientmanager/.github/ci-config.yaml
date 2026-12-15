@@ -1,4 +1,9 @@
 version: 1
+# Optional Linux runner overrides. Omit to use the shared defaults.
+# runners:
+#   default: ubuntu-26.04
+#   docker_build: bruxless-linux-large
+#   docker_quality: [self-hosted, linux, x64, docker]
 maven:
   java_version: 21
 docker:

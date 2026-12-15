@@ -20,7 +20,7 @@ on:
 jobs:
   run:
     name: "Build & Test"
-    runs-on: ubuntu-26.04
+    runs-on: ${{ fromJSON(inputs.config).runners.maven_build || fromJSON(inputs.config).runners.default }}
     outputs:
       project_version: ${{ steps.version.outputs.project_version }}
     env:

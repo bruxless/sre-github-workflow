@@ -3,6 +3,10 @@ name: Release Maven microservice
 on:
   workflow_call:
     inputs:
+      runner:
+        description: "Linux runner label for release preparation"
+        type: string
+        default: ubuntu-26.04
       config_file:
         description: "Project configuration file path"
         type: string
@@ -38,7 +42,7 @@ permissions:
 jobs:
   release:
     name: "🏷️ Prepare Release"
-    runs-on: ubuntu-26.04
+    runs-on: ${{ inputs.runner }}
     env:
       SOURCE_BRANCH: ${{ inputs.source_branch }}
       DESTINATION_BRANCH: ${{ inputs.destination_branch }}

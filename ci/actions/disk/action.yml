@@ -10,10 +10,13 @@ runs:
     - shell: bash
       env:
         CLEANUP: ${{ inputs.cleanup }}
+        RUNNER_ENVIRONMENT: ${{ runner.environment }}
       run: |
         df -h /
-        if [[ "$CLEANUP" == true ]]; then
+        if [[ "$CLEANUP" == true && "$RUNNER_ENVIRONMENT" == github-hosted ]]; then
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet
           df -h /
+        elif [[ "$CLEANUP" == true ]]; then
+          echo "Skipping SDK cleanup on self-hosted runner"
         fi
         docker system df

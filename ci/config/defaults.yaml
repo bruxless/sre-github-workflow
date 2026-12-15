@@ -5,6 +5,17 @@ maven:
   java_distribution: temurin
   pom_file: pom.xml
 
+# Linux runner labels. Null job overrides inherit the default.
+runners:
+  default: ubuntu-26.04
+  maven_build: null
+  maven_quality: null
+  docker_build: null
+  docker_quality: null
+  helm_build: null
+  helm_quality: null
+  publish: null
+
 # Runner cleanup is opt-in. Disk diagnostics are always available.
 cleanup:
   maven_build: false

@@ -193,3 +193,18 @@ examples/patientmanager/
 Dependabot schedules Maven, Docker and GitHub Actions version updates on Sunday, targeting `develop`. Related Maven minor and patch updates are grouped; major updates remain separate. The configuration must be present on the repository's default branch. Security updates target the default branch rather than the configured version-update branch.
 
 Adjust the Docker directory to match tracked Dockerfile templates; generated `target/` paths are not suitable. Maven placeholders and indirect Docker image references may not be resolved by Dependabot. Create the configured labels if they are missing. Dependabot-triggered workflows have restricted token permissions and do not receive ordinary Actions secrets; review the CI requirements before enabling automated builds. Do not grant publication credentials to dependency-update jobs.
+
+## Runner selection
+
+The initialize and finalize jobs always run on `ubuntu-26.04`, including when initialization fails. All other CI jobs inherit `runners.default` unless a non-null job override is supplied. Runner selections accept a non-empty label or an array of labels (all labels must match). For example:
+
+```yaml
+runners:
+  default: ubuntu-26.04
+  docker_build: bruxless-linux-large
+  docker_quality: [self-hosted, linux, x64, docker]
+```
+
+Available job keys are `maven_build`, `maven_quality`, `docker_build`, `docker_quality`, `helm_build`, `helm_quality`, and `publish`. The release workflow accepts a separate optional string input `runner` (default `ubuntu-26.04`); the example uses the repository or organization variable `CI_RELEASE_RUNNER`. The central workflow tests retain their fixed runner.
+
+Use compatible Linux runners with the required tools, architecture and Docker support. Self-hosted runners should be trusted, isolated and ephemeral; do not expose persistent or privileged runners to untrusted pull requests. SDK removal, global Docker build-cache pruning and pre-export Maven cache deletion are restricted to GitHub-hosted runners, regardless of cleanup flags. Project-specific temporary file handling is unchanged.
