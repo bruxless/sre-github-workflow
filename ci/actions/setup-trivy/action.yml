@@ -1,0 +1,28 @@
+name: Setup Trivy
+description: Install a pinned and checksum-verified Trivy release on Linux x64
+runs:
+  using: composite
+  steps:
+    - name: Install Trivy
+      shell: bash
+      env:
+        TRIVY_VERSION: '0.77.0'
+        TRIVY_SHA256: 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6'
+      run: |
+        set -euo pipefail
+
+        # Download the official release directly rather than using the installer script.
+        [[ "$RUNNER_OS" == Linux && "$RUNNER_ARCH" == X64 ]]
+        bin_dir="$RUNNER_TEMP/trivy-bin"
+        mkdir -p "$bin_dir"
+        archive=$(mktemp)
+        trap 'rm -f "$archive"' EXIT
+
+        curl --fail --location --show-error --silent --retry 3 \
+          "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
+          --output "$archive"
+
+        printf '%s  %s\n' "$TRIVY_SHA256" "$archive" | sha256sum --check
+        tar -xzf "$archive" -C "$bin_dir" trivy
+        "$bin_dir/trivy" --version
+        echo "$bin_dir" >> "$GITHUB_PATH"
