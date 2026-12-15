@@ -1,6 +1,6 @@
 import { appendFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { buildSlackMessage } from './slack.js';
+import { buildSlackMessage, jobLabel } from './slack.js';
 const env = process.env;
 
 // Compute the overall result from the upstream jobs, including optional skipped jobs.
@@ -18,7 +18,7 @@ const message = {
     status,
     results
 };
-appendFileSync(env.GITHUB_STEP_SUMMARY, `## CI result: ${status}\n\n| Job | Result |\n| --- | --- |\n${results.map(([name, result]) => `| ${name} | ${result} |`).join('\n')}\n`);
+appendFileSync(env.GITHUB_STEP_SUMMARY, `## CI result: ${status}\n\n| Job | Result |\n| --- | --- |\n${results.map(([name, result]) => `| ${jobLabel(name)} | ${result} |`).join('\n')}\n`);
 
 /** Slack may return an API error even when the HTTP response is successful. */
 async function slack(method, body) {

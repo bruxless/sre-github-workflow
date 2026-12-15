@@ -1,3 +1,19 @@
+// Display labels mirror the main workflow without changing technical job IDs.
+const jobLabels = {
+    'initialize': '⚙️ Initialize CI',
+    'maven-build': '☕ Maven · Build & Test',
+    'maven-quality': '🔍 Maven · Quality & Security',
+    'docker-build': '🐳 Docker · Build & Security',
+    'helm-build': '⎈ Helm · Lint & Package',
+    'publish': '📦 Publish Artifacts',
+    'finalize': '🏁 Finalize CI',
+};
+
+/** Return a readable job label, falling back to the original ID. */
+export function jobLabel(name) {
+    return Object.hasOwn(jobLabels, name) ? jobLabels[name] : name;
+}
+
 const styles = {
     success: { icon: ':white_check_mark:', color: '#2EB67D', label: 'Succeeded' },
     failure: { icon: ':x:', color: '#E01E5A', label: 'Failed' },
@@ -26,7 +42,7 @@ export function buildSlackMessage({ repository, branch, version, runNumber, url,
     ];
 
     if (problems.length) {
-        const text = problems.map(([name, result]) => `${styles[result].icon} ${escape(name)}`).join('  ·  ');
+        const text = problems.map(([name, result]) => `${styles[result].icon} ${escape(jobLabel(name))}`).join('  ·  ');
         blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text }] });
     }
 

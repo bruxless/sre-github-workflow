@@ -16,6 +16,7 @@ on:
         required: true
 jobs:
   run:
+    name: "Build & Scan"
     runs-on: ubuntu-26.04
     env:
       CI_CONFIG: ${{ inputs.config }}
@@ -25,7 +26,7 @@ jobs:
       - name: Disk diagnostics
         uses: $/ci/actions/disk
         with:
-          cleanup: "true"
+          cleanup: ${{ fromJSON(inputs.config).cleanup.docker_build }}
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -83,6 +84,7 @@ jobs:
 
       # Remove unused build cache, not tagged images needed by subsequent steps.
       - name: Clean build cache
+        if: ${{ fromJSON(inputs.config).cleanup.docker_build_cache }}
         shell: bash
         run: |
           docker builder prune --all --force
@@ -145,7 +147,7 @@ jobs:
           path: ${{ runner.temp }}/trivy
           key: ${{ steps.trivy.outputs.cache-primary-key }}
       - name: Release disk space before export
-        if: ${{ success() && inputs.publish_enabled == 'true' }}
+        if: ${{ success() && inputs.publish_enabled == 'true' && fromJSON(inputs.config).cleanup.docker_before_export }}
         shell: bash
         run: |
           rm -rf ~/.m2/repository "$RUNNER_TEMP/trivy" "$RUNNER_TEMP/maven-build"

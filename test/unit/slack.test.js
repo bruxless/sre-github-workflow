@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSlackMessage } from '../../ci/src/slack.js';
+import { buildSlackMessage, jobLabel } from '../../ci/src/slack.js';
 
 const message = {
     repository: 'bruxless/backend-java-patientmanager',
@@ -11,6 +11,11 @@ const message = {
 };
 
 describe('Slack notifications', () => {
+    it('uses readable labels and preserves unknown job IDs', () => {
+        expect(jobLabel('maven-build')).toBe('☕ Maven · Build & Test');
+        expect(jobLabel('custom-job')).toBe('custom-job');
+    });
+
     it('keeps successful builds compact', () => {
         const payload = buildSlackMessage({ ...message, status: 'success', results: [] });
         expect(payload.attachments[0].color).toBe('#2EB67D');
@@ -20,9 +25,9 @@ describe('Slack notifications', () => {
     it('shows only unsuccessful jobs', () => {
         const payload = buildSlackMessage({ ...message, status: 'failure' });
         const details = payload.attachments[0].blocks[2].elements[0].text;
-        expect(details).toContain(':x: docker-build');
-        expect(details).not.toContain('maven-build');
-        expect(details).not.toContain('helm-build');
+        expect(details).toContain(':x: 🐳 Docker · Build &amp; Security');
+        expect(details).not.toContain('Maven · Build');
+        expect(details).not.toContain('Helm · Lint');
     });
 
     it('supports cancelled releases and missing versions', () => {

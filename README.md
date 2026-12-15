@@ -2,7 +2,7 @@
 
 Copy `.github/workflows/` and `ci/` into the new branch of `bruxless/sre-github-workflow`. Enable access to reusable workflows and actions from the caller repositories. The workflows use GitHub.com's `$/` self-repository action syntax to keep the runtime at the same revision as the workflow.
 
-Copy `examples/patientmanager/build.yml` to the project's `.github/workflows/build.yml` and `examples/patientmanager/ci-config.yaml` to `.github/ci-config.yaml`. The caller must explicitly set `config_file` to a path relative to the checked-out project root (for example `.github/ci-config.yaml`) or an absolute path on the runner inside that workspace. Missing, empty or invalid paths fail initialization. The example caller references the `v2` branch. Change this reference to `main` after merging. Configure existing Slack, Sonar and AWS secrets. The caller must grant `contents: write` and `actions: write`.
+Copy the contents of `examples/patientmanager/.github/` into the project's `.github/` directory, preserving the directory structure. This includes the build and release workflows, CI configuration and Dependabot configuration. The caller must explicitly set `config_file` to a path relative to the checked-out project root (for example `.github/ci-config.yaml`) or an absolute path on the runner inside that workspace. Missing, empty or invalid paths fail initialization. The example caller references the `v2` branch. Change this reference to `main` after merging. Configure existing Slack, Sonar and AWS secrets. The caller must grant `contents: write` and `actions: write`.
 
 ## Execution
 
@@ -10,7 +10,7 @@ Copy `examples/patientmanager/build.yml` to the project's `.github/workflows/bui
 
 Docker images are built in declaration order on one runner. Only images with `publish: true` are scanned, get an SBOM, and are exported for publication. Helm charts are prepared once and packaged in declaration order. The publish job alone receives AWS credentials. Docker archives are compressed once and local image IDs are checked before push. Registry publication across multiple repositories is not atomic.
 
-The project configuration overrides `ci/config/defaults.yaml` recursively; arrays replace defaults. Docker, Helm and Maven paths are relative to the project root. Omit Docker or Helm sections to skip those jobs. Keep images in dependency order. Maven's original compile/integration-test/install sequence is retained. The Maven transfer includes generated targets, modified POMs and repository files created or updated during the build; verify this scope against your POMs on the pilot project. Maven cache keys are role-specific; caches are not the required artifact transport.
+The project configuration overrides `ci/config/defaults.yaml` recursively; arrays replace defaults. Docker, Helm and Maven paths are relative to the project root. Omit Docker or Helm sections to skip those jobs. Keep images in dependency order. The Maven build exposes five separate steps: compile, unit tests, package, integration tests and install. The Maven transfer includes generated targets, modified POMs and repository files created or updated during the build; verify this scope against your POMs on the pilot project. Maven cache keys are role-specific; caches are not the required artifact transport.
 
 Branch families `main`, `release` and `develop` (including slash descendants) allow publication and the Sonar quality gate. Only main and release create releases. Develop appends the run ID and number to the Maven version. Other branches build and scan but do not publish.
 
@@ -22,7 +22,7 @@ Run `npm install --prefix ci --omit=dev`, `npm install --prefix test`, then `npm
 
 ## Release workflow
 
-Copy `examples/patientmanager/release.yml` to the project's `.github/workflows/release.yml`. Set the repository or organization variable `BRUXLESS_GH_APP_ID` and secret `BRUXLESS_GH_APP_KEY`. The GitHub App needs repository contents write permission and must be allowed to update the protected branches and tags. Dispatch the workflow manually or through the workflow dispatch API. It reads Maven settings from `config_file` on the source branch. Both branches and the annotated release tag are prepared locally before a single atomic push; dry runs never push. A failed merge, version change, changelog check or rejected push prevents any remote ref update. GitHub Actions triggered by the App pushes perform the usual builds and publication; this release workflow does not publish to ECR or create GitHub Releases directly. The release preparation uses a short Bash script for Git and Maven commands, and reuses the JavaScript configuration loader.
+Use `examples/patientmanager/.github/workflows/release.yml` as the project's `.github/workflows/release.yml`. Set the repository or organization variable `BRUXLESS_GH_APP_ID` and secret `BRUXLESS_GH_APP_KEY`. The GitHub App needs repository contents write permission and must be allowed to update the protected branches and tags. Dispatch the workflow manually or through the workflow dispatch API. It reads Maven settings from `config_file` on the source branch. Both branches and the annotated release tag are prepared locally before a single atomic push; dry runs never push. A failed merge, version change, changelog check or rejected push prevents any remote ref update. GitHub Actions triggered by the App pushes perform the usual builds and publication; this release workflow does not publish to ECR or create GitHub Releases directly. The release preparation uses a short Bash script for Git and Maven commands, and reuses the JavaScript configuration loader.
 
 ## Repository layout
 
@@ -100,7 +100,7 @@ Branch families match the exact name or a slash-prefixed descendant. Tags are no
 
 ## Caches and artifacts
 
-Caches accelerate subsequent jobs and runs; they are not a reliable mechanism for transporting build outputs. Maven cache keys are computed before changing the project version, with separate job roles to reduce parallel write conflicts. SonarCloud has its own cache. Trivy uses run-specific keys with fallback prefixes and updates its databases normally. Docker build cache is local to the job and is pruned before scanning. Do not use `docker system prune -a`: GitHub Actions may have already created tagged images needed by later steps.
+Caches accelerate subsequent jobs and runs; they are not a reliable mechanism for transporting build outputs. Maven cache keys are computed before changing the project version, with separate job roles to reduce parallel write conflicts. SonarCloud has its own cache. Trivy uses run-specific keys with fallback prefixes and updates its databases normally. Docker build cache is local to the job and is pruned before scanning by default. Do not use `docker system prune -a`: GitHub Actions may have already created tagged images needed by later steps.
 
 Temporary artifacts (`tmp-maven-build`, `tmp-docker-images`, `tmp-helm-charts`) expire after one day if final cleanup cannot run. Finalize deletes them only after a successful run. Failed or cancelled runs retain them for up to one day from upload. Upload steps replace artifacts with the same name when jobs are rerun. Retained reports use seven days. Release assets remain attached to the GitHub release. After temporary artifacts are deleted, rerun the entire workflow instead of only a downstream job.
 
@@ -136,8 +136,54 @@ Use a feature branch of one pilot microservice first, followed by a publishing d
 
 Both scanning jobs use `ci/actions/setup-trivy`, which downloads the pinned Linux x64 release directly from GitHub and checks its SHA-256 against the official release asset digest. Update the version and checksum together. Vulnerability database cache handling remains unchanged. Hadolint is invoked explicitly as `/bin/hadolint` because its container image defines a default CMD rather than an ENTRYPOINT.
 
-The Maven lifecycle is unchanged pending review of the project POMs. A single `mvn install -Pci` without `-DskipTests` is a candidate for eliminating repeated packaging, provided Surefire, Failsafe and other plugins are correctly bound.
+The Maven build deliberately exposes five separate steps (`compile`, `test`, `package -DskipTests`, `integration-test verify`, and `install -DskipTests`) for visibility in GitHub Actions. Maven lifecycle phases are cumulative: earlier phases, packaging and some tests may run repeatedly. The integration test step includes `verify` to evaluate Failsafe results. The exact behavior depends on the project POMs. A single `mvn install -Pci` is a possible future optimization.
 
 ### Slack notifications
 
 The CI channel receives one compact message per run, updated when the build ends. A blue attachment indicates a running build, green indicates success, red indicates failure and amber indicates cancellation. The message includes the repository, branch, version when available, and a link to the run. Only failed or cancelled jobs are listed; the full job table remains in the GitHub Actions summary. The release channel receives a separate notification when release publication is enabled.
+
+## Optional runner cleanup
+
+Hosted runners are disposable. Removing preinstalled SDKs can be expensive, so it is disabled by default for every job. Disk diagnostics remain enabled independently of cleanup.
+
+Override only the required settings in the project configuration:
+
+```yaml
+cleanup:
+  docker_build: true       # Remove unused SDKs before building Docker images.
+  publish: true            # Remove unused SDKs before loading Docker images.
+```
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `maven_build` | false | Remove unused SDKs at the start of Maven Build. |
+| `maven_quality` | false | Remove unused SDKs at the start of Maven Quality. |
+| `docker_build` | false | Remove unused SDKs at the start of Docker Build. |
+| `helm_build` | false | Remove unused SDKs at the start of Helm Build. |
+| `publish` | false | Remove unused SDKs at the start of Publish. |
+| `docker_build_cache` | true | Prune unused Docker build cache before scanning. |
+| `docker_before_export` | true | Remove local Maven and Trivy caches after saving them, before exporting images. |
+
+The two Docker-specific safeguards can also be disabled if disk measurements show sufficient free space. These flags do not change cache restoration or saving, artifact retention, or final artifact cleanup. Do not enable SDK cleanup if the project needs the removed tools.
+
+### Job display names
+
+The main workflow assigns readable names and icons to each job. Reusable workflows use short inner job names; GitHub may display both names together. Technical job IDs remain stable for dependencies and outputs. Slack failure details and the GitHub step summary use the same display labels. When changing a label, update the main workflow and `ci/src/slack.js` together.
+
+## Dependabot example
+
+The example mirrors the actual project layout:
+
+```text
+examples/patientmanager/
+└── .github/
+    ├── ci-config.yaml
+    ├── dependabot.yml
+    └── workflows/
+        ├── build.yml
+        └── release.yml
+```
+
+Dependabot schedules Maven, Docker and GitHub Actions version updates on Sunday, targeting `develop`. Related Maven minor and patch updates are grouped; major updates remain separate. The configuration must be present on the repository's default branch. Security updates target the default branch rather than the configured version-update branch.
+
+Adjust the Docker directory to match tracked Dockerfile templates; generated `target/` paths are not suitable. Maven placeholders and indirect Docker image references may not be resolved by Dependabot. Create the configured labels if they are missing. Dependabot-triggered workflows have restricted token permissions and do not receive ordinary Actions secrets; review the CI requirements before enabling automated builds. Do not grant publication credentials to dependency-update jobs.

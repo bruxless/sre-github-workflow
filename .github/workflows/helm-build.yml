@@ -16,6 +16,7 @@ on:
         required: true
 jobs:
   run:
+    name: "Lint & Package"
     runs-on: ubuntu-26.04
     env:
       CI_CONFIG: ${{ inputs.config }}
@@ -26,7 +27,7 @@ jobs:
         if: always()
         uses: $/ci/actions/disk
         with:
-          cleanup: "false"
+          cleanup: ${{ fromJSON(inputs.config).cleanup.helm_build }}
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0

@@ -37,6 +37,7 @@ permissions:
 
 jobs:
   release:
+    name: "🏷️ Prepare Release"
     runs-on: ubuntu-26.04
     env:
       SOURCE_BRANCH: ${{ inputs.source_branch }}

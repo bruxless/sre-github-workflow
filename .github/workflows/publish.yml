@@ -33,6 +33,7 @@ on:
         required: true
 jobs:
   run:
+    name: "Publish"
     runs-on: ubuntu-26.04
     env:
       CI_CONFIG: ${{ inputs.config }}
@@ -42,7 +43,7 @@ jobs:
       - name: Disk diagnostics
         uses: $/ci/actions/disk
         with:
-          cleanup: "true"
+          cleanup: ${{ fromJSON(inputs.config).cleanup.publish }}
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0

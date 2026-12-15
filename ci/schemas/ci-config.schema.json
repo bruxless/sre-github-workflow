@@ -269,6 +269,33 @@
         }
       },
       "additionalProperties": false
+    },
+    "cleanup": {
+      "type": "object",
+      "properties": {
+        "maven_build": {
+          "type": "boolean"
+        },
+        "maven_quality": {
+          "type": "boolean"
+        },
+        "docker_build": {
+          "type": "boolean"
+        },
+        "helm_build": {
+          "type": "boolean"
+        },
+        "publish": {
+          "type": "boolean"
+        },
+        "docker_build_cache": {
+          "type": "boolean"
+        },
+        "docker_before_export": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false

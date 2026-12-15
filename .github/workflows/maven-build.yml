@@ -19,6 +19,7 @@ on:
         value: ${{ jobs.run.outputs.project_version }}
 jobs:
   run:
+    name: "Build & Test"
     runs-on: ubuntu-26.04
     outputs:
       project_version: ${{ steps.version.outputs.project_version }}
@@ -29,7 +30,7 @@ jobs:
       - name: Disk diagnostics
         uses: $/ci/actions/disk
         with:
-          cleanup: "true"
+          cleanup: ${{ fromJSON(inputs.config).cleanup.maven_build }}
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -114,6 +115,7 @@ jobs:
           name: maven-test-logs
           path: "**/*.log"
           retention-days: 7
+          overwrite: true
           if-no-files-found: ignore
       - name: Upload maven-test-reports
         uses: actions/upload-artifact@v7
@@ -125,6 +127,7 @@ jobs:
             **/surefire-reports
             **/failsafe-reports
           retention-days: 7
+          overwrite: true
           if-no-files-found: ignore
       - name: Upload maven-sbom
         uses: actions/upload-artifact@v7
@@ -133,6 +136,7 @@ jobs:
           name: maven-sbom
           path: target/bom.*
           retention-days: 7
+          overwrite: true
           if-no-files-found: ignore
 
       # Transfer modified POMs, generated targets and newly written Maven repository files.
@@ -149,6 +153,7 @@ jobs:
           name: tmp-maven-build
           path: ${{ runner.temp }}/maven-build
           retention-days: 1
+          overwrite: true
           if-no-files-found: error
 
       # Save only when the exact immutable cache key did not already exist.

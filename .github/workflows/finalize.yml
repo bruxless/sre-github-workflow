@@ -25,6 +25,7 @@ on:
         required: true
 jobs:
   run:
+    name: "Notify & Clean"
     runs-on: ubuntu-26.04
     steps:
       - uses: $/ci

@@ -5,6 +5,17 @@ maven:
   java_distribution: temurin
   pom_file: pom.xml
 
+# Runner cleanup is opt-in. Disk diagnostics are always available.
+cleanup:
+  maven_build: false
+  maven_quality: false
+  docker_build: false
+  helm_build: false
+  publish: false
+  # Keep the Docker-specific safeguards enabled unless explicitly overridden.
+  docker_build_cache: true
+  docker_before_export: true
+
 # Default security policy; project overrides are shown in the run summary.
 security:
   sonar:

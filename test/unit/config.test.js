@@ -43,3 +43,17 @@ describe('Configuration file path', () => {
         }
     });
 });
+
+
+describe('Runner cleanup', () => {
+    it('allows individual jobs to override cleanup defaults', () => {
+        const defaults = { cleanup: { maven_build: false, docker_build: false, docker_build_cache: true } };
+        const override = { cleanup: { docker_build: true, docker_build_cache: false } };
+
+        expect(merge(defaults, override).cleanup).toEqual({
+            maven_build: false,
+            docker_build: true,
+            docker_build_cache: false
+        });
+    });
+});
