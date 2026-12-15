@@ -31,7 +31,7 @@ jobs:
           persist-credentials: false
       - uses: $/ci
       - name: Setup Java
-        uses: actions/setup-java@v6.1.0
+        uses: actions/setup-java@v6.3.0
         with:
           java-version: ${{ fromJSON(inputs.config).maven.java_version }}
           distribution: ${{ fromJSON(inputs.config).maven.java_distribution }}
@@ -45,7 +45,7 @@ jobs:
             ${{ runner.os }}-maven-helm-
             ${{ runner.os }}-maven-
       - name: Download tmp-maven-build
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: tmp-maven-build
           path: ${{ runner.temp }}/maven-build

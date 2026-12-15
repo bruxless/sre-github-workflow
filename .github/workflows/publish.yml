@@ -52,7 +52,7 @@ jobs:
 
       # Import the previously scanned images; never rebuild them in this job.
       - name: Download tmp-docker-images
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         if: ${{ inputs.docker_enabled == 'true' }}
         with:
           name: tmp-docker-images
@@ -63,7 +63,7 @@ jobs:
         run: |
           node "$CI_RUNTIME/src/runtime.js" docker-import
       - name: Download tmp-helm-charts
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         if: ${{ inputs.helm_enabled == 'true' }}
         with:
           name: tmp-helm-charts
@@ -115,33 +115,33 @@ jobs:
         run: |
           node "$CI_RUNTIME/src/runtime.js" publish-helm
       - name: Download maven-sbom
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         if: ${{ inputs.release_enabled == 'true' }}
         with:
           pattern: maven-sbom
           path: ${{ runner.temp }}/ci-transfer/reports
       - name: Download trivy-maven
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         if: ${{ inputs.release_enabled == 'true' }}
         with:
           pattern: trivy-maven
           path: ${{ runner.temp }}/ci-transfer/reports
       - name: Download docker-lint-reports
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         if: ${{ inputs.release_enabled == 'true' }}
         with:
           pattern: docker-lint-reports
           path: ${{ runner.temp }}/ci-transfer/reports
 
       - name: Download docker-reports
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         if: ${{ inputs.release_enabled == 'true' }}
         with:
           pattern: docker-reports
           path: ${{ runner.temp }}/ci-transfer/reports
 
       - name: Download helm-reports
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         if: ${{ inputs.release_enabled == 'true' && inputs.helm_enabled == 'true' }}
         with:
           pattern: helm-reports

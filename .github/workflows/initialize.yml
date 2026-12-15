@@ -45,7 +45,7 @@ jobs:
     steps:
       # Notify before checkout or configuration validation.
       - name: 💬 Notify Slack · Build started
-        uses: slackapi/slack-github-action@v4.0.0
+        uses: slackapi/slack-github-action@v4.1.0
         id: slack
         continue-on-error: true
         timeout-minutes: 2

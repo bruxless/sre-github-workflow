@@ -1,9 +1,9 @@
 name: CI tests
 on:
   push:
-    paths: ['ci/**', 'test/**', '.github/workflows/**']
+    paths: ['ci/**', 'test/**', '.github/workflows/**', 'examples/**']
   pull_request:
-    paths: ['ci/**', 'test/**', '.github/workflows/**']
+    paths: ['ci/**', 'test/**', '.github/workflows/**', 'examples/**']
 permissions:
   contents: read
 jobs:
@@ -17,4 +17,11 @@ jobs:
       - uses: actions/checkout@v7
       - run: npm install --prefix ../ci --omit=dev --ignore-scripts
       - run: npm install --ignore-scripts
-      - run: npm test
+      - name: Validate Bash syntax
+        shell: bash
+        run: |
+          while IFS= read -r -d '' script; do
+            bash -n "$script"
+          done < <(find ../ci -name '*.sh' -print0)
+      - name: Run unit and workflow validation tests
+        run: npm test

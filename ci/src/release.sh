@@ -1,19 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Maven may emit ANSI color codes even in batch mode.
-version() {
-    mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout --file "$POM_FILE" \
-        | sed -E $'s/\033\\[[0-9;]*m//g'
-}
+# Use the same version validation as the CI build.
+source "$(dirname "${BASH_SOURCE[0]}")/maven-version.sh"
 
-set_# Maven may emit ANSI color codes even in batch mode.
-version() {
+set_version() {
     mvn -B versions:set -Pci -DgenerateBackupPoms=false "$1" --file "$POM_FILE"
 }
 
-commit_# Maven may emit ANSI color codes even in batch mode.
-version() {
+commit_version() {
     local value="$1"
     # Escape sed replacement characters.
     local escaped
@@ -38,7 +33,7 @@ if [[ -z "$DESTINATION_VERSION" ]]; then
 else
     set_version "-DnewVersion=$DESTINATION_VERSION"
 fi
-release_version=$(version)
+release_version=$(maven_version)
 [[ -n "$release_version" && "$release_version" != *$'\n'* && "$release_version" != *-SNAPSHOT ]]
 git check-ref-format "refs/tags/$release_version"
 if git show-ref --verify --quiet "refs/tags/$release_version"; then
@@ -58,7 +53,7 @@ if [[ -z "$SOURCE_VERSION" ]]; then
 else
     set_version "-DnewVersion=$SOURCE_VERSION"
 fi
-next_version=$(version)
+next_version=$(maven_version)
 [[ -n "$next_version" && "$next_version" != *$'\n'* ]]
 commit_version "$next_version"
 

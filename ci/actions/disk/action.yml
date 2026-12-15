@@ -19,4 +19,8 @@ runs:
         elif [[ "$CLEANUP" == true ]]; then
           echo "Skipping SDK cleanup on self-hosted runner"
         fi
-        docker system df
+        if command -v docker >/dev/null 2>&1; then
+          docker system df || echo "Docker disk diagnostics unavailable" >&2
+        else
+          echo "Docker CLI unavailable; skipping Docker disk diagnostics"
+        fi

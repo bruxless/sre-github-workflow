@@ -86,7 +86,7 @@ jobs:
         run: node "$CI_RUNTIME/src/init.js"
 
       - name: Setup Java
-        uses: actions/setup-java@v6.1.0
+        uses: actions/setup-java@v6.3.0
         with:
           java-version: ${{ fromJSON(steps.config.outputs.config).maven.java_version }}
           distribution: ${{ fromJSON(steps.config.outputs.config).maven.java_distribution }}

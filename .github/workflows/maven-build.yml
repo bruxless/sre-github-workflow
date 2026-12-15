@@ -36,7 +36,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Setup Java
-        uses: actions/setup-java@v6.1.0
+        uses: actions/setup-java@v6.3.0
         with:
           java-version: ${{ fromJSON(inputs.config).maven.java_version }}
           distribution: ${{ fromJSON(inputs.config).maven.java_distribution }}
@@ -52,6 +52,8 @@ jobs:
             ${{ runner.os }}-maven-build-
             ${{ runner.os }}-maven-
 
+      - uses: $/ci
+
       # Development builds receive a unique version shared by downstream jobs.
       - name: Override project version
         if: ${{ inputs.develop == 'true' }}
@@ -59,7 +61,8 @@ jobs:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
         shell: bash
         run: |
-          version=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout --file "$POM_FILE")
+          source "$CI_RUNTIME/src/maven-version.sh"
+          version=$(maven_version)
           mvn -B versions:set -Pci -DgenerateBackupPoms=false "-DnewVersion=$version-$BUILD_NUMBER" --file "$POM_FILE"
       - name: Retrieve project version
         id: version
@@ -67,7 +70,9 @@ jobs:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
         shell: bash
         run: |
-          echo "project_version=$(mvn -q help:evaluate -Dexpression=project.version -DforceStdout --file "$POM_FILE")" >> "$GITHUB_OUTPUT"
+          source "$CI_RUNTIME/src/maven-version.sh"
+          version=$(maven_version)
+          printf 'project_version=%s\n' "$version" >> "$GITHUB_OUTPUT"
 
       # Track local repository changes needed by downstream Maven invocations.
       - name: Mark reactor install time
