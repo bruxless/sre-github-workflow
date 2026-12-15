@@ -82,6 +82,7 @@ jobs:
       - name: Read configuration
         id: config
         env:
+          CI_BUILDER: maven
           CONFIG_FILE: ${{ inputs.config_file }}
         run: node "$CI_RUNTIME/src/init.js"
 

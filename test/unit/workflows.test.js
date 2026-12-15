@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { describe, it, expect } from 'vitest';
 import { jobLabel } from '../../ci/src/slack.js';
+import { builderRegistry } from '../../ci/src/builder-registry.js';
 
 // Reuse the production YAML parser rather than introducing another dependency.
 const require = createRequire(new URL('../../ci/package.json', import.meta.url));
@@ -11,6 +12,7 @@ const { parse } = require('yaml');
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const directory = resolve(root, '.github/workflows');
 const workflows = Object.fromEntries(readdirSync(directory).filter(name => /\.ya?ml$/.test(name)).map(name => [name, parse(readFileSync(resolve(directory, name), 'utf8'), { uniqueKeys: true })]));
+const ciEntryPoints = Object.entries(workflows).filter(([, workflow]) => Object.hasOwn(builderRegistry, workflow.jobs.initialize?.with?.builder));
 
 function checkInterface(actual, declared, label) {
     for (const key of Object.keys(actual || {})) expect(declared || {}, `${label}: unknown ${key}`).toHaveProperty(key);
@@ -75,19 +77,63 @@ describe('Workflow validation', () => {
         }
     });
     it('keeps the nine-job CI graph and Slack labels aligned', () => {
-        const jobs = workflows['java-microservice-ci-default.yml'].jobs;
-        expect(Object.keys(jobs)).toHaveLength(9);
-        expect(jobs['docker-build'].needs).toContain('maven-quality');
-        expect(jobs['helm-build'].needs).toContain('maven-quality');
-        expect(jobs['docker-quality'].needs).toContain('docker-build');
-        expect(jobs['helm-quality'].needs).toContain('helm-build');
-        expect(jobs.publish.needs).toContain('docker-quality');
-        expect(jobs.publish.needs).toContain('helm-quality');
-        for (const [id, job] of Object.entries(jobs)) expect(job.name).toBe(jobLabel(id));
+        expect(new Set(ciEntryPoints.map(([, workflow]) => workflow.jobs.initialize.with.builder))).toEqual(new Set(Object.keys(builderRegistry)));
+        for (const [, workflow] of ciEntryPoints) {
+            const jobs = workflow.jobs;
+            const build = jobs.initialize.with.builder;
+            expect(Object.keys(jobs)).toHaveLength(9);
+            expect(jobs['docker-build'].needs).toContain(`${build}-quality`);
+            expect(jobs['helm-build'].needs).toContain(`${build}-quality`);
+            expect(jobs['docker-quality'].needs).toContain('docker-build');
+            expect(jobs['helm-quality'].needs).toContain('helm-build');
+            expect(jobs.publish.needs).toContain('docker-quality');
+            expect(jobs.publish.needs).toContain('helm-quality');
+            for (const [id, job] of Object.entries(jobs)) expect(job.name).toBe(jobLabel(id));
+        }
+    });
+    it('validates local composite action interfaces and common versions', () => {
+        const versions = new Map();
+        const checked = new Set();
+        function checkStep(step) {
+            if (step.uses?.startsWith('$/')) {
+                const file = resolve(root, step.uses.slice(2), 'action.yml');
+                const action = parse(readFileSync(file, 'utf8'), { uniqueKeys: true });
+                checkInterface(step.with, action.inputs, file);
+                if (checked.has(file)) return;
+                checked.add(file);
+                expect(action.runs.using).toBe('composite');
+                for (const child of action.runs.steps) {
+                    if (child.run) expect(child.shell, file).toBeDefined();
+                    checkStep(child);
+                }
+            } else {
+                const match = step.uses?.match(/^([^/]+\/[^/@]+)(?:\/[^@]+)?@(.+)$/);
+                if (!match) return;
+                const [, action, version] = match;
+                if (versions.has(action)) expect(version, action).toBe(versions.get(action));
+                versions.set(action, version);
+            }
+        }
+        for (const workflow of Object.values(workflows)) for (const job of Object.values(workflow.jobs)) for (const step of job.steps || []) checkStep(step);
+    });
+    it('uses the same transfer contract for each builder', () => {
+        for (const builder of Object.keys(builderRegistry)) {
+            const build = workflows[`${builder}-build.yml`].jobs.run.steps;
+            const quality = workflows[`${builder}-quality.yml`].jobs.run.steps;
+            expect(build.some(step => step.with?.name === 'tmp-build')).toBe(true);
+            expect(build.some(step => step.with?.name === 'build-metadata' && step.with?.['retention-days'] === 7)).toBe(true);
+            expect(quality.some(step => step.with?.name === 'tmp-build')).toBe(true);
+            expect(quality.some(step => step.with?.name === 'build-quality-reports')).toBe(true);
+            expect(build.some(step => step.run?.includes('build-metadata.json'))).toBe(true);
+        }
+        for (const file of ['docker-build.yml', 'helm-build.yml', 'publish.yml', 'finalize.yml']) {
+            const serialized = JSON.stringify(workflows[file]);
+            expect(serialized).not.toMatch(/project_type|tmp-(maven|npm)-build|\.builder\s*[!=]=/);
+        }
     });
     it('validates the example caller interfaces', () => {
-        for (const name of ['build.yml', 'release.yml']) {
-            const example = parse(readFileSync(resolve(root, 'examples/patientmanager/.github/workflows', name), 'utf8'));
+        for (const project of ['patientmanager', 'webconsole']) for (const name of ['build.yml', 'release.yml']) {
+            const example = parse(readFileSync(resolve(root, `examples/${project}/.github/workflows`, name), 'utf8'));
             for (const job of Object.values(example.jobs)) {
                 const targetName = job.uses.split('/').at(-1).split('@')[0];
                 const call = workflows[targetName].on.workflow_call;

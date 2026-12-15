@@ -20,7 +20,7 @@ on:
 jobs:
   run:
     name: "Compile & test"
-    runs-on: ${{ fromJSON(inputs.config).runners.maven_build || fromJSON(inputs.config).runners.default }}
+    runs-on: ${{ fromJSON(inputs.config).runners.build || fromJSON(inputs.config).runners.default }}
     outputs:
       project_version: ${{ steps.version.outputs.project_version }}
     env:
@@ -30,7 +30,7 @@ jobs:
       - name: Disk diagnostics
         uses: $/ci/actions/disk
         with:
-          cleanup: ${{ fromJSON(inputs.config).cleanup.maven_build }}
+          cleanup: ${{ fromJSON(inputs.config).cleanup.build }}
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -113,20 +113,20 @@ jobs:
           mvn -B install -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
 
       # Keep diagnostic reports even when the build fails.
-      - name: Upload maven-test-logs
+      - name: Upload build-test-logs
         uses: actions/upload-artifact@v7
         if: ${{ failure() }}
         with:
-          name: maven-test-logs
+          name: build-test-logs
           path: "**/*.log"
           retention-days: 7
           overwrite: true
           if-no-files-found: ignore
-      - name: Upload maven-test-reports
+      - name: Upload build-test-reports
         uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
-          name: maven-test-reports
+          name: build-test-reports
           path: |
             **/test-reports
             **/surefire-reports
@@ -134,11 +134,11 @@ jobs:
           retention-days: 7
           overwrite: true
           if-no-files-found: ignore
-      - name: Upload maven-sbom
+      - name: Upload build-sbom
         uses: actions/upload-artifact@v7
-        if: ${{ always() && fromJSON(inputs.config).security.sbom.maven.enabled }}
+        if: ${{ always() && fromJSON(inputs.config).security.sbom.build.enabled }}
         with:
-          name: maven-sbom
+          name: build-sbom
           path: target/bom.*
           retention-days: 7
           overwrite: true
@@ -148,15 +148,37 @@ jobs:
       - name: Archive Maven outputs
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/maven-build"
-          find . -name .git -prune -o \( -name target -type d -print -prune \) -o \( -name pom.xml -type f -print \) | tar -cf "$RUNNER_TEMP/maven-build/workspace.tar" -T -
-          (cd ~/.m2/repository && find . -type f -newer "$RUNNER_TEMP/reactor-start" -print | tar -cf "$RUNNER_TEMP/maven-build/reactor.tar" -T -)
-      - name: Upload tmp-maven-build
+          mkdir -p "$RUNNER_TEMP/build"
+          find . -name .git -prune -o \( -name target -type d -print -prune \) -o \( -name pom.xml -type f -print \) | tar -cf "$RUNNER_TEMP/build/workspace.tar" -T -
+          (cd ~/.m2/repository && find . -type f -newer "$RUNNER_TEMP/reactor-start" -print | tar -cf "$RUNNER_TEMP/build/reactor.tar" -T -)
+      - name: Write build metadata
+        env:
+          POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
+          PROJECT_VERSION: ${{ steps.version.outputs.project_version }}
+        shell: bash
+        run: |
+          source "$CI_RUNTIME/src/maven-version.sh"
+          PROJECT_ARTIFACT_ID=$(maven_property project.artifactId)
+          PROJECT_NAME=$(maven_property project.name)
+          PROJECT_DESCRIPTION=$(maven_property project.description)
+          [[ -n "$PROJECT_NAME" && "$PROJECT_NAME" != "null object or invalid expression" ]] || PROJECT_NAME="$PROJECT_ARTIFACT_ID"
+          [[ "$PROJECT_DESCRIPTION" != "null object or invalid expression" ]] || PROJECT_DESCRIPTION=""
+          export PROJECT_ARTIFACT_ID PROJECT_NAME PROJECT_DESCRIPTION
+          node "$CI_RUNTIME/src/metadata.js" write maven "$RUNNER_TEMP/build/build-metadata.json"
+      - name: Upload build metadata
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-metadata
+          path: ${{ runner.temp }}/build/build-metadata.json
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: error
+      - name: Upload tmp-build
         uses: actions/upload-artifact@v7
         if: ${{ success() }}
         with:
-          name: tmp-maven-build
-          path: ${{ runner.temp }}/maven-build
+          name: tmp-build
+          path: ${{ runner.temp }}/build
           retention-days: 1
           overwrite: true
           if-no-files-found: error

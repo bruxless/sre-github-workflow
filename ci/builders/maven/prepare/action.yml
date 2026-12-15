@@ -1,0 +1,48 @@
+name: Prepare Maven distribution
+description: Prepare Docker or Helm resources using Maven
+inputs:
+  target:
+    description: Distribution target (docker or helm)
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Setup Java
+      uses: actions/setup-java@v6.3.0
+      with:
+        java-version: ${{ fromJSON(env.CI_CONFIG).maven.java_version }}
+        distribution: ${{ fromJSON(env.CI_CONFIG).maven.java_distribution }}
+    - name: Restore Maven cache
+      uses: actions/cache/restore@v6
+      id: maven
+      with:
+        path: ~/.m2/repository
+        key: ${{ runner.os }}-maven-${{ inputs.target }}-${{ hashFiles('**/pom.xml') }}
+        restore-keys: |
+          ${{ runner.os }}-maven-${{ inputs.target }}-
+          ${{ runner.os }}-maven-
+    # Restore the exact Maven version and generated resources from the build job.
+    - name: Restore Maven build
+      shell: bash
+      run: |
+        tar -xf "$RUNNER_TEMP/build/workspace.tar"
+        if [[ -f "$RUNNER_TEMP/build/reactor.tar" ]]; then
+          mkdir -p ~/.m2/repository
+          tar -xf "$RUNNER_TEMP/build/reactor.tar" -C ~/.m2/repository
+        fi
+
+    # Generate resources using the selected Maven profile.
+    - name: Prepare Maven resources
+      env:
+        POM_FILE: ${{ fromJSON(env.CI_CONFIG).maven.pom_file }}
+        PREPARE_TARGET: ${{ inputs.target }}
+      shell: bash
+      run: |
+        mvn -B process-resources "-Pci,$PREPARE_TARGET" -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
+
+    - name: Save Maven cache
+      uses: actions/cache/save@v6
+      if: ${{ !cancelled() && steps.maven.outcome == 'success' && steps.maven.outputs.cache-hit != 'true' }}
+      with:
+        path: ~/.m2/repository
+        key: ${{ steps.maven.outputs.cache-primary-key }}

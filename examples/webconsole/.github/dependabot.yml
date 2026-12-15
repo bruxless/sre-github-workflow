@@ -1,0 +1,48 @@
+# Weekly version updates; major updates remain individual.
+version: 2
+updates:
+- package-ecosystem: npm
+  target-branch: develop
+  open-pull-requests-limit: 10
+  schedule:
+    interval: weekly
+    day: sunday
+    time: 03:00
+    timezone: Europe/Paris
+  commit-message:
+    prefix: build(npm)
+    prefix-development: build(npm-dev)
+  labels:
+  - dependencies
+  - javascript
+  directory: /
+- package-ecosystem: docker
+  target-branch: develop
+  open-pull-requests-limit: 5
+  schedule:
+    interval: weekly
+    day: sunday
+    time: 04:00
+    timezone: Europe/Paris
+  commit-message:
+    prefix: build(docker)
+  labels:
+  - dependencies
+  - docker
+  directories:
+  - /docker
+  - /helm
+- package-ecosystem: github-actions
+  target-branch: develop
+  open-pull-requests-limit: 5
+  schedule:
+    interval: weekly
+    day: sunday
+    time: 05:00
+    timezone: Europe/Paris
+  commit-message:
+    prefix: build(ci)
+  labels:
+  - dependencies
+  - github-actions
+  directory: /

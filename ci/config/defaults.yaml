@@ -1,35 +1,24 @@
+# Common CI defaults. Builder-specific toolchains are loaded separately.
 version: 1
-# Shared Maven toolchain. Projects may override these values.
-maven:
-  java_version: 21
-  java_distribution: temurin
-  pom_file: pom.xml
-
-# Linux runner labels. Null job overrides inherit the default.
 runners:
   default: ubuntu-26.04
-  maven_build: null
-  maven_quality: null
   docker_build: null
   docker_quality: null
   helm_build: null
   helm_quality: null
   publish: null
-
-# Runner cleanup is opt-in. Disk diagnostics are always available.
+  build: null
+  quality: null
 cleanup:
-  maven_build: false
-  maven_quality: false
   docker_build: false
   docker_quality: false
   helm_build: false
   helm_quality: false
   publish: false
-  # Keep the Docker-specific safeguards enabled unless explicitly overridden.
   docker_build_cache: true
   docker_before_export: true
-
-# Default security policy; project overrides are shown in the run summary.
+  build: false
+  quality: false
 security:
   sonar:
     enabled: true
@@ -38,12 +27,6 @@ security:
     enabled: true
     failure_threshold: warning
   trivy:
-    maven:
-      enabled: true
-      severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
-      ignore_unfixed: false
-      fail_on_vulnerability: false
-      timeout: 7m
     docker:
       enabled: true
       severity: HIGH,CRITICAL
@@ -55,20 +38,28 @@ security:
       severity: HIGH,CRITICAL
       fail_on_misconfiguration: false
       timeout: 7m
-  sbom:
-    maven:
+    build:
       enabled: true
+      severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+      ignore_unfixed: false
+      fail_on_vulnerability: false
+      timeout: 7m
+  sbom:
     docker:
       enabled: true
-# Images are built in declaration order. Empty lists disable the corresponding jobs.
+    build:
+      enabled: true
 docker:
+  source: docker
+  destination: target/docker
   defaults:
     namespace: bruxless
     publish: true
     build_args: {}
   images: []
-# All charts are prepared once and packaged separately.
 helm:
+  source: helm
+  destination: target/helm
   defaults:
     publish: true
   charts: []

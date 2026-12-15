@@ -50,6 +50,14 @@ jobs:
           persist-credentials: false
       - uses: $/ci
 
+      - name: Download build metadata
+        uses: actions/download-artifact@v8
+        with:
+          name: build-metadata
+          path: ${{ runner.temp }}/ci-transfer/reports/build-metadata
+      - name: Verify build metadata
+        run: node "$CI_RUNTIME/src/metadata.js" verify "$RUNNER_TEMP/ci-transfer/reports/build-metadata/build-metadata.json"
+
       # Import the previously scanned images; never rebuild them in this job.
       - name: Download tmp-docker-images
         uses: actions/download-artifact@v8
@@ -114,17 +122,17 @@ jobs:
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" publish-helm
-      - name: Download maven-sbom
+      - name: Download build SBOM
         uses: actions/download-artifact@v8
         if: ${{ inputs.release_enabled == 'true' }}
         with:
-          pattern: maven-sbom
+          pattern: build-sbom
           path: ${{ runner.temp }}/ci-transfer/reports
-      - name: Download trivy-maven
+      - name: Download build quality reports
         uses: actions/download-artifact@v8
         if: ${{ inputs.release_enabled == 'true' }}
         with:
-          pattern: trivy-maven
+          pattern: build-quality-reports
           path: ${{ runner.temp }}/ci-transfer/reports
       - name: Download docker-lint-reports
         uses: actions/download-artifact@v8

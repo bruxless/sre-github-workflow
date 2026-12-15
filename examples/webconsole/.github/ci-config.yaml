@@ -1,0 +1,36 @@
+version: 1
+npm:
+  node_version: "24"
+# Optional runner overrides.
+# runners:
+#   build: ubuntu-26.04
+#   quality: ubuntu-26.04
+#   docker_quality: bruxless-linux-large
+docker:
+  source: docker
+  destination: target/docker
+  defaults:
+    context: .
+  images:
+    - name: webconsole-service
+      dockerfile: target/docker/service.Dockerfile
+    - name: webconsole-metrics
+      dockerfile: target/docker/metrics.Dockerfile
+helm:
+  source: helm
+  destination: target/helm/webconsole
+  charts:
+    - name: webconsole
+      path: target/helm/webconsole
+
+# Optional shared cleanup and security overrides.
+# cleanup:
+#   build: false
+#   quality: false
+# security:
+#   trivy:
+#     build:
+#       fail_on_vulnerability: false
+#   sbom:
+#     build:
+#       enabled: true

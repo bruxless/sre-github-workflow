@@ -1,8 +1,8 @@
+import { builderRegistry } from './builder-registry.js';
+
 // Display labels mirror the main workflow without changing technical job IDs.
 const jobLabels = {
     'initialize': '⚙️ Initialize',
-    'maven-build': '🔨 Maven · Build & Test',
-    'maven-quality': '🛡️ Maven · Quality & Security',
     'docker-build': '🔨 Docker · Build & Test',
     'docker-quality': '🛡️ Docker · Quality & Security',
     'helm-build': '🔨 Helm · Build & Test',
@@ -13,7 +13,13 @@ const jobLabels = {
 
 /** Return a readable job label, falling back to the original ID. */
 export function jobLabel(name) {
-    return Object.hasOwn(jobLabels, name) ? jobLabels[name] : name;
+    if (Object.hasOwn(jobLabels, name)) return jobLabels[name];
+    const match = /^([a-z][a-z0-9-]*)-(build|quality)$/.exec(name);
+    if (match && Object.hasOwn(builderRegistry, match[1])) {
+        const label = builderRegistry[match[1]].label;
+        return match[2] === 'build' ? `🔨 ${label} · Build & Test` : `🛡️ ${label} · Quality & Security`;
+    }
+    return name;
 }
 
 const styles = {

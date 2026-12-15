@@ -1,0 +1,4 @@
+maven:
+  java_version: 21
+  java_distribution: temurin
+  pom_file: pom.xml

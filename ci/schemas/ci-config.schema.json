@@ -4,24 +4,6 @@
     "version": {
       "const": 1
     },
-    "maven": {
-      "type": "object",
-      "properties": {
-        "java_version": {
-          "type": "integer",
-          "minimum": 8
-        },
-        "java_distribution": {
-          "type": "string",
-          "minLength": 1
-        },
-        "pom_file": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "additionalProperties": false
-    },
     "security": {
       "type": "object",
       "properties": {
@@ -53,29 +35,6 @@
         "trivy": {
           "type": "object",
           "properties": {
-            "maven": {
-              "type": "object",
-              "properties": {
-                "enabled": {
-                  "type": "boolean"
-                },
-                "severity": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "ignore_unfixed": {
-                  "type": "boolean"
-                },
-                "fail_on_vulnerability": {
-                  "type": "boolean"
-                },
-                "timeout": {
-                  "type": "string",
-                  "minLength": 1
-                }
-              },
-              "additionalProperties": false
-            },
             "docker": {
               "type": "object",
               "properties": {
@@ -118,6 +77,29 @@
                 }
               },
               "additionalProperties": false
+            },
+            "build": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "severity": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "ignore_unfixed": {
+                  "type": "boolean"
+                },
+                "fail_on_vulnerability": {
+                  "type": "boolean"
+                },
+                "timeout": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "additionalProperties": false
             }
           },
           "additionalProperties": false
@@ -125,7 +107,7 @@
         "sbom": {
           "type": "object",
           "properties": {
-            "maven": {
+            "docker": {
               "type": "object",
               "properties": {
                 "enabled": {
@@ -134,7 +116,7 @@
               },
               "additionalProperties": false
             },
-            "docker": {
+            "build": {
               "type": "object",
               "properties": {
                 "enabled": {
@@ -240,6 +222,16 @@
               "build_args"
             ]
           }
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\r\\n]+$"
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\r\\n]+$"
         }
       },
       "additionalProperties": false
@@ -286,6 +278,16 @@
               "publish"
             ]
           }
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\r\\n]+$"
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\r\\n]+$"
         }
       },
       "additionalProperties": false
@@ -293,12 +295,6 @@
     "cleanup": {
       "type": "object",
       "properties": {
-        "maven_build": {
-          "type": "boolean"
-        },
-        "maven_quality": {
-          "type": "boolean"
-        },
         "docker_build": {
           "type": "boolean"
         },
@@ -318,6 +314,12 @@
           "type": "boolean"
         },
         "helm_quality": {
+          "type": "boolean"
+        },
+        "build": {
+          "type": "boolean"
+        },
+        "quality": {
           "type": "boolean"
         }
       },
@@ -345,58 +347,6 @@
             }
           ]
         },
-        "maven_build": {
-          "anyOf": [
-            {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "minLength": 1,
-                  "pattern": "\\S"
-                },
-                {
-                  "type": "array",
-                  "minItems": 1,
-                  "uniqueItems": true,
-                  "items": {
-                    "type": "string",
-                    "minLength": 1,
-                    "pattern": "\\S"
-                  }
-                }
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "maven_quality": {
-          "anyOf": [
-            {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "minLength": 1,
-                  "pattern": "\\S"
-                },
-                {
-                  "type": "array",
-                  "minItems": 1,
-                  "uniqueItems": true,
-                  "items": {
-                    "type": "string",
-                    "minLength": 1,
-                    "pattern": "\\S"
-                  }
-                }
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
         "docker_build": {
           "anyOf": [
             {
@@ -502,6 +452,58 @@
           ]
         },
         "publish": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "build": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "\\S"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quality": {
           "anyOf": [
             {
               "anyOf": [
@@ -530,8 +532,8 @@
       },
       "required": [
         "default",
-        "maven_build",
-        "maven_quality",
+        "build",
+        "quality",
         "docker_build",
         "docker_quality",
         "helm_build",
@@ -539,7 +541,37 @@
         "publish"
       ],
       "additionalProperties": false
+    },
+    "builder": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "preparation": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            "maven",
+            "templates",
+            "none"
+          ]
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "additionalProperties": false
     }
   },
-  "additionalProperties": false
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "builder",
+    "preparation",
+    "runners",
+    "cleanup",
+    "security",
+    "docker",
+    "helm"
+  ]
 }

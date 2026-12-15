@@ -29,43 +29,27 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: $/ci
-      - name: Setup Java
-        uses: actions/setup-java@v6.3.0
-        with:
-          java-version: ${{ fromJSON(inputs.config).maven.java_version }}
-          distribution: ${{ fromJSON(inputs.config).maven.java_distribution }}
-      - name: Restore Maven cache
-        uses: actions/cache/restore@v6
-        id: maven
-        with:
-          path: ~/.m2/repository
-          key: ${{ runner.os }}-maven-docker-${{ hashFiles('**/pom.xml') }}
-          restore-keys: |
-            ${{ runner.os }}-maven-docker-
-            ${{ runner.os }}-maven-
-      - name: Download tmp-maven-build
+      - name: Download build outputs
         uses: actions/download-artifact@v8
         with:
-          name: tmp-maven-build
-          path: ${{ runner.temp }}/maven-build
-
-      # Restore the exact Maven version and generated resources from the build job.
-      - name: Restore Maven build
+          name: tmp-build
+          path: ${{ runner.temp }}/build
+      - name: Verify build metadata
         shell: bash
         run: |
-          tar -xf "$RUNNER_TEMP/maven-build/workspace.tar"
-          if [[ -f "$RUNNER_TEMP/maven-build/reactor.tar" ]]; then
-            mkdir -p ~/.m2/repository
-            tar -xf "$RUNNER_TEMP/maven-build/reactor.tar" -C ~/.m2/repository
-          fi
-
-      # Generate Dockerfiles with the Docker Maven profile.
-      - name: Prepare Docker build
-        env:
-          POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
+          node "$CI_RUNTIME/src/metadata.js" verify "$RUNNER_TEMP/build/build-metadata.json"
+      - name: Prepare distribution with Maven
+        if: ${{ fromJSON(inputs.config).preparation.mode == 'maven' }}
+        uses: $/ci/builders/maven/prepare
+        with:
+          target: docker
+      - name: Restore build outputs
+        if: ${{ fromJSON(inputs.config).preparation.mode == 'templates' || fromJSON(inputs.config).preparation.mode == 'none' }}
         shell: bash
-        run: |
-          mvn -B process-resources -Pci,docker -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
+        run: tar -xf "$RUNNER_TEMP/build/workspace.tar"
+      - name: Render distribution templates
+        if: ${{ fromJSON(inputs.config).preparation.mode == 'templates' }}
+        run: node "$CI_RUNTIME/src/templates.js" docker
 
       # Validate all Dockerfiles, including intermediate images.
       - name: Lint Dockerfiles with Hadolint
@@ -97,18 +81,14 @@ jobs:
           overwrite: true
           if-no-files-found: ignore
 
-      # Save caches before reclaiming disk space for the image archive.
-      - name: Save Maven cache
-        uses: actions/cache/save@v6
-        if: ${{ !cancelled() && steps.maven.outcome == 'success' && steps.maven.outputs.cache-hit != 'true' }}
-        with:
-          path: ~/.m2/repository
-          key: ${{ steps.maven.outputs.cache-primary-key }}
       - name: Release disk space before export
         if: ${{ success() && runner.environment == 'github-hosted' && fromJSON(inputs.config).cleanup.docker_before_export }}
         shell: bash
         run: |
-          rm -rf ~/.m2/repository "$RUNNER_TEMP/maven-build"
+          rm -rf "$RUNNER_TEMP/build"
+          if [[ '${{ fromJSON(inputs.config).preparation.mode }}' == 'maven' ]]; then
+            rm -rf ~/.m2/repository
+          fi
           df -h /
 
       # Export final images on every branch for independent quality checks.

@@ -1,0 +1,42 @@
+name: "🏷️ Release"
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: "Source branch"
+        type: string
+        default: develop
+      destination_branch:
+        description: "Destination branch"
+        type: string
+        default: main
+      destination_version:
+        description: "Release version (optional)"
+        type: string
+      source_version:
+        description: "Next development version (optional)"
+        type: string
+      dry_run:
+        description: "Do not push"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: "Release"
+    uses: bruxless/sre-github-workflow/.github/workflows/js-web-release-default.yml@v2
+    with:
+      runner: ${{ vars.CI_RELEASE_RUNNER || 'ubuntu-26.04' }}
+      node_version: "24"
+      source_branch: ${{ inputs.source_branch }}
+      destination_branch: ${{ inputs.destination_branch }}
+      destination_version: ${{ inputs.destination_version }}
+      source_version: ${{ inputs.source_version }}
+      dry_run: ${{ inputs.dry_run }}
+      github_app_id: ${{ vars.BRUXLESS_GH_APP_ID }}
+    secrets:
+      BRUXLESS_GH_APP_KEY: ${{ secrets.BRUXLESS_GH_APP_KEY }}

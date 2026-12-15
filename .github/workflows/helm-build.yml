@@ -30,47 +30,31 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: $/ci
-      - name: Setup Java
-        uses: actions/setup-java@v6.3.0
-        with:
-          java-version: ${{ fromJSON(inputs.config).maven.java_version }}
-          distribution: ${{ fromJSON(inputs.config).maven.java_distribution }}
-      - name: Restore Maven cache
-        uses: actions/cache/restore@v6
-        id: maven
-        with:
-          path: ~/.m2/repository
-          key: ${{ runner.os }}-maven-helm-${{ hashFiles('**/pom.xml') }}
-          restore-keys: |
-            ${{ runner.os }}-maven-helm-
-            ${{ runner.os }}-maven-
-      - name: Download tmp-maven-build
+      - name: Download build outputs
         uses: actions/download-artifact@v8
         with:
-          name: tmp-maven-build
-          path: ${{ runner.temp }}/maven-build
-
-      # Restore the same POM version and generated outputs as the Maven build.
-      - name: Restore Maven build
+          name: tmp-build
+          path: ${{ runner.temp }}/build
+      - name: Verify build metadata
         shell: bash
         run: |
-          tar -xf "$RUNNER_TEMP/maven-build/workspace.tar"
-          if [[ -f "$RUNNER_TEMP/maven-build/reactor.tar" ]]; then
-            mkdir -p ~/.m2/repository
-            tar -xf "$RUNNER_TEMP/maven-build/reactor.tar" -C ~/.m2/repository
-          fi
+          node "$CI_RUNTIME/src/metadata.js" verify "$RUNNER_TEMP/build/build-metadata.json"
+      - name: Prepare distribution with Maven
+        if: ${{ fromJSON(inputs.config).preparation.mode == 'maven' }}
+        uses: $/ci/builders/maven/prepare
+        with:
+          target: helm
+      - name: Restore build outputs
+        if: ${{ fromJSON(inputs.config).preparation.mode == 'templates' || fromJSON(inputs.config).preparation.mode == 'none' }}
+        shell: bash
+        run: tar -xf "$RUNNER_TEMP/build/workspace.tar"
+      - name: Render distribution templates
+        if: ${{ fromJSON(inputs.config).preparation.mode == 'templates' }}
+        run: node "$CI_RUNTIME/src/templates.js" helm
       - name: Setup Helm
         uses: azure/setup-helm@v5
         with:
           version: v3.22.1
-
-      # Generate all charts in one Maven invocation.
-      - name: Prepare Helm charts
-        env:
-          POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
-        shell: bash
-        run: |
-          mvn -B process-resources -Pci,helm -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
 
       # Package and smoke-test charts in declaration order; do not publish here.
       - name: Package charts
@@ -86,12 +70,6 @@ jobs:
           overwrite: true
           compression-level: 0
           if-no-files-found: error
-      - name: Save Maven cache
-        uses: actions/cache/save@v6
-        if: ${{ !cancelled() && steps.maven.outcome == 'success' && steps.maven.outputs.cache-hit != 'true' }}
-        with:
-          path: ~/.m2/repository
-          key: ${{ steps.maven.outputs.cache-primary-key }}
       - name: Disk diagnostics
         if: always()
         uses: $/ci/actions/disk

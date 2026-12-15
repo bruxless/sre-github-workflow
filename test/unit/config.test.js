@@ -47,11 +47,11 @@ describe('Configuration file path', () => {
 
 describe('Runner cleanup', () => {
     it('allows individual jobs to override cleanup defaults', () => {
-        const defaults = { cleanup: { maven_build: false, docker_build: false, docker_quality: false, helm_quality: false, docker_build_cache: true } };
+        const defaults = { cleanup: { build: false, docker_build: false, docker_quality: false, helm_quality: false, docker_build_cache: true } };
         const override = { cleanup: { docker_build: true, docker_quality: true, helm_quality: true, docker_build_cache: false } };
 
         expect(merge(defaults, override).cleanup).toEqual({
-            maven_build: false,
+            build: false,
             docker_build: true,
             docker_quality: true,
             helm_quality: true,
@@ -63,9 +63,9 @@ describe('Runner cleanup', () => {
 
 describe('Runner selection', () => {
     it('inherits defaults and replaces label arrays', () => {
-        const defaults = { runners: { default: 'ubuntu-26.04', maven_build: null, docker_build: ['self-hosted', 'linux'] } };
+        const defaults = { runners: { default: 'ubuntu-26.04', build: null, docker_build: ['self-hosted', 'linux'] } };
         const config = merge(defaults, { runners: { default: 'ubuntu-24.04', docker_build: ['self-hosted', 'linux', 'x64'] } });
-        expect(config.runners.maven_build || config.runners.default).toBe('ubuntu-24.04');
+        expect(config.runners.build || config.runners.default).toBe('ubuntu-24.04');
         expect(config.runners.docker_build).toEqual(['self-hosted', 'linux', 'x64']);
         expect(merge(config, { runners: { docker_build: null } }).runners.docker_build).toBeNull();
     });

@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, statSync, realpathSync } from 'node:fs';
 import { resolve, relative, isAbsolute, basename } from 'node:path';
-// All commands share the normalized configuration and the version produced by Maven.
+// All commands share the normalized configuration and the version produced by the build job.
 const env = process.env;
 const config = JSON.parse(env.CI_CONFIG || '{}');
 const version = env.PROJECT_VERSION;
@@ -58,7 +58,7 @@ function publishableImages() {
 }
 
 /** Use the native Trivy exit code to enforce the effective security policy. */
-function trivy(kind, target, file, policy) {
+function trivy(kind, target, file, policy, extraArgs = []) {
     if (!policy.enabled) return;
     const args = [
         kind,
@@ -71,6 +71,7 @@ function trivy(kind, target, file, policy) {
     ];
     if (kind === 'image') args.push('--image-src', 'docker', '--pkg-types', 'os,library');
     else args.push('--pkg-types', 'library');
+    args.push(...extraArgs);
     if (policy.ignore_unfixed) args.push('--ignore-unfixed');
     run('trivy', [...args, target]);
 }
@@ -87,7 +88,7 @@ function verifyDockerImages() {
 
 // Each command corresponds to a named step in a reusable workflow.
 const commands = {
-    'maven-scan': () => trivy('fs', '.', report('trivy_maven.sarif'), config.security.trivy.maven),
+    'build-scan': () => trivy('fs', '.', report('trivy-build.sarif'), config.security.trivy.build, process.argv.slice(3)),
     'docker-lint': () => {
         for (const image of config.docker.images) {
             pathInWorkspace(image.context);

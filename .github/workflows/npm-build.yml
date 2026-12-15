@@ -1,0 +1,108 @@
+name: NPM build
+on:
+  workflow_call:
+    inputs:
+      config:
+        type: string
+        required: true
+      build_number:
+        type: string
+        required: true
+      develop:
+        type: string
+        required: true
+      publish_enabled:
+        type: string
+        required: true
+    outputs:
+      project_version:
+        value: ${{ jobs.run.outputs.project_version }}
+jobs:
+  run:
+    name: Build & test
+    runs-on: ${{ fromJSON(inputs.config).runners.build || fromJSON(inputs.config).runners.default }}
+    outputs:
+      project_version: ${{ steps.version.outputs.project_version }}
+    steps:
+      - name: Disk diagnostics
+        uses: $/ci/actions/disk
+        with:
+          cleanup: ${{ fromJSON(inputs.config).cleanup.build }}
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: $/ci
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ fromJSON(inputs.config).npm.node_version }}
+          cache: npm
+      - name: Resolve project version
+        id: version
+        env:
+          DEVELOP: ${{ inputs.develop }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: node "$CI_RUNTIME/src/npm.js" version
+      # Cache Cypress independently of npm's package cache.
+      - name: Restore Cypress cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/Cypress
+          key: ${{ runner.os }}-${{ runner.arch }}-cypress-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-cypress-
+      - name: Install npm dependencies
+        run: npm ci
+      - name: Build application
+        run: npm run build
+      - name: Run unit tests
+        run: npm run test:unit
+      - name: Run integration tests
+        run: npm run test:integration
+      - name: Upload npm test reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-test-reports
+          path: |
+            target/tests
+            coverage
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: ignore
+      - name: Archive npm outputs
+        shell: bash
+        run: |
+          test -d dist
+          mkdir -p "$RUNNER_TEMP/build"
+          paths=(package.json package-lock.json dist)
+          for path in target/tests coverage; do
+            if [[ -d "$path" ]]; then paths+=("$path"); fi
+          done
+          tar -cf "$RUNNER_TEMP/build/workspace.tar" "${paths[@]}"
+      - name: Write build metadata
+        env:
+          PROJECT_VERSION: ${{ steps.version.outputs.project_version }}
+        run: node "$CI_RUNTIME/src/npm.js" metadata "$RUNNER_TEMP/build/build-metadata.json"
+      - name: Upload build metadata
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-metadata
+          path: ${{ runner.temp }}/build/build-metadata.json
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: error
+      - name: Upload tmp-build
+        uses: actions/upload-artifact@v7
+        with:
+          name: tmp-build
+          path: ${{ runner.temp }}/build
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: error
+      - name: Disk diagnostics
+        if: ${{ always() }}
+        uses: $/ci/actions/disk
+        with:
+          cleanup: "false"

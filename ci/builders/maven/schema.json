@@ -1,0 +1,18 @@
+{
+  "type": "object",
+  "properties": {
+    "java_version": {
+      "type": "integer",
+      "minimum": 8
+    },
+    "java_distribution": {
+      "type": "string",
+      "minLength": 1
+    },
+    "pom_file": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}

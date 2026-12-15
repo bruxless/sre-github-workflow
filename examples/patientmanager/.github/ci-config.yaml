@@ -2,6 +2,8 @@ version: 1
 # Optional Linux runner overrides. Omit to use the shared defaults.
 # runners:
 #   default: ubuntu-26.04
+#   build: ubuntu-26.04
+#   quality: ubuntu-26.04
 #   docker_build: bruxless-linux-large
 #   docker_quality: [self-hosted, linux, x64, docker]
 maven:
@@ -25,3 +27,15 @@ helm:
   charts:
     - name: patientmanager
       path: patientmanager-service/target/helm/patientmanager
+
+# Optional shared cleanup and security overrides.
+# cleanup:
+#   build: false
+#   quality: false
+# security:
+#   trivy:
+#     build:
+#       fail_on_vulnerability: false
+#   sbom:
+#     build:
+#       enabled: true

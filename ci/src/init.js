@@ -1,28 +1,20 @@
 import { readFileSync, appendFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
-import Ajv from 'ajv';
-import { merge, normalize, branchRules, resolveConfigFile } from './config.js';
-
-const runtimeDirectory = fileURLToPath(new URL('../', import.meta.url));
+import { branchRules, resolveConfigFile } from './config.js';
+import { builderConfiguration } from './builders.js';
 
 function readYaml(path) {
     return parse(readFileSync(path, 'utf8'));
 }
 
 // Validate the effective configuration after applying project and item defaults.
-const schema = JSON.parse(readFileSync(`${runtimeDirectory}/schemas/ci-config.schema.json`, 'utf8'));
 const projectFile = resolveConfigFile(process.env.CONFIG_FILE, process.env.GITHUB_WORKSPACE);
 const override = readYaml(projectFile);
 if (!override || typeof override !== 'object' || Array.isArray(override)) {
     throw new Error('Expected configuration object');
 }
 
-const config = normalize(merge(readYaml(`${runtimeDirectory}/config/defaults.yaml`), override));
-const validate = new Ajv({ allErrors: true }).compile(schema);
-if (!validate(config)) {
-    throw new Error(JSON.stringify(validate.errors));
-}
+const config = builderConfiguration(process.env.CI_BUILDER, override);
 
 // Downstream jobs consume the same configuration and branch decisions.
 const rules = branchRules(process.env.GITHUB_REF_NAME, process.env.GITHUB_REF_TYPE);

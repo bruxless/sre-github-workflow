@@ -2,6 +2,9 @@ name: Initialize
 on:
   workflow_call:
     inputs:
+      builder:
+        type: string
+        required: true
       config_file:
         description: "Configuration file path, relative to the project root or absolute on the runner"
         type: string
@@ -81,6 +84,7 @@ jobs:
       - name: Validate configuration
         id: init
         env:
+          CI_BUILDER: ${{ inputs.builder }}
           CONFIG_FILE: ${{ inputs.config_file }}
         shell: bash
         run: |

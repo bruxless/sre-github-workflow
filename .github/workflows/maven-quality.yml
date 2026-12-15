@@ -29,7 +29,7 @@ on:
 jobs:
   run:
     name: "Analyze & scan"
-    runs-on: ${{ fromJSON(inputs.config).runners.maven_quality || fromJSON(inputs.config).runners.default }}
+    runs-on: ${{ fromJSON(inputs.config).runners.quality || fromJSON(inputs.config).runners.default }}
     env:
       CI_CONFIG: ${{ inputs.config }}
       BUILD_NUMBER: ${{ inputs.build_number }}
@@ -39,7 +39,7 @@ jobs:
         if: always()
         uses: $/ci/actions/disk
         with:
-          cleanup: ${{ fromJSON(inputs.config).cleanup.maven_quality }}
+          cleanup: ${{ fromJSON(inputs.config).cleanup.quality }}
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -59,20 +59,21 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-maven-quality-
             ${{ runner.os }}-maven-
-      - name: Download tmp-maven-build
+      - name: Download tmp-build
         uses: actions/download-artifact@v8
         with:
-          name: tmp-maven-build
-          path: ${{ runner.temp }}/maven-build
+          name: tmp-build
+          path: ${{ runner.temp }}/build
 
       # SonarCloud needs compiled classes and the original build reports.
       - name: Restore Maven build
         shell: bash
         run: |
-          tar -xf "$RUNNER_TEMP/maven-build/workspace.tar"
-          if [[ -f "$RUNNER_TEMP/maven-build/reactor.tar" ]]; then
+          node "$CI_RUNTIME/src/metadata.js" verify "$RUNNER_TEMP/build/build-metadata.json"
+          tar -xf "$RUNNER_TEMP/build/workspace.tar"
+          if [[ -f "$RUNNER_TEMP/build/reactor.tar" ]]; then
             mkdir -p ~/.m2/repository
-            tar -xf "$RUNNER_TEMP/maven-build/reactor.tar" -C ~/.m2/repository
+            tar -xf "$RUNNER_TEMP/build/reactor.tar" -C ~/.m2/repository
           fi
       - name: Restore SonarCloud cache
         uses: actions/cache/restore@v6
@@ -109,7 +110,7 @@ jobs:
 
       # Continue the dependency scan even if SonarCloud fails.
       - name: Restore Trivy cache
-        if: ${{ !cancelled() && fromJSON(inputs.config).security.trivy.maven.enabled }}
+        if: ${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}
         uses: actions/cache/restore@v6
         id: trivy
         with:
@@ -119,7 +120,7 @@ jobs:
             ${{ runner.os }}-trivy-maven-
             ${{ runner.os }}-trivy-
       - name: Setup Trivy
-        if: ${{ !cancelled() && fromJSON(inputs.config).security.trivy.maven.enabled }}
+        if: ${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}
         id: trivy_setup
         uses: $/ci/actions/setup-trivy
       - name: Scan Maven dependencies with Trivy
@@ -130,14 +131,14 @@ jobs:
           TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db:1,public.ecr.aws/aquasecurity/trivy-java-db:1
         shell: bash
         run: |
-          node "$CI_RUNTIME/src/runtime.js" maven-scan
+          node "$CI_RUNTIME/src/runtime.js" build-scan
 
       # Keep the report for troubleshooting or release assets.
-      - name: Upload trivy-maven
+      - name: Upload build-quality-reports
         uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
-          name: trivy-maven
+          name: build-quality-reports
           path: ${{ runner.temp }}/ci-reports/*.sarif
           retention-days: 7
           overwrite: true

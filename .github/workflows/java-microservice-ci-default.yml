@@ -50,6 +50,7 @@ jobs:
       contents: read
     uses: $/.github/workflows/initialize.yml
     with:
+      builder: maven
       config_file: ${{ inputs.config_file }}
       slack_channel_id_ci: ${{ inputs.slack_channel_id_ci }}
     secrets:

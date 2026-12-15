@@ -31,8 +31,9 @@ Use `examples/patientmanager/.github/workflows/release.yml` as the project's `.g
 ci/action.yml            Exposes the shared runtime directory
 ci/actions/disk/         Targeted runner cleanup and disk diagnostics
 ci/config/defaults.yaml  Central configuration and security policy
-ci/schemas/              Effective configuration schema
-ci/src/                  Configuration, CLI orchestration and release preparation
+ci/schemas/              Common configuration schema
+ci/builders/             Builder-specific defaults, schemas and preparation adapters
+ci/src/                  Configuration, builder registry, CLI orchestration and release preparation
 test/unit/               Vitest tests
 examples/patientmanager/ Example caller workflows and project configuration
 ```
@@ -83,7 +84,7 @@ For example, to make Maven vulnerabilities blocking and include unfixed Docker v
 ```yaml
 security:
   trivy:
-    maven:
+    build:
       severity: HIGH,CRITICAL
       fail_on_vulnerability: true
     docker:
@@ -106,7 +107,7 @@ Branch families match the exact name or a slash-prefixed descendant. Tags are no
 
 Caches accelerate subsequent jobs and runs; they are not a reliable mechanism for transporting build outputs. Maven cache keys are computed before changing the project version, with separate job roles to reduce parallel write conflicts. SonarCloud has its own cache. Trivy uses run-specific keys with fallback prefixes and updates its databases normally. Docker build cache is local to the job and is pruned before export by default. Do not use `docker system prune -a`: GitHub Actions may have already created tagged images needed by later steps.
 
-Temporary artifacts (`tmp-maven-build`, `tmp-docker-images`, `tmp-helm-charts`) expire after one day if final cleanup cannot run. Finalize deletes them only after a successful run. Failed or cancelled runs retain them for up to one day from upload. Upload steps replace artifacts with the same name when jobs are rerun. Retained reports use seven days. Release assets remain attached to the GitHub release. After temporary artifacts are deleted, rerun the entire workflow instead of only a downstream job.
+Temporary artifacts (`tmp-build`, `tmp-docker-images`, `tmp-helm-charts`) expire after one day if final cleanup cannot run. Finalize deletes them only after a successful run. Failed or cancelled runs retain them for up to one day from upload. Upload steps replace artifacts with the same name when jobs are rerun. Retained reports use seven days. Release assets remain attached to the GitHub release. After temporary artifacts are deleted, rerun the entire workflow instead of only a downstream job.
 
 Docker export uses a single gzip-compressed archive for the publishable images. The Docker Quality and Publish jobs both verify local image IDs against the exported manifest. Both consume the same artifact independently; Docker Quality runs even on non-publishing branches. Image IDs identify local image contents; they are not the remote registry manifest digest. Registry pushes across several repositories cannot be rolled back atomically.
 
@@ -162,8 +163,8 @@ cleanup:
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| `maven_build` | false | Remove unused SDKs at the start of Maven Build. |
-| `maven_quality` | false | Remove unused SDKs at the start of Maven Quality. |
+| `build` | false | Remove unused SDKs at the start of Build. |
+| `quality` | false | Remove unused SDKs at the start of Quality. |
 | `docker_build` | false | Remove unused SDKs at the start of Docker Build. |
 | `docker_quality` | false | Remove unused SDKs at the start of Docker Quality. |
 | `helm_build` | false | Remove unused SDKs at the start of Helm Build. |
@@ -207,7 +208,7 @@ runners:
   docker_quality: [self-hosted, linux, x64, docker]
 ```
 
-Available job keys are `maven_build`, `maven_quality`, `docker_build`, `docker_quality`, `helm_build`, `helm_quality`, and `publish`. The release workflow accepts a separate optional string input `runner` (default `ubuntu-26.04`); the example uses the repository or organization variable `CI_RELEASE_RUNNER`. The central workflow tests retain their fixed runner.
+Available job keys are `build`, `quality`, `docker_build`, `docker_quality`, `helm_build`, `helm_quality`, and `publish`. The release workflow accepts a separate optional string input `runner` (default `ubuntu-26.04`); the example uses the repository or organization variable `CI_RELEASE_RUNNER`. The central workflow tests retain their fixed runner.
 
 Use compatible Linux runners with the required tools, architecture and Docker support. Self-hosted runners should be trusted, isolated and ephemeral; do not expose persistent or privileged runners to untrusted pull requests. SDK removal, global Docker build-cache pruning and pre-export Maven cache deletion are restricted to GitHub-hosted runners, regardless of cleanup flags. Project-specific temporary file handling is unchanged.
 
@@ -216,3 +217,42 @@ Use compatible Linux runners with the required tools, architecture and Docker su
 Slack start and final notifications are best effort: Slack API or network failures do not change the CI result. Release failure and cancellation notifications are retained. The final CI notification remains last. Artifact cleanup and summary errors remain visible as finalization failures. Docker disk diagnostics run when the CLI is available and never fail a job merely because the daemon is unavailable. Maven version extraction is shared by the build and release scripts, strips ANSI color sequences and rejects malformed output.
 
 The Vitest suite now checks finalization and Slack error handling, release preparation in temporary local Git repositories with a mocked Maven executable, and workflow YAML, local reusable workflow interfaces, dependency graphs, common action version consistency, example callers and display labels. The test workflow also checks Bash syntax and runs when examples change. These structural checks do not replace GitHub's server-side workflow validation or live integration tests. Shared action versions are aligned to versions already present in this repository; external availability is not verified by these tests.
+
+## JavaScript web CI
+
+Use `js-web-ci-default.yml` with the same required `config_file` input as the Maven CI. See `examples/webconsole/.github/` for the caller, release workflow, configuration and Dependabot example. Old web-specific inputs (`node_version`, Trivy severity inputs and `chart_museum_url`) are replaced by the shared YAML configuration.
+
+The web orchestrator selects the npm builder automatically. Its nine jobs use the same publication, Slack, cleanup and security mechanisms as Java. NPM Build installs dependencies, builds `dist/`, runs unit and integration tests and archives the exact package manifests, `dist/`, `target/tests/` and `coverage/` (when present). NPM Quality restores these outputs, reinstalls dependencies using the npm cache, runs lint, SonarCloud, CycloneDX and Trivy. Required npm scripts are `build`, `test:unit`, `test:integration`, `lint`, and `cyclonedx`. The CycloneDX execution can be disabled by the shared SBOM policy. A root `package-lock.json` is required. Development versions append the run ID and run number using `npm version` without Git commits or tags.
+
+`npm.node_version` defaults to `"24"`. `runners.build`, `runners.quality`, `cleanup.build` and `cleanup.quality` follow the same rules as Maven. `security.trivy.build` and `security.sbom.build` apply to every builder. The Sonar scanner uses `.scannerwork/report-task.txt` by default; project-specific coverage paths remain in the project's Sonar configuration.
+
+Docker and Helm use the shared jobs. For npm projects, `docker.source` and `docker.destination` default to `docker` and `target/docker`; `helm.source` and `helm.destination` default to `helm` and `target/helm`. Set the Helm destination to the chart directory if the source contains a single chart at its root (as in the webconsole example). The common template renderer substitutes `@project.artifactId@`, `@project.name@`, `@project.version@`, and `@project.description@` from the transferred build metadata. Dockerfiles must consume the prebuilt `dist/`; the build does not transfer `node_modules`. Ensure coverage and test report paths match the npm scripts and Sonar configuration. NPM quality reports are retained for seven days and attached to releases. The historical JS QA workflow is unchanged.
+
+### Web application build and coverage
+
+The npm build caches the Cypress binary separately from the npm package cache. The npm quality job uses `CYPRESS_INSTALL_BINARY=0` because it does not run browser tests. Web projects should keep `lint` read-only and use a separate `lint:fix` script for local fixes. Enable Vite Istanbul instrumentation only for the Cypress development server (for example `vite dev --mode cypress`); Vitest uses its own coverage provider. Keep `dist/` free of coverage instrumentation. The WebConsole Docker context is the project root and its root `.dockerignore` includes only `dist/`. Template regression tests generate minimal, generic Docker and Helm files in temporary directories and remove them after execution. They do not duplicate application repositories.
+
+
+## Builder extension contract
+
+The calling orchestrator passes a trusted `builder` input to Initialize. Only registered builders are accepted. `ci/src/builder-registry.js` defines supported builders and their display labels; `ci/src/builders.js` loads common defaults and the selected builder's `ci/builders/<builder>/defaults.yaml` and `schema.json`, merges project overrides, and validates the normalized configuration. The selected builder and its preparation mode are controlled by the registry. Legacy builder-specific runner, cleanup, Trivy and SBOM keys and inactive builder sections are rejected. There are no migration aliases. All projects must use `runners.build`, `runners.quality`, `cleanup.build`, `cleanup.quality`, `security.trivy.build`, and `security.sbom.build`.
+
+Each build workflow must publish a `project_version` output and upload `tmp-build` (one day retention, overwrite enabled), containing:
+
+- `workspace.tar`: build outputs and any modified manifests, relative to the project root.
+- `build-metadata.json`: `{ "builder": "npm", "gitSha": "0123456789abcdef0123456789abcdef01234567", "project": { "artifactId": "example", "name": "Example", "version": "1.0.0", "description": "Example application" } }`.
+- Optional builder-specific files, such as Maven's `reactor.tar`.
+
+The downstream build and quality jobs verify metadata against the selected builder, version and actual checked-out Git HEAD before restoring outputs. `gitSha` is the full Git object ID (SHA-1 or SHA-256), not a shortened hash or branch name. It identifies the source commit before CI version substitutions, including the actual merge commit on pull requests. Use `build-test-reports`, `build-test-logs`, `build-quality-reports` and `build-sbom` for retained reports (seven days). Each builder also uploads `build-metadata` as a separate seven-day artifact. Publish verifies it against the checked-out commit before registry publication and attaches `build-metadata.json` to GitHub releases alongside common quality and SBOM reports. This retained metadata survives temporary artifact cleanup. Finalize removes temporary artifacts only after success.
+
+To add a builder (e.g. Go, Make or CMake):
+
+1. Register its identifier, display label and preparation mode in `ci/src/builder-registry.js`; add its defaults and schema under `ci/builders/<builder>/`.
+2. Add its Build and Quality workflows, and an orchestrator based on the existing nine-job graph. Use static reusable workflow references; select runners and security policies using generic keys.
+3. Produce the transfer contract above, including metadata via `ci/src/metadata.js`. Keep tool-specific scanning in the builder's Quality workflow. Do not copy a Maven or npm dependency scanning strategy without checking ecosystem coverage.
+4. Choose `templates` to render Docker and Helm source templates using the common metadata, or `none` when the builder already produces the final Dockerfiles/charts in its workspace archive. `maven` is the existing special preparation adapter. A genuinely new preparation mode requires explicit static action wiring in the shared distribution jobs (GitHub does not support dynamic `uses`).
+5. Use `<builder>-build` and `<builder>-quality` as job IDs; Slack derives the display labels from the registry. Add an example and regression tests. Existing Maven/npm job IDs remain stable to preserve checks and dependencies.
+
+Go, Make and CMake are extension targets, not implemented builders. Maven retains its five existing commands and preparation profiles. Maven evaluates artifact ID, name and description after the build to create the common metadata. npm retains its five required scripts and Cypress caching. The common template renderer is `ci/src/templates.js`.
+
+When upgrading the framework, start a new workflow run rather than retrying an older run whose artifacts use the previous names.
