@@ -1,0 +1,69 @@
+name: Initialize
+on:
+  workflow_call:
+    inputs:
+      config_file:
+        description: "Configuration file path, relative to the project root or absolute on the runner"
+        type: string
+        required: true
+      slack_channel_id_ci:
+        type: string
+        required: true
+    secrets:
+      SLACK_BOT_TOKEN:
+        required: true
+    outputs:
+      config:
+        value: ${{ jobs.run.outputs.config }}
+      docker_enabled:
+        value: ${{ jobs.run.outputs.docker_enabled }}
+      helm_enabled:
+        value: ${{ jobs.run.outputs.helm_enabled }}
+      publish_enabled:
+        value: ${{ jobs.run.outputs.publish_enabled }}
+      release_enabled:
+        value: ${{ jobs.run.outputs.release_enabled }}
+      develop:
+        value: ${{ jobs.run.outputs.develop }}
+      build_number:
+        value: ${{ jobs.run.outputs.build_number }}
+      slack_message_ts:
+        value: ${{ jobs.run.outputs.slack_message_ts }}
+jobs:
+  run:
+    runs-on: ubuntu-26.04
+    outputs:
+      config: ${{ steps.init.outputs.config }}
+      docker_enabled: ${{ steps.init.outputs.docker_enabled }}
+      helm_enabled: ${{ steps.init.outputs.helm_enabled }}
+      publish_enabled: ${{ steps.init.outputs.publish_enabled }}
+      release_enabled: ${{ steps.init.outputs.release_enabled }}
+      develop: ${{ steps.init.outputs.develop }}
+      build_number: ${{ steps.init.outputs.build_number }}
+      slack_message_ts: ${{ steps.slack.outputs.ts }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Slack started
+        uses: slackapi/slack-github-action@v4.0.0
+        id: slack
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          payload: |
+            channel: ${{ inputs.slack_channel_id_ci }}
+            text: 'Build ${{ github.repository }} / ${{ github.ref_name }} started: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}'
+      - uses: $/ci
+      - name: Install configuration dependencies
+        shell: bash
+        run: |
+          npm install --prefix "$CI_RUNTIME" --omit=dev --ignore-scripts
+      - name: Validate configuration
+        id: init
+        env:
+          CONFIG_FILE: ${{ inputs.config_file }}
+        shell: bash
+        run: |
+          node "$CI_RUNTIME/src/init.js"

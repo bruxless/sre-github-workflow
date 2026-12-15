@@ -1,0 +1,126 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, statSync, realpathSync } from 'node:fs';
+import { resolve, relative, isAbsolute, basename } from 'node:path';
+const env = process.env;
+const config = JSON.parse(env.CI_CONFIG || '{}');
+const version = env.PROJECT_VERSION;
+const reports = resolve(env.RUNNER_TEMP, 'ci-reports');
+const transfer = resolve(env.RUNNER_TEMP, 'ci-transfer');
+mkdirSync(reports, { recursive: true });
+mkdirSync(transfer, { recursive: true });
+function run(cmd, args, options = {}) {
+    console.log(`> ${cmd} ${args.join(' ')}`);
+    const result = spawnSync(cmd, args, { stdio: 'inherit', ...options });
+    if (result.error || result.status !== 0) throw new Error(`${cmd} failed (${result.status}): ${result.error ?? ''}`);
+    return result;
+}
+function capture(cmd, args) {
+    return run(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).stdout.trim();
+}
+function pathInWorkspace(path) {
+    const root = realpathSync(process.cwd());
+    const actual = realpathSync(path);
+    const rel = relative(root, actual);
+    if (rel === '..' || rel.startsWith('../') || isAbsolute(rel)) throw new Error(`Outside workspace: ${path}`);
+    return actual;
+}
+function ref(image) { return `${image.namespace}/${image.name}:${version}`; }
+function id(image) { return capture('docker', ['image', 'inspect', '--format', '{{.Id}}', image]); }
+function report(name) { return resolve(reports, name); }
+function trivy(kind, target, file, policy) {
+    if (!policy.enabled) return;
+    const args = [kind, '--scanners', 'vuln', '--severity', policy.severity, '--timeout', policy.timeout, '--exit-code', policy.fail_on_vulnerability ? '1' : '0', '--format', 'sarif', '--output', file];
+    if (kind === 'image') args.push('--image-src', 'docker', '--pkg-types', 'os,library');
+    else args.push('--pkg-types', 'library');
+    if (policy.ignore_unfixed) args.push('--ignore-unfixed');
+    run('trivy', [...args, target]);
+}
+const commands = {
+    'maven-scan': () => trivy('fs', '.', report('trivy_maven.sarif'), config.security.trivy.maven),
+    'docker-lint': () => {
+        for (const image of config.docker.images) {
+            pathInWorkspace(image.context);
+            const file = pathInWorkspace(image.dockerfile);
+            if (!config.security.hadolint.enabled) continue;
+            const fd = spawnSync('docker', ['run', '--rm', '-i', 'hadolint/hadolint:v2.14.0', '--format', 'sarif', '--failure-threshold', config.security.hadolint.failure_threshold, '-'], { input: readFileSync(file), maxBuffer: 32 * 1024 * 1024 });
+            writeFileSync(report(`hadolint-${image.name}.sarif`), fd.stdout ?? '');
+            if (fd.status !== 0) throw new Error(`Hadolint failed: ${image.name}: ${fd.stderr}`);
+        }
+    },
+    'docker-build': () => {
+        for (const image of config.docker.images) {
+            const args = ['build', '-t', ref(image), '-f', pathInWorkspace(image.dockerfile)];
+            for (const [key, value] of Object.entries(image.build_args)) args.push('--build-arg', `${key}=${value}`);
+            if (image.target) args.push('--target', image.target);
+            run('docker', [...args, pathInWorkspace(image.context)]);
+        }
+    },
+    'docker-sbom': () => {
+        if (!config.security.sbom.docker.enabled) return;
+        for (const image of config.docker.images.filter(i => i.publish)) run('syft', [`docker:${ref(image)}`, '-o', `cyclonedx-json=${report(`docker-sbom-${image.name}.json`)}`]);
+    },
+    'docker-scan': () => {
+        const failures = [];
+        for (const image of config.docker.images.filter(i => i.publish)) {
+            try { trivy('image', ref(image), report(`trivy-docker-${image.name}.sarif`), config.security.trivy.docker); }
+            catch (error) { failures.push(error.message); }
+        }
+        if (failures.length) throw new Error(failures.join('\n'));
+    },
+    'docker-export': () => {
+        const images = config.docker.images.filter(i => i.publish).map(i => ({ name: i.name, local_ref: ref(i), image_id: id(ref(i)) }));
+        writeFileSync(resolve(transfer, 'manifest.json'), JSON.stringify({ version, images }, null, 2));
+        if (images.length) run('bash', ['-o', 'pipefail', '-c', 'docker save "$@" | gzip -1 > "$ARCHIVE"', 'export', ...images.map(i => i.local_ref)], { env: { ...env, ARCHIVE: resolve(transfer, 'docker-images.tar.gz') } });
+    },
+    'helm-build': () => {
+        for (const chart of config.helm.charts) {
+            const path = pathInWorkspace(chart.path);
+            run('helm', ['lint', path]);
+            const dest = resolve(transfer, chart.name);
+            mkdirSync(dest, { recursive: true });
+            run('helm', ['package', path, '--destination', dest]);
+        }
+    },
+    'publish-docker': () => {
+        const manifest = JSON.parse(readFileSync(resolve(transfer, 'docker/manifest.json'), 'utf8'));
+        const expected = config.docker.images.filter(i => i.publish);
+        if (manifest.version !== version || manifest.images.length !== expected.length) throw new Error('Unexpected image manifest');
+        for (const image of expected) {
+            const entry = manifest.images.find(i => i.name === image.name && i.local_ref === ref(image));
+            if (!entry || id(entry.local_ref) !== entry.image_id) throw new Error(`Image identity mismatch: ${image.name}`);
+        }
+        for (const image of expected) {
+            const remote = `${env.ECR_URL}/${image.name}:${version}`;
+            run('docker', ['tag', ref(image), remote]);
+            run('docker', ['push', remote]);
+        }
+    },
+    'publish-helm': () => {
+        const files = config.helm.charts.filter(c => c.publish).map(chart => {
+            const dir = resolve(transfer, 'helm', chart.name);
+            const archives = readdirSync(dir).filter(f => f.endsWith('.tgz'));
+            if (archives.length !== 1) throw new Error(`Expected one archive for ${chart.name}`);
+            return resolve(dir, archives[0]);
+        });
+        for (const file of files) run('helm', ['push', file, `oci://${env.ECR_URL}`]);
+    },
+    'release': () => {
+        const changelog = readFileSync('CHANGELOG.md', 'utf8').split(/\r?\n/);
+        const start = changelog.findIndex(line => line.startsWith('## ') && line.includes(`[${version}]`));
+        if (start < 0) throw new Error(`Missing changelog section for ${version}`);
+        const end = changelog.findIndex((line, index) => index > start && line.startsWith('## '));
+        const notes = resolve(transfer, 'release-notes.md');
+        writeFileSync(notes, changelog.slice(start + 1, end < 0 ? undefined : end).join('\n'));
+        const dir = resolve(transfer, 'reports');
+        const files = existsSync(dir) ? readdirSync(dir, { recursive: true }).map(f => resolve(dir, f)).filter(f => statSync(f).isFile()) : [];
+        const names = files.map(f => basename(f));
+        if (new Set(names).size !== names.length) throw new Error('Duplicate release asset names');
+        const existing = spawnSync('gh', ['release', 'view', version], { stdio: 'ignore' });
+        if (existing.status === 0) {
+            run('gh', ['release', 'edit', version, '--notes-file', notes]);
+            if (files.length) run('gh', ['release', 'upload', version, '--clobber', ...files]);
+        } else run('gh', ['release', 'create', version, '--target', env.GITHUB_SHA, '--notes-file', notes, ...files]);
+    }
+};
+if (!Object.hasOwn(commands, process.argv[2])) throw new Error('Unknown command');
+commands[process.argv[2]]();

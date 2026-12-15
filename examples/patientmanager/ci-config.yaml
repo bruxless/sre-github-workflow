@@ -1,0 +1,22 @@
+version: 1
+maven:
+  java_version: 21
+docker:
+  defaults:
+    context: patientmanager-service/target
+  images:
+    - name: patientmanager-base-java21
+      dockerfile: patientmanager-service/target/base-java21.Dockerfile
+      publish: false
+    - name: patientmanager-base-liquibase
+      dockerfile: patientmanager-service/target/base-liquibase.Dockerfile
+      publish: false
+    - name: patientmanager-service
+      dockerfile: patientmanager-service/target/service.Dockerfile
+    - name: patientmanager-db
+      context: patientmanager-domain/target
+      dockerfile: patientmanager-service/target/db.Dockerfile
+helm:
+  charts:
+    - name: patientmanager
+      path: patientmanager-service/target/helm/patientmanager

@@ -1,722 +1,134 @@
-name: CI for maven microservice
-
+name: CI for Maven project
 on:
   workflow_call:
     inputs:
-      java_distribution:
-        description: "The java distribution (default to temurin)"
+      project_name:
         type: string
-        required: false
-        default: "temurin"
-      java_version:
-        description: "The java version (default to 21)"
+        required: true
+      config_file:
+        description: "Configuration file path, relative to the project root or absolute on the runner"
         type: string
-        required: false
-        default: "21"
+        required: true
       slack_channel_id_ci:
-        description: "The CI Slack channel's id"
         type: string
         required: true
       slack_channel_id_ci_release:
-        description: "The CI release Slack channel's id"
         type: string
         required: true
       sonar_organization:
-        description: "The sonar organization"
         type: string
         required: true
       sonar_host_url:
-        description: "The sonar host url"
         type: string
-        required: true
+        required: false
+        default: "https://sonarcloud.io"
       sonar_project_key:
-        description: "The sonar project key"
-        type: string
-        required: true
-      project_name:
-        description: "The project name"
         type: string
         required: true
       aws_region:
-        description: "The AWS region"
         type: string
         required: false
         default: "eu-west-1"
       ecr_url:
-        description: "The ECR url"
         type: string
         required: true
-      chart_museum_url:
-        description: "The ChartMuseum URL"
-        type: string
-        required: false
-      enable_database_docker:
-        description: "Enable the database docker build"
-        type: boolean
-        required: false
-        default: true
-      trivy_lib_vuln_severity:
-        description: "Trivy vulnerabilities levels for libraries"
-        type: string
-        required: false
-        default: "UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL"
-      trivy_docker_vuln_severity:
-        description: "Trivy vulnerabilities levels for dockerfiles"
-        type: string
-        required: false
-        default: "CRITICAL,HIGH"
     secrets:
       SLACK_BOT_TOKEN:
-        description: "The slack bot token"
         required: true
       SONAR_TOKEN:
-        description: "The sonar token"
         required: true
       AWS_ACCESS_KEY_ID:
-        description: "The AWS access key"
         required: true
       AWS_SECRET_ACCESS_KEY:
-        description: "The AWS secret access key"
         required: true
-
 jobs:
-  ci:
-    runs-on: ubuntu-26.04
+  initialize:
+    permissions:
+      contents: read
+    uses: $/.github/workflows/initialize.yml
+    with:
+      config_file: ${{ inputs.config_file }}
+      slack_channel_id_ci: ${{ inputs.slack_channel_id_ci }}
+    secrets:
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+  maven-build:
+    needs: [initialize]
+    permissions:
+      contents: read
+    uses: $/.github/workflows/maven-build.yml
+    with:
+      config: ${{ needs.initialize.outputs.config }}
+      build_number: ${{ needs.initialize.outputs.build_number }}
+      develop: ${{ needs.initialize.outputs.develop }}
+      publish_enabled: ${{ needs.initialize.outputs.publish_enabled }}
+  maven-quality:
+    needs: [initialize, maven-build]
+    permissions:
+      contents: read
+    uses: $/.github/workflows/maven-quality.yml
+    with:
+      config: ${{ needs.initialize.outputs.config }}
+      build_number: ${{ needs.initialize.outputs.build_number }}
+      project_version: ${{ needs.maven-build.outputs.project_version }}
+      sonar_organization: ${{ inputs.sonar_organization }}
+      sonar_host_url: ${{ inputs.sonar_host_url }}
+      sonar_project_key: ${{ inputs.sonar_project_key }}
+      publish_enabled: ${{ needs.initialize.outputs.publish_enabled }}
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+  docker-build:
+    needs: [initialize, maven-build]
+    if: ${{ needs.initialize.outputs.docker_enabled == 'true' }}
+    permissions:
+      contents: read
+    uses: $/.github/workflows/docker-build.yml
+    with:
+      config: ${{ needs.initialize.outputs.config }}
+      build_number: ${{ needs.initialize.outputs.build_number }}
+      project_version: ${{ needs.maven-build.outputs.project_version }}
+      publish_enabled: ${{ needs.initialize.outputs.publish_enabled }}
+  helm-build:
+    needs: [initialize, maven-build]
+    if: ${{ needs.initialize.outputs.helm_enabled == 'true' }}
+    permissions:
+      contents: read
+    uses: $/.github/workflows/helm-build.yml
+    with:
+      config: ${{ needs.initialize.outputs.config }}
+      build_number: ${{ needs.initialize.outputs.build_number }}
+      project_version: ${{ needs.maven-build.outputs.project_version }}
+      publish_enabled: ${{ needs.initialize.outputs.publish_enabled }}
+  publish:
+    needs: [initialize, maven-build, maven-quality, docker-build, helm-build]
+    if: ${{ !cancelled() && needs.initialize.result == 'success' && needs.maven-build.result == 'success' && needs.maven-quality.result == 'success' && (needs.docker-build.result == 'success' || (needs.docker-build.result == 'skipped' && needs.initialize.outputs.docker_enabled == 'false')) && (needs.helm-build.result == 'success' || (needs.helm-build.result == 'skipped' && needs.initialize.outputs.helm_enabled == 'false')) && needs.initialize.outputs.publish_enabled == 'true' }}
     permissions:
       contents: write
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-    steps:
-
-      # Free unused disk space
-      - name: Free disk space
-        shell: bash
-        run: |
-          echo "Disk space before cleanup:"
-          df -h
-          sudo rm -rf /usr/local/lib/android
-          sudo rm -rf /usr/share/dotnet
-          sudo rm -rf /opt/ghc
-          sudo rm -rf /usr/local/share/boost
-          sudo rm -rf /usr/local/share/chromium
-          sudo apt-get clean
-          echo "Disk space after cleanup:"
-          df -h    
-
-      # Checkout project
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      # Setup Java
-      - name: Set up JDK ${{ inputs.java_distribution }}/${{ inputs.java_version }}
-        uses: actions/setup-java@v6.1.0
-        with:
-          java-version: ${{ inputs.java_version }}
-          distribution: ${{ inputs.java_distribution }}
-          cache: maven
-
-      # Setup helm
-      - name: Set up helm
-        uses: azure/setup-helm@v5
-        with:
-          version: v3.22.1
-
-      # Cache Sonarcloud packages
-      - name: Cache SonarCloud packages
-        uses: actions/cache@v6
-        with:
-          path: ~/.sonar/cache
-          key: ${{ runner.os }}-sonar
-          restore-keys: ${{ runner.os }}-sonar
-
-      # Cache maven packages
-      - name: Cache Maven packages
-        uses: actions/cache@v6
-        with:
-          path: ~/.m2
-          key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
-          restore-keys: ${{ runner.os }}-m2
-
-      # Slack message start
-      - name: Slack - ci - started
-        id: slack
-        uses: slackapi/slack-github-action@v4.0.0
-        with:
-          method: chat.postMessage
-          token: ${{ secrets.SLACK_BOT_TOKEN }}
-          payload: |
-            channel: ${{ inputs.slack_channel_id_ci }}
-            attachments:
-              - color: "#62a0ea"
-                fallback: "Build ${{ github.run_id }}-${{ github.run_number }} started"
-                blocks:
-                  - type: header
-                    text:
-                      type: plain_text
-                      text: ":the_horns:${{ github.repository }}"
-                      emoji: true
-                  - type: section
-                    text:
-                      text: "Build <https://github.com/${{ github.repository }}/actions/runs/${{github.run_id }}|${{ github.run_id }}-${{ github.run_number }}> started"
-                      type: mrkdwn
-                    fields:
-                      - type: mrkdwn
-                        text: "*Status*"
-                      - type: mrkdwn
-                        text: "*Branch*"
-                      - type: mrkdwn
-                        text: "In progress"
-                      - type: mrkdwn
-                        text: "<https://github.com/${{ github.repository }}/tree/${{ github.ref_name}}|${{ github.ref_name }}>"  
-
-      # Override project version for development
-      - name: Override project version
-        if: |
-          contains(github.ref, 'refs/heads/develop')
-        run: |
-          initial_project_version=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout  --file pom.xml)
-          mvn -B versions:set -Pci -DgenerateBackupPoms=false -DnewVersion=$initial_project_version-${{ github.run_id }}-${{ github.run_number }}
-
-      # Project version and information
-      - name: Retrieve project version
-        id: get_version
-        run: |
-          echo "project_version=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout  --file pom.xml)" >> $GITHUB_OUTPUT
-
-      # Maven compile and tests
-      - name: Maven compile
-        run: mvn -B compile -Pci -Dfull.build.number=${{ github.run_id }}-${{ github.run_number }} --file pom.xml
-      - name: Maven tests
-        run: mvn -B integration-test -Pci -Dfull.build.number=${{ github.run_id }}-${{ github.run_number }} --file pom.xml
-      - name: Maven package
-        run: mvn -B install -Pci -DskipTests -Dfull.build.number=${{ github.run_id }}-${{ github.run_number }} --file pom.xml
-
-      - name: Upload test logs on failure
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: logs
-          retention-days: 1
-          path: ${{github.workspace}}/**/*.log
-
-      # Remove unused Docker resources while preserving tagged images
-      - name: Clean Docker test resources
-        run: |
-          echo "Docker disk usage before cleanup:"
-          docker system df
-          docker builder prune --all --force
-          docker image prune --force
-          echo "Docker disk usage after cleanup:"
-          docker system df
-          df -h /
-
-      - name: Upload Cyclonedx bom
-        uses: actions/upload-artifact@v7
-        with:
-          name: cyclonedx-bom
-          path:  ${{github.workspace}}/target/bom.*
-
-      - name: Upload test reports
-        uses: actions/upload-artifact@v7
-        if: ${{ always() }}
-        with:
-          name: test-reports
-          path: |
-            ${{github.workspace}}/**/test-reports
-            ${{github.workspace}}/**/failsafe-reports
-
-      # Sonar analysis
-      - name: SonarCloud scan
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Pci -DskipTests -Dfull.build.number=${{ github.run_id }}-${{ github.run_number }} -Dsonar.organization=${{ inputs.sonar_organization }} -Dsonar.host.url=${{ inputs.sonar_host_url }} -Dsonar.projectKey=${{ inputs.sonar_project_key }} --file pom.xml
-
-      # Sonarqube quality gate
-      - name: SonarCloud Quality Gate check
-        id: sonarcloud-quality-gate-check
-        if:
-          contains(github.ref, 'refs/heads/main') ||
-          contains(github.ref, 'refs/heads/release') ||
-          contains(github.ref, 'refs/heads/develop')
-        uses: sonarsource/sonarqube-quality-gate-action@v1.2.1
-        timeout-minutes: 5
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        with:
-          scanMetadataReportFile: target/sonar/report-task.txt
-
-      # Dependencies checking
-      - name: Trivy scan maven
-        uses: aquasecurity/trivy-action@v0.36.0
-        env:
-          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db:2,public.ecr.aws/aquasecurity/trivy-db:2,aquasec/trivy-db:2
-          TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db:1,public.ecr.aws/aquasecurity/trivy-java-db:1,aquasec/trivy-java-db:1
-        with:
-          scan-type: 'fs'
-          ignore-unfixed: false
-          output: "trivy_maven.sarif"
-          format: 'sarif'
-          vuln-type: 'library'
-          severity: '${{ inputs.trivy_lib_vuln_severity }}'
-          scanners: 'vuln'
-          timeout: '7m'
-          github-pat: ${{ secrets.GITHUB_TOKEN }}
-      # Save trivy result as artifact
-      - name: Trivy upload result maven
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: trivy-maven
-          path: ${{github.workspace}}/trivy_maven.sarif
-
-      # Prepare distribution files (docker and helm)
-      - name: Docker Prepare
-        run: mvn -B process-resources -Pci -Pdocker -DskipTests -Dfull.build.number=${{ github.run_id }}-${{ github.run_number }} --file pom.xml
-      - name: Helm Prepare
-        run: mvn -B process-resources -Pci -Phelm -DskipTests -Dfull.build.number=${{ github.run_id }}-${{ github.run_number }} --file pom.xml
-
-      # Lint distribution files (docker and helm)
-      - name: Docker lint base-java${{ inputs.java_version }}
-        uses: hadolint/hadolint-action@v3.5.0
-        with:
-          dockerfile: ${{ inputs.project_name }}-service/target/base-java${{ inputs.java_version }}.Dockerfile
-          failure-threshold: warning
-          output-file: hadolint-base-java${{ inputs.java_version }}.sarif
-          format: sarif
-      - name: Docker lint base-liquibase
-        uses: hadolint/hadolint-action@v3.5.0
-        if: inputs.enable_database_docker
-        with:
-          dockerfile: ${{ inputs.project_name }}-service/target/base-liquibase.Dockerfile
-          failure-threshold: warning
-          output-file: hadolint-base-liquibase.sarif
-          format: sarif
-      - name: Docker lint db
-        uses: hadolint/hadolint-action@v3.5.0
-        if: inputs.enable_database_docker
-        with:
-          dockerfile: ${{ inputs.project_name }}-service/target/db.Dockerfile
-          failure-threshold: warning
-          output-file: hadolint-db.sarif
-          format: sarif
-      - name: Docker lint service
-        uses: hadolint/hadolint-action@v3.5.0
-        with:
-          dockerfile: ${{ inputs.project_name }}-service/target/service.Dockerfile
-          failure-threshold: warning
-          output-file: hadolint-service.sarif
-          format: sarif
-
-      - name: Upload Hadolint base-java${{ inputs.java_version }} result
-        uses: actions/upload-artifact@v7
-        with:
-          name: hadolint-base-java${{ inputs.java_version }}
-          path: ${{github.workspace}}/hadolint-base-java${{ inputs.java_version }}.sarif
-      - name: Upload Hadolint base-liquibase result
-        if: ${{ always() && inputs.enable_database_docker }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: hadolint-base-liquibase
-          path: ${{github.workspace}}/hadolint-base-liquibase.sarif
-      - name: Upload Hadolint db result
-        if: ${{ always() && inputs.enable_database_docker }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: hadolint-db
-          path: ${{github.workspace}}/hadolint-db.sarif
-      - name: Upload Hadolint service result
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: hadolint-service
-          path: ${{github.workspace}}/hadolint-service.sarif
-
-      - name: Helm lint
-        run: helm lint ${{ inputs.project_name }}-service/target/helm/${{ inputs.project_name }}
-
-      # Build distribution files (docker and helm)
-      - name: Docker build base-java${{ inputs.java_version }}
-        run: docker build -f ${{ inputs.project_name }}-service/target/base-java${{ inputs.java_version }}.Dockerfile ${{ inputs.project_name }}-service/target/ -t bruxless/${{ inputs.project_name }}-base-java${{ inputs.java_version }}:${{ steps.get_version.outputs.project_version }}
-      - name: Docker build base-liquibase
-        if: inputs.enable_database_docker
-        run: docker build -f ${{ inputs.project_name }}-service/target/base-liquibase.Dockerfile ${{ inputs.project_name }}-service/target/ -t bruxless/${{ inputs.project_name }}-base-liquibase:${{ steps.get_version.outputs.project_version }}
-      - name: Docker build db
-        if: inputs.enable_database_docker
-        run: docker build -f ${{ inputs.project_name }}-service/target/db.Dockerfile ${{ inputs.project_name }}-domain/target/ -t bruxless/${{ inputs.project_name }}-db:${{ steps.get_version.outputs.project_version }}
-      - name: Docker build service
-        run: docker build -f ${{ inputs.project_name }}-service/target/service.Dockerfile ${{ inputs.project_name }}-service/target/ -t bruxless/${{ inputs.project_name }}-service:${{ steps.get_version.outputs.project_version }}
-      - name: Helm Package
-        run: helm package ${{ inputs.project_name }}-service/target/helm/${{ inputs.project_name }} -d ${{ inputs.project_name }}-service/target/helm/
-      # Remove Docker build cache while preserving built images
-      - name: Clean Docker build cache
-        run: |
-          echo "Docker disk usage before cleanup:"
-          docker system df
-          docker builder prune --all --force
-          echo "Docker disk usage after cleanup:"
-          docker system df
-          df -h
-
-      # Docker SBOM
-      - name: Generate sbom docker db
-        uses: anchore/sbom-action@v0.24.3
-        if: ${{ inputs.enable_database_docker }}
-        with:
-          image: docker.io/bruxless/${{ inputs.project_name }}-db:${{ steps.get_version.outputs.project_version }}
-          format: cyclonedx-json
-          upload-artifact: false
-          output-file: target/docker-sbom-${{ inputs.project_name }}-db.json
-
-      - name: Upload sbom docker db
-        if: ${{ always() && inputs.enable_database_docker }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: docker-sbom-${{ inputs.project_name }}-db.json
-          path: ${{github.workspace}}/target/docker-sbom-${{ inputs.project_name }}-db.json
-
-      - name: Generate sbom docker service
-        uses: anchore/sbom-action@v0.24.3
-        with:
-          image: docker.io/bruxless/${{ inputs.project_name }}-service:${{ steps.get_version.outputs.project_version }}
-          format: cyclonedx-json
-          upload-artifact: false
-          output-file: target/docker-sbom-${{ inputs.project_name }}-service.json
-
-      - name: Upload sbom docker service
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: docker-sbom-${{ inputs.project_name }}-service.json
-          path: ${{github.workspace}}/target/docker-sbom-${{ inputs.project_name }}-service.json
-
-      # Clair checking
-#      - name: Clair scan docker db
-#        uses: quay/clair-action@v0.0.8
-#        if: ${{ inputs.enable_database_docker }}
-#        with:
-#          image-ref: 'bruxless/${{ inputs.project_name }}-db:${{ steps.get_version.outputs.project_version }}'
-#          output: "clair_docker_db.sarif"
-#          format: 'sarif'
-#      - name: Clair upload result docker db
-#        if: ${{ always() && inputs.enable_database_docker }}
-#        uses: actions/upload-artifact@v7
-#        with:
-#          name: clair-docker-db
-#          path: ${{github.workspace}}/clair_docker_db.sarif
-#
-#      - name: Clair scan docker service
-#        uses: quay/clair-action@v0.0.8
-#        with:
-#          image-ref: 'bruxless/${{ inputs.project_name }}-service:${{ steps.get_version.outputs.project_version }}'
-#          output: "clair_docker_service.sarif"
-#          format: 'sarif'
-#      - name: Clair upload result docker service
-#        if: ${{ always() }}
-#        uses: actions/upload-artifact@v7
-#        with:
-#          name: clair-docker-service
-#          path: ${{github.workspace}}/clair_docker_service.sarif
-
-      # Trivy Dependencies checking
-      - name: Trivy scan docker db
-        uses: aquasecurity/trivy-action@v0.36.0
-        if: ${{ inputs.enable_database_docker }}
-        env:
-          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db:2,public.ecr.aws/aquasecurity/trivy-db:2,aquasec/trivy-db:2
-          TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db:1,public.ecr.aws/aquasecurity/trivy-java-db:1,aquasec/trivy-java-db:1
-
-        with:
-          image-ref: 'bruxless/${{ inputs.project_name }}-db:${{ steps.get_version.outputs.project_version }}'
-          ignore-unfixed: true
-          output: "trivy_docker_db.sarif"
-          format: 'sarif'
-          vuln-type: 'os,library'
-          severity: '${{ inputs.trivy_docker_vuln_severity }}'
-          scanners: 'vuln'
-          timeout: '7m'
-          github-pat: ${{ secrets.GITHUB_TOKEN }}
-      # Can be deleted when this issue is closed : https://github.com/aquasecurity/trivy-action/issues/228
-      - name: Check docker db trivy results
-        if: inputs.enable_database_docker
-        run: |
-          if grep -qE 'HIGH|CRITICAL' trivy_docker_db.sarif; then
-            echo "Vulnerabilities found"
-            exit 1
-          else
-            echo "No significant vulnerabilities found"
-            exit 0
-          fi
-      - name: Trivy upload result docker db
-        if: ${{ always() && inputs.enable_database_docker }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: trivy-docker-db
-          path: ${{github.workspace}}/trivy_docker_db.sarif
-
-      - name: Trivy scan docker service
-        uses: aquasecurity/trivy-action@v0.36.0
-        env:
-          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db:2,public.ecr.aws/aquasecurity/trivy-db:2,aquasec/trivy-db:2
-          TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db:1,public.ecr.aws/aquasecurity/trivy-java-db:1,aquasec/trivy-java-db:1
-        with:
-          image-ref: 'bruxless/${{ inputs.project_name }}-service:${{ steps.get_version.outputs.project_version }}'
-          ignore-unfixed: true
-          output: "trivy_docker_service.sarif"
-          format: 'sarif'
-          vuln-type: 'os,library'
-          severity: '${{ inputs.trivy_docker_vuln_severity }}'
-          scanners: 'vuln'
-          timeout: '7m'
-          github-pat: ${{ secrets.GITHUB_TOKEN }}
-      # Can be deleted when this issue is closed : https://github.com/aquasecurity/trivy-action/issues/228
-      - name: Check docker service trivy results
-        run: |
-          if grep -qE 'HIGH|CRITICAL' trivy_docker_service.sarif; then
-            echo "Vulnerabilities found"
-            exit 1
-          else
-            echo "No significant vulnerabilities found"
-            exit 0
-          fi
-      - name: Trivy upload result docker service
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: trivy-docker-service
-          path: ${{github.workspace}}/trivy_docker_service.sarif
-
-      # Tag docker if master or release branches
-      - name: Tag docker db image
-        if: |
-          ( contains(github.ref, 'refs/heads/main') ||
-          contains(github.ref, 'refs/heads/release') ||
-          contains(github.ref, 'refs/heads/develop')) 
-          && inputs.enable_database_docker
-        run: |
-          docker tag bruxless/${{ inputs.project_name }}-db:${{ steps.get_version.outputs.project_version }} ${{ inputs.ecr_url }}/${{ inputs.project_name }}-db:${{ steps.get_version.outputs.project_version }}
-
-      - name: Tag docker service image
-        if: |
-          contains(github.ref, 'refs/heads/main') ||
-          contains(github.ref, 'refs/heads/release') ||
-          contains(github.ref, 'refs/heads/develop')
-        run: |
-          docker tag bruxless/${{ inputs.project_name }}-service:${{ steps.get_version.outputs.project_version }} ${{ inputs.ecr_url }}/${{ inputs.project_name }}-service:${{ steps.get_version.outputs.project_version }}
-
-      # Aws login if master, develop or release branches
-      - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v6.3.0
-        if: |
-          contains(github.ref, 'refs/heads/main') ||
-          contains(github.ref, 'refs/heads/develop') ||
-          contains(github.ref, 'refs/heads/release')
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ inputs.aws_region }}
-
-      # Push docker on ECR if master or release branches
-      - name: Push db image on ECR
-        if: |
-          ( contains(github.ref, 'refs/heads/main') ||
-          contains(github.ref, 'refs/heads/release') ||
-          contains(github.ref, 'refs/heads/develop') ) 
-          && inputs.enable_database_docker
-        run: |
-          aws ecr get-login-password --region ${{ inputs.aws_region }} | docker login --username AWS --password-stdin '${{ inputs.ecr_url }}/${{ inputs.project_name }}-db'
-          docker push ${{ inputs.ecr_url }}/${{ inputs.project_name }}-db:${{ steps.get_version.outputs.project_version }}
-
-      - name: Push service image on ECR
-        if: |
-          contains(github.ref, 'refs/heads/main') ||
-          contains(github.ref, 'refs/heads/release') ||
-          contains(github.ref, 'refs/heads/develop')
-        run: |
-          aws ecr get-login-password --region ${{ inputs.aws_region }} | docker login --username AWS --password-stdin '${{ inputs.ecr_url }}/${{ inputs.project_name }}-service'
-          docker push ${{ inputs.ecr_url }}/${{ inputs.project_name }}-service:${{ steps.get_version.outputs.project_version }}
-
-      # Push Helm chart on OCI if master, release or develop branches
-      - name: Push charts on OCI
-        if: |
-          contains(github.ref, 'refs/heads/main') ||
-          contains(github.ref, 'refs/heads/release') ||
-          contains(github.ref, 'refs/heads/develop')
-        run: |
-          aws ecr get-login-password --region ${{ inputs.aws_region }} | helm registry login --username AWS --password-stdin ${{ inputs.ecr_url }}
-          helm push ${{ inputs.project_name }}-service/target/helm/${{ inputs.project_name }}-${{ steps.get_version.outputs.project_version }}.tgz oci://${{ inputs.ecr_url }}
-
-      # Slack message if succeed
-      - name: Slack - ci - succeed
-        if: success()
-        uses: slackapi/slack-github-action@v4.0.0
-        with:
-          method: chat.update
-          token: ${{ secrets.SLACK_BOT_TOKEN }}
-          payload: |
-            channel: ${{ inputs.slack_channel_id_ci }}
-            ts: "${{ steps.slack.outputs.ts }}"
-            attachments:
-              - color: "#57e389"
-                fallback: "Build ${{ github.run_id }}-${{ github.run_number }} succeed"
-                blocks:
-                  - type: header
-                    text:
-                      type: plain_text
-                      text: ":clap:${{ github.repository }}"
-                      emoji: true
-                  - type: section
-                    text:
-                      text: "Build <https://github.com/${{ github.repository }}/actions/runs/${{github.run_id }}|${{ github.run_id }}-${{ github.run_number }}> succeed"
-                      type: mrkdwn
-                    fields:
-                      - type: mrkdwn
-                        text: "*Status*"
-                      - type: mrkdwn
-                        text: "*Branch*"
-                      - type: mrkdwn
-                        text: "Succeed"
-                      - type: mrkdwn
-                        text: "<https://github.com/${{ github.repository }}/tree/${{ github.ref_name}}|${{ github.ref_name }}>"  
-
-      # Slack message if failed
-      - name: Slack - ci - failed
-        if: failure()
-        uses: slackapi/slack-github-action@v4.0.0
-        with:
-          method: chat.update
-          token: ${{ secrets.SLACK_BOT_TOKEN }}
-          payload: |
-            channel: ${{ inputs.slack_channel_id_ci }}
-            ts: "${{ steps.slack.outputs.ts }}"
-            attachments:
-              - color: "#ed333b"
-                fallback: "Build ${{ github.run_id }}-${{ github.run_number }} failed"
-                blocks:
-                  - type: header
-                    text:
-                      type: plain_text
-                      text: ":-1:${{ github.repository }}"
-                      emoji: true
-                  - type: section
-                    text:
-                      text: "Build <https://github.com/${{ github.repository }}/actions/runs/${{github.run_id }}|${{ github.run_id }}-${{ github.run_number }}> failed"
-                      type: mrkdwn
-                    fields:
-                      - type: mrkdwn
-                        text: "*Status*"
-                      - type: mrkdwn
-                        text: "*Branch*"
-                      - type: mrkdwn
-                        text: "Failed"
-                      - type: mrkdwn
-                        text: "<https://github.com/${{ github.repository }}/tree/${{ github.ref_name}}|${{ github.ref_name }}>"
-
-      ## Create release
-      - name: Extract changelog part for release
-        if:
-          success() &&
-          (
-          contains(github.ref, 'refs/heads/main') ||
-          contains(github.ref, 'refs/heads/release')
-          )
-        run: |
-          sed -n "/\[${{ steps.get_version.outputs.project_version }}\]/,/## \[/p" CHANGELOG.md | sed -e '1d' -e '$d' > part_changelog.md
-
-      - name: Create GitHub release
-        uses: softprops/action-gh-release@v3.0.3
-        if:
-          success() &&
-          (
-          contains(github.ref, 'refs/heads/main') ||
-          contains(github.ref, 'refs/heads/release')
-          )
-        with:
-          body_path: part_changelog.md
-          tag_name: ${{ steps.get_version.outputs.project_version }}
-          files: |
-            trivy_maven.sarif
-            trivy_docker_db.sarif
-            trivy_docker_service.sarif
-            hadolint-base-java${{ inputs.java_version }}.sarif
-            hadolint-base-liquibase.sarif
-            hadolint-db.sarif
-            hadolint-service.sarif
-            target/bom.json
-            target/docker-sbom-${{ inputs.project_name }}-db.json
-            target/docker-sbom-${{ inputs.project_name }}-service.json
-
-      # Slack message for release
-      - name: Slack - ci_release - succeed
-        if:
-          success() &&
-          (
-          contains(github.ref, 'refs/heads/main') ||
-          contains(github.ref, 'refs/heads/release')
-          )
-        uses: slackapi/slack-github-action@v4.0.0
-        with:
-          method: chat.postMessage
-          token: ${{ secrets.SLACK_BOT_TOKEN }}
-          payload: |
-            channel: ${{ inputs.slack_channel_id_ci_release }}
-            attachments:
-              - color: "#57e389"
-                fallback: "Release ${{ steps.get_version.outputs.project_version }} available"
-                blocks:
-                  - type: header
-                    text:
-                      type: plain_text
-                      text: ":clap:${{ github.repository }} ${{ steps.get_version.outputs.project_version }}"
-                      emoji: true
-                  - type: section
-                    text:
-                      text: "Release <https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}|${{ steps.get_version.outputs.project_version }}> available"
-                      type: mrkdwn
-                    fields:
-                      - type: mrkdwn
-                        text: "*Status*"
-                      - type: mrkdwn
-                        text: "*Branch*"
-                      - type: mrkdwn
-                        text: "Succeed"
-                      - type: mrkdwn
-                        text: "<https://github.com/${{ github.repository }}/tree/${{ github.ref_name}}|${{ github.ref_name }}>"
-      - name: Slack - ci_release - failed
-        if:
-          failure() &&
-          (
-          contains(github.ref, 'refs/heads/main') ||
-          contains(github.ref, 'refs/heads/release')
-          )
-        uses: slackapi/slack-github-action@v4.0.0
-        with:
-          method: chat.postMessage
-          token: ${{ secrets.SLACK_BOT_TOKEN }}
-          payload: |
-            channel: ${{ inputs.slack_channel_id_ci_release }}
-            attachments:
-              - color: "#ed333b"
-                fallback: "Release ${{ steps.get_version.outputs.project_version }} failed"
-                blocks:
-                  - type: header
-                    text:
-                      type: plain_text
-                      text: ":-1:${{ github.repository }} ${{ steps.get_version.outputs.project_version }}"
-                      emoji: true
-                  - type: section
-                    text:
-                      text: "Release <https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}|${{ steps.get_version.outputs.project_version }}> available"
-                      type: mrkdwn
-                    fields:
-                      - type: mrkdwn
-                        text: "*Status*"
-                      - type: mrkdwn
-                        text: "*Branch*"
-                      - type: mrkdwn
-                        text: "Succeed"
-                      - type: mrkdwn
-                        text: "<https://github.com/${{ github.repository }}/tree/${{ github.ref_name}}|${{ github.ref_name }}>"
+    uses: $/.github/workflows/publish.yml
+    with:
+      config: ${{ needs.initialize.outputs.config }}
+      build_number: ${{ needs.initialize.outputs.build_number }}
+      project_version: ${{ needs.maven-build.outputs.project_version }}
+      docker_enabled: ${{ needs.initialize.outputs.docker_enabled }}
+      helm_enabled: ${{ needs.initialize.outputs.helm_enabled }}
+      release_enabled: ${{ needs.initialize.outputs.release_enabled }}
+      aws_region: ${{ inputs.aws_region }}
+      ecr_url: ${{ inputs.ecr_url }}
+    secrets:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+  finalize:
+    needs: [initialize, maven-build, maven-quality, docker-build, helm-build, publish]
+    if: ${{ always() }}
+    permissions:
+      contents: read
+      actions: write
+    uses: $/.github/workflows/finalize.yml
+    with:
+      results: ${{ toJSON(needs) }}
+      slack_message_ts: ${{ needs.initialize.outputs.slack_message_ts }}
+      release_enabled: ${{ needs.initialize.outputs.release_enabled }}
+      project_version: ${{ needs.maven-build.outputs.project_version }}
+      slack_channel_id_ci: ${{ inputs.slack_channel_id_ci }}
+      slack_channel_id_ci_release: ${{ inputs.slack_channel_id_ci_release }}
+    secrets:
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}

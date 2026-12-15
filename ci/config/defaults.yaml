@@ -1,0 +1,40 @@
+version: 1
+maven:
+  java_version: 21
+  java_distribution: temurin
+  pom_file: pom.xml
+security:
+  sonar:
+    enabled: true
+    quality_gate: true
+  hadolint:
+    enabled: true
+    failure_threshold: warning
+  trivy:
+    maven:
+      enabled: true
+      severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+      ignore_unfixed: false
+      fail_on_vulnerability: false
+      timeout: 7m
+    docker:
+      enabled: true
+      severity: HIGH,CRITICAL
+      ignore_unfixed: true
+      fail_on_vulnerability: true
+      timeout: 7m
+  sbom:
+    maven:
+      enabled: true
+    docker:
+      enabled: true
+docker:
+  defaults:
+    namespace: bruxless
+    publish: true
+    build_args: {}
+  images: []
+helm:
+  defaults:
+    publish: true
+  charts: []

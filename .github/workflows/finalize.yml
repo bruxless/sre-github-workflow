@@ -1,0 +1,43 @@
+name: Finalize
+on:
+  workflow_call:
+    inputs:
+      results:
+        type: string
+        required: true
+      slack_message_ts:
+        type: string
+        required: true
+      release_enabled:
+        type: string
+        required: true
+      project_version:
+        type: string
+        required: true
+      slack_channel_id_ci:
+        type: string
+        required: true
+      slack_channel_id_ci_release:
+        type: string
+        required: true
+    secrets:
+      SLACK_BOT_TOKEN:
+        required: true
+jobs:
+  run:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: $/ci
+      - name: Finalize build
+        env:
+          RESULTS: ${{ inputs.results }}
+          SLACK_TS: ${{ inputs.slack_message_ts }}
+          RELEASE_ENABLED: ${{ inputs.release_enabled }}
+          PROJECT_VERSION: ${{ inputs.project_version }}
+          CI_CHANNEL: ${{ inputs.slack_channel_id_ci }}
+          RELEASE_CHANNEL: ${{ inputs.slack_channel_id_ci_release }}
+          SLACK_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          node "$CI_RUNTIME/src/finalize.js"

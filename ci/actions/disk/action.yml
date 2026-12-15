@@ -1,0 +1,19 @@
+name: Disk diagnostics and cleanup
+description: Remove unused SDKs without deleting Docker action images
+inputs:
+  cleanup:
+    description: Remove unused SDKs
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        CLEANUP: ${{ inputs.cleanup }}
+      run: |
+        df -h /
+        if [[ "$CLEANUP" == true ]]; then
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet
+          df -h /
+        fi
+        docker system df

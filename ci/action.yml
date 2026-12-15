@@ -1,0 +1,9 @@
+name: Locate CI runtime
+description: Expose the shared runtime from the same workflow revision
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: echo "CI_RUNTIME=$RUNTIME_PATH" >> "$GITHUB_ENV"
+      env:
+        RUNTIME_PATH: ${{ github.action_path }}

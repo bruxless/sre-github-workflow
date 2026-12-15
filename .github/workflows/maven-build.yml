@@ -1,0 +1,139 @@
+name: Maven build
+on:
+  workflow_call:
+    inputs:
+      config:
+        type: string
+        required: true
+      build_number:
+        type: string
+        required: true
+      develop:
+        type: string
+        required: true
+      publish_enabled:
+        type: string
+        required: true
+    outputs:
+      project_version:
+        value: ${{ jobs.run.outputs.project_version }}
+jobs:
+  run:
+    runs-on: ubuntu-26.04
+    outputs:
+      project_version: ${{ steps.version.outputs.project_version }}
+    env:
+      CI_CONFIG: ${{ inputs.config }}
+      BUILD_NUMBER: ${{ inputs.build_number }}
+    steps:
+      - name: Disk diagnostics
+        uses: $/ci/actions/disk
+        with:
+          cleanup: "true"
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Setup Java
+        uses: actions/setup-java@v6.1.0
+        with:
+          java-version: ${{ fromJSON(inputs.config).maven.java_version }}
+          distribution: ${{ fromJSON(inputs.config).maven.java_distribution }}
+      - name: Restore maven
+        uses: actions/cache/restore@v6
+        id: maven
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-build-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-build-
+            ${{ runner.os }}-maven-
+      - name: Override project version
+        if: ${{ inputs.develop == 'true' }}
+        env:
+          POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
+        shell: bash
+        run: |
+          version=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout --file "$POM_FILE")
+          mvn -B versions:set -Pci -DgenerateBackupPoms=false "-DnewVersion=$version-$BUILD_NUMBER" --file "$POM_FILE"
+      - name: Retrieve project version
+        id: version
+        env:
+          POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
+        shell: bash
+        run: |
+          echo "project_version=$(mvn -q help:evaluate -Dexpression=project.version -DforceStdout --file "$POM_FILE")" >> "$GITHUB_OUTPUT"
+      - name: Mark reactor install time
+        shell: bash
+        run: |
+          touch "$RUNNER_TEMP/reactor-start"
+      - name: Maven compile
+        env:
+          POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
+        shell: bash
+        run: |
+          mvn -B compile -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
+      - name: Maven tests
+        env:
+          POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
+        shell: bash
+        run: |
+          mvn -B integration-test -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
+      - name: Maven package
+        env:
+          POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
+        shell: bash
+        run: |
+          mvn -B install -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
+      - name: Upload maven-test-logs
+        uses: actions/upload-artifact@v7
+        if: ${{ failure() }}
+        with:
+          name: maven-test-logs
+          path: "**/*.log"
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Upload maven-test-reports
+        uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: maven-test-reports
+          path: |
+            **/test-reports
+            **/surefire-reports
+            **/failsafe-reports
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Upload maven-sbom
+        uses: actions/upload-artifact@v7
+        if: ${{ always() && fromJSON(inputs.config).security.sbom.maven.enabled }}
+        with:
+          name: maven-sbom
+          path: target/bom.*
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Archive Maven outputs
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/maven-build"
+          find . -name .git -prune -o \( -name target -type d -print -prune \) -o \( -name pom.xml -type f -print \) | tar -cf "$RUNNER_TEMP/maven-build/workspace.tar" -T -
+          (cd ~/.m2/repository && find . -type f -newer "$RUNNER_TEMP/reactor-start" -print | tar -cf "$RUNNER_TEMP/maven-build/reactor.tar" -T -)
+      - name: Upload tmp-maven-build
+        uses: actions/upload-artifact@v7
+        if: ${{ success() }}
+        with:
+          name: tmp-maven-build
+          path: ${{ runner.temp }}/maven-build
+          retention-days: 1
+          if-no-files-found: error
+      - name: Save maven
+        uses: actions/cache/save@v6
+        if: ${{ !cancelled() && steps.maven.outcome == 'success' && steps.maven.outputs.cache-hit != 'true' }}
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.maven.outputs.cache-primary-key }}
+      - name: Disk diagnostics
+        if: always()
+        uses: $/ci/actions/disk
+        with:
+          cleanup: "false"

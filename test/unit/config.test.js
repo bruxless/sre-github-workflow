@@ -1,0 +1,45 @@
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, it, expect } from 'vitest';
+import { merge, normalize, branchRules, resolveConfigFile } from '../../ci/src/config.js';
+describe('Configuration', () => {
+    it('merges nested overrides and replaces arrays', () => {
+        expect(merge({ a: { x: 1, y: true }, b: [1, 2] }, { a: { y: false }, b: [] })).toEqual({ a: { x: 1, y: false }, b: [] });
+    });
+    it('preserves image order and explicit false values', () => {
+        const config = normalize({ docker: { defaults: { publish: true }, images: [{ name: 'base', publish: false }, { name: 'app' }] }, helm: { defaults: {}, charts: [] } });
+        expect(config.docker.images).toEqual([{ name: 'base', publish: false }, { name: 'app', publish: true }]);
+    });
+    it('rejects duplicate names', () => {
+        expect(() => normalize({ docker: { defaults: {}, images: [{ name: 'x' }, { name: 'x' }] }, helm: { defaults: {}, charts: [] } })).toThrow();
+    });
+    it('matches exact branch families', () => {
+        expect(branchRules('develop/test')).toEqual({ develop: true, release: false, publish: true });
+        expect(branchRules('main')).toEqual({ develop: false, release: true, publish: true });
+        expect(branchRules('mainly').publish).toBe(false);
+        expect(branchRules('main', 'tag').publish).toBe(false);
+    });
+});
+
+describe('Configuration file path', () => {
+    it('accepts relative and absolute project paths and rejects invalid paths', () => {
+        const root = mkdtempSync(join(tmpdir(), 'ci-config-'));
+        try {
+            const workspace = join(root, 'project');
+            mkdirSync(workspace);
+            const file = join(workspace, 'ci-config.yaml');
+            writeFileSync(file, 'version: 1');
+            const outside = join(root, 'outside.yaml');
+            writeFileSync(outside, 'version: 1');
+            expect(resolveConfigFile('ci-config.yaml', workspace)).toBe(file);
+            expect(resolveConfigFile(file, workspace)).toBe(file);
+            expect(() => resolveConfigFile('', workspace)).toThrow('config_file is required');
+            expect(() => resolveConfigFile('missing.yaml', workspace)).toThrow();
+            expect(() => resolveConfigFile('.', workspace)).toThrow('must be a file');
+            expect(() => resolveConfigFile(outside, workspace)).toThrow('inside the project workspace');
+        } finally {
+            rmSync(root, { recursive: true, force: true });
+        }
+    });
+});
