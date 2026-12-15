@@ -137,3 +137,7 @@ Use a feature branch of one pilot microservice first, followed by a publishing d
 Both scanning jobs use `ci/actions/setup-trivy`, which downloads the pinned Linux x64 release directly from GitHub and checks its SHA-256 against the official release asset digest. Update the version and checksum together. Vulnerability database cache handling remains unchanged. Hadolint is invoked explicitly as `/bin/hadolint` because its container image defines a default CMD rather than an ENTRYPOINT.
 
 The Maven lifecycle is unchanged pending review of the project POMs. A single `mvn install -Pci` without `-DskipTests` is a candidate for eliminating repeated packaging, provided Surefire, Failsafe and other plugins are correctly bound.
+
+### Slack notifications
+
+The CI channel receives one compact message per run, updated when the build ends. A blue attachment indicates a running build, green indicates success, red indicates failure and amber indicates cancellation. The message includes the repository, branch, version when available, and a link to the run. Only failed or cancelled jobs are listed; the full job table remains in the GitHub Actions summary. The release channel receives a separate notification when release publication is enabled.

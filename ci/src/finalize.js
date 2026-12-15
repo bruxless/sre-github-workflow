@@ -1,5 +1,6 @@
 import { appendFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { buildSlackMessage } from './slack.js';
 const env = process.env;
 
 // Compute the overall result from the upstream jobs, including optional skipped jobs.
@@ -8,7 +9,15 @@ const results = Object.entries(jobs).map(([name, job]) => [name, job.result]);
 const status = results.some(([, result]) => result === 'cancelled') ? 'cancelled'
     : results.some(([, result]) => result === 'failure') ? 'failure' : 'success';
 const url = `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}`;
-const text = `${env.GITHUB_REPOSITORY} — ${status}\nBranch: ${env.GITHUB_REF_NAME}\nVersion: ${env.PROJECT_VERSION || 'unknown'}\n${results.map(([name, result]) => `${name}: ${result}`).join('\n')}\n${url}`;
+const message = {
+    repository: env.GITHUB_REPOSITORY,
+    branch: env.GITHUB_REF_NAME,
+    version: env.PROJECT_VERSION,
+    runNumber: env.GITHUB_RUN_NUMBER,
+    url,
+    status,
+    results
+};
 appendFileSync(env.GITHUB_STEP_SUMMARY, `## CI result: ${status}\n\n| Job | Result |\n| --- | --- |\n${results.map(([name, result]) => `| ${name} | ${result} |`).join('\n')}\n`);
 
 /** Slack may return an API error even when the HTTP response is successful. */
@@ -35,8 +44,19 @@ async function attempt(operation) {
     }
 }
 
-await attempt(() => env.SLACK_TS ? slack('chat.update', { channel: env.CI_CHANNEL, ts: env.SLACK_TS, text }) : slack('chat.postMessage', { channel: env.CI_CHANNEL, text }));
-if (env.RELEASE_ENABLED === 'true') await attempt(() => slack('chat.postMessage', { channel: env.RELEASE_CHANNEL, text: `Release: ${text}` }));
+// Replace the initial attachment rather than adding a second CI message.
+await attempt(() => {
+    const payload = { channel: env.CI_CHANNEL, ...buildSlackMessage(message) };
+    return env.SLACK_TS
+        ? slack('chat.update', { ...payload, ts: env.SLACK_TS })
+        : slack('chat.postMessage', payload);
+});
+if (env.RELEASE_ENABLED === 'true') {
+    await attempt(() => slack('chat.postMessage', {
+        channel: env.RELEASE_CHANNEL,
+        ...buildSlackMessage({ ...message, release: true })
+    }));
+}
 // Keep transfer artifacts for failed or cancelled runs so downstream jobs can be retried.
 // Their one-day retention is the fallback cleanup mechanism.
 if (status === 'success') {

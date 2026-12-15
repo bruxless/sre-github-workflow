@@ -56,7 +56,18 @@ jobs:
           token: ${{ secrets.SLACK_BOT_TOKEN }}
           payload: |
             channel: ${{ inputs.slack_channel_id_ci }}
-            text: 'Build ${{ github.repository }} / ${{ github.ref_name }} started: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}'
+            text: ${{ toJSON(format('Build started — {0} ({1})', github.repository, github.ref_name)) }}
+            attachments:
+              - color: "#36A3EB"
+                blocks:
+                  - type: section
+                    text:
+                      type: mrkdwn
+                      text: ${{ toJSON(format(':hourglass_flowing_sand: *Build in progress* · {0}', github.repository)) }}
+                  - type: context
+                    elements:
+                      - type: mrkdwn
+                        text: ${{ toJSON(format(':herb: {0}  ·  <{1}/{2}/actions/runs/{3}|Run #{4}>', github.ref_name, github.server_url, github.repository, github.run_id, github.run_number)) }}
       - uses: $/ci
       - name: Install configuration dependencies
         shell: bash
