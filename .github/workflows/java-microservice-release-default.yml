@@ -1,161 +1,129 @@
-name: Release maven microservice
+name: Release Maven microservice
 
 on:
   workflow_call:
     inputs:
-      java_distribution:
-        description: "The java distribution (default to temurin)"
+      config_file:
+        description: "Project configuration file path"
         type: string
-        required: false
-        default: "temurin"
-      java_version:
-        description: "The java version (default to 21)"
-        type: string
-        required: false
-        default: "21"
+        required: true
       source_branch:
-        description: "The source branch, that will contains the next release"
         type: string
-        required: true
-        default: "develop"
+        default: develop
       destination_branch:
-        description: "The destination branch, that will contain the created release"
         type: string
-        required: true
-        default: "main"
+        default: main
       destination_version:
-        description: "The version of the destination branch AFTER release (if not set SNAPSHOT will be removed)"
+        description: "Release version (defaults to removing SNAPSHOT)"
         type: string
-        required: false
+        default: ""
       source_version:
-        description: "The version of the source branch AFTER release (if not set : X.Y.Z+1-SNAPSHOT)"
+        description: "Next development version (defaults to Maven's next SNAPSHOT)"
         type: string
-        required: false
+        default: ""
       dry_run:
-        description: "Do not really push"
+        description: "Prepare the release without pushing"
         type: boolean
         default: true
       github_app_id:
-        description: "GitHub app id"
         type: string
         required: true
     secrets:
       BRUXLESS_GH_APP_KEY:
-        description: "The Bruxless GitHub App key"
         required: true
+
+permissions:
+  contents: read
 
 jobs:
   release:
     runs-on: ubuntu-26.04
+    env:
+      SOURCE_BRANCH: ${{ inputs.source_branch }}
+      DESTINATION_BRANCH: ${{ inputs.destination_branch }}
+      SOURCE_VERSION: ${{ inputs.source_version }}
+      DESTINATION_VERSION: ${{ inputs.destination_version }}
     steps:
-      - name: retrieve bruxless github apps token
-        id: bruxless-action
+      - name: Validate branches
+        shell: bash
+        run: |
+          for branch in "$SOURCE_BRANCH" "$DESTINATION_BRANCH"; do
+            [[ "$branch" != -* ]]
+            git check-ref-format "refs/heads/$branch"
+          done
+          [[ "$SOURCE_BRANCH" != "$DESTINATION_BRANCH" ]]
+
+      - name: Retrieve GitHub App token
+        id: app
         uses: getsentry/action-github-app-token@v3
         with:
           app_id: ${{ inputs.github_app_id }}
           private_key: ${{ secrets.BRUXLESS_GH_APP_KEY }}
 
-      ### Destination branch part
       - uses: actions/checkout@v7
         with:
+          ref: refs/heads/${{ inputs.source_branch }}
           fetch-depth: 0
-          token: ${{ steps.bruxless-action.outputs.token }}
+          token: ${{ steps.app.outputs.token }}
 
-      # Setup Java
-      - name: Set up JDK ${{ inputs.java_distribution }}/${{ inputs.java_version }}
-        uses: actions/setup-java@v6.3.0
+      - uses: $/ci
+      - name: Install configuration dependencies
+        run: npm install --prefix "$CI_RUNTIME" --omit=dev --ignore-scripts
+
+      - name: Read configuration
+        id: config
+        env:
+          CONFIG_FILE: ${{ inputs.config_file }}
+        run: node "$CI_RUNTIME/src/init.js"
+
+      - name: Setup Java
+        uses: actions/setup-java@v6.1.0
         with:
-          java-version: ${{ inputs.java_version }}
-          distribution: ${{ inputs.java_distribution }}
-          cache: maven
+          java-version: ${{ fromJSON(steps.config.outputs.config).maven.java_version }}
+          distribution: ${{ fromJSON(steps.config.outputs.config).maven.java_distribution }}
 
-      - name: Configure git
-        run: |
-          git config user.name bruxless-actions
-          git config user.email github-actions@bruxless.com
+      - name: Restore Maven cache
+        id: maven
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-release-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-release-
+            ${{ runner.os }}-maven-build-
+            ${{ runner.os }}-maven-
 
-      - name: Pull
-        run: |
-          git pull --all
+      - name: Prepare release
+        id: release
+        env:
+          POM_FILE: ${{ fromJSON(steps.config.outputs.config).maven.pom_file }}
+        run: bash "$CI_RUNTIME/src/release.sh"
 
-      - name: Checkout ${{ inputs.destination_branch }}
+      - name: Push release
+        id: push
+        if: ${{ !inputs.dry_run }}
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.destination_version }}
         run: |
-          git checkout ${{ inputs.destination_branch }}
+          git push --atomic origin \
+            "refs/heads/$DESTINATION_BRANCH" \
+            "refs/heads/$SOURCE_BRANCH" \
+            "refs/tags/$RELEASE_VERSION"
 
-      - name: Merge ${{ inputs.source_branch }} into ${{ inputs.destination_branch }}
+      - name: Release summary
+        if: ${{ always() && steps.release.outcome == 'success' }}
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.destination_version }}
+          NEXT_VERSION: ${{ steps.release.outputs.source_version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          PUSH_RESULT: ${{ steps.push.outcome }}
         run: |
-          git merge --no-ff origin/${{ inputs.source_branch }}
+          printf '## Release\n\n- Release version: `%s`\n- Next version: `%s`\n- Dry run: `%s`\n- Push: `%s`\n' \
+            "$RELEASE_VERSION" "$NEXT_VERSION" "$DRY_RUN" "$PUSH_RESULT" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Bump automatically ${{ inputs.destination_branch }} branch version
-        if: ${{ inputs.destination_version == '' }}
-        run: |
-          mvn -B versions:set -Pci -DgenerateBackupPoms=false -DremoveSnapshot --file pom.xml
-
-      - name: Bump manually ${{ inputs.destination_branch }} branch version
-        if: ${{ inputs.destination_version != '' }}
-        run: |
-          mvn -B versions:set -Pci -DgenerateBackupPoms=false -DnewVersion=${{ inputs.destination_version }} --file pom.xml
-
-      - name: Retrieve ${{ inputs.destination_branch }} branch version
-        id: get_destination_version
-        run: |
-          echo "destination_version=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout  --file pom.xml)" >> $GITHUB_OUTPUT
-
-      - name: Check if CHANGELOG have been updated
-        run: |
-          grep "\[${{ steps.get_destination_version.outputs.destination_version }}\]" CHANGELOG.md || { echo "CHANGELOG should be updated" ; exit 1 ;}
-
-      - name: Update README.md on ${{ inputs.destination_branch }} branch
-        run: |
-          sed -i "s/> version.*/> version: ${{ steps.get_destination_version.outputs.destination_version }}/g" README.md
-
-      - name: Commit and tag on ${{ inputs.destination_version }} branch
-        run: |
-          git add .
-          git commit -m "Updating to version '${{ steps.get_destination_version.outputs.destination_version }}'"
-          git tag -a ${{ steps.get_destination_version.outputs.destination_version }} -m "tag version '${{ steps.get_destination_version.outputs.destination_version }}'"
-
-      - name: Push on ${{ inputs.destination_version }} branch
-        if: ${{ ! inputs.dry_run }}
-        run: |
-          git push --tags --follow-tags origin ${{ inputs.destination_branch }}
-      ## ------------------
-      ### Updates source part
-
-      - name: Checkout ${{ inputs.source_branch }}
-        run: |
-          git checkout ${{ inputs.source_branch }}
-
-      - name: Merge ${{ inputs.destination_branch }} into ${{ inputs.source_branch }}
-        run: |
-          git merge --no-ff ${{ inputs.destination_branch }}
-
-      - name: Bump automatically ${{ inputs.source_branch }} branch version
-        if: ${{ inputs.source_version == '' }}
-        run: |
-          mvn -B release:update-versions -DgenerateBackupPoms=false -DautoVersionSubmodules=true --file pom.xml
-
-      - name: Bump manually ${{ inputs.source_branch }} branch version
-        if: ${{ inputs.source_version != '' }}
-        run: |
-          mvn -B versions:set -Pci -DgenerateBackupPoms=false -DnewVersion=${{ inputs.source_version }} --file pom.xml
-
-      - name: Retrieve ${{ inputs.source_branch }} branch version
-        id: get_source_version
-        run: |
-          echo "source_version=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout  --file pom.xml)" >> $GITHUB_OUTPUT
-
-      - name: Update README.md on ${{ inputs.source_branch }} branch
-        run: |
-          sed -i "s/> version.*/> version: ${{ steps.get_source_version.outputs.source_version }}/g" README.md
-
-      - name: Commit on ${{ inputs.source_branch }} branch
-        run: |
-          git add .
-          git commit -m "Updating to version '${{ steps.get_source_version.outputs.source_version }}'"
-
-      - name: Push on ${{ inputs.source_branch }} branch
-        if: ${{ ! inputs.dry_run }}
-        run: |
-          git push --tags --follow-tags origin ${{ inputs.source_branch }}
-      ## ------------------
+      - name: Save Maven cache
+        uses: actions/cache/save@v6
+        if: ${{ !cancelled() && steps.maven.outcome == 'success' && steps.maven.outputs.cache-hit != 'true' }}
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.maven.outputs.cache-primary-key }}
