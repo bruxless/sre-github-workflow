@@ -37,10 +37,15 @@ async function attempt(operation) {
 
 await attempt(() => env.SLACK_TS ? slack('chat.update', { channel: env.CI_CHANNEL, ts: env.SLACK_TS, text }) : slack('chat.postMessage', { channel: env.CI_CHANNEL, text }));
 if (env.RELEASE_ENABLED === 'true') await attempt(() => slack('chat.postMessage', { channel: env.RELEASE_CHANNEL, text: `Release: ${text}` }));
-// Delete only temporary artifacts belonging to this workflow run.
-await attempt(() => {
-    const endpoint = `repos/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}/artifacts`;
-    const ids = execFileSync('gh', ['api', '--paginate', endpoint, '--jq', '.artifacts[] | select(.name | startswith("tmp-")) | .id'], { encoding: 'utf8' }).trim().split(/\s+/).filter(Boolean);
-    for (const id of ids) execFileSync('gh', ['api', '--method', 'DELETE', `repos/${env.GITHUB_REPOSITORY}/actions/artifacts/${id}`]);
-});
+// Keep transfer artifacts for failed or cancelled runs so downstream jobs can be retried.
+// Their one-day retention is the fallback cleanup mechanism.
+if (status === 'success') {
+    await attempt(() => {
+        const endpoint = `repos/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}/artifacts`;
+        const ids = execFileSync('gh', ['api', '--paginate', endpoint, '--jq', '.artifacts[] | select(.name | startswith("tmp-")) | .id'], { encoding: 'utf8' }).trim().split(/\s+/).filter(Boolean);
+        for (const id of ids) execFileSync('gh', ['api', '--method', 'DELETE', `repos/${env.GITHUB_REPOSITORY}/actions/artifacts/${id}`]);
+    });
+} else {
+    console.log('Temporary artifacts retained for retry (one-day retention).');
+}
 if (failures.length) throw new Error(failures.join('\n'));

@@ -134,7 +134,7 @@ jobs:
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
 
-  # Notify and clean up even when an upstream job fails.
+  # Always notify; clean up transfer artifacts only after success.
   finalize:
     needs: [initialize, maven-build, maven-quality, docker-build, helm-build, publish]
     if: ${{ always() }}

@@ -14,7 +14,7 @@ The project configuration overrides `ci/config/defaults.yaml` recursively; array
 
 Branch families `main`, `release` and `develop` (including slash descendants) allow publication and the Sonar quality gate. Only main and release create releases. Develop appends the run ID and number to the Maven version. Other branches build and scan but do not publish.
 
-Reports and SBOMs are retained for seven days. Temporary artifacts have one-day fallback retention and are removed by finalize, even after failures. A full workflow rerun is needed after cleanup. Releases retain their attached reports. Cleanup is best effort on cancellation. Maven SBOM policy controls report upload, not the Maven plugin itself.
+Reports and SBOMs are retained for seven days. Temporary artifacts have one-day fallback retention and are removed by finalize after successful runs. Failed or cancelled runs retain transfer artifacts until expiration so failed jobs can be retried. A full workflow rerun is needed after cleanup or expiration. Releases retain their attached reports. Cleanup is best effort on cancellation. Maven SBOM policy controls report upload, not the Maven plugin itself.
 
 ## Tests
 
@@ -102,7 +102,7 @@ Branch families match the exact name or a slash-prefixed descendant. Tags are no
 
 Caches accelerate subsequent jobs and runs; they are not a reliable mechanism for transporting build outputs. Maven cache keys are computed before changing the project version, with separate job roles to reduce parallel write conflicts. SonarCloud has its own cache. Trivy uses run-specific keys with fallback prefixes and updates its databases normally. Docker build cache is local to the job and is pruned before scanning. Do not use `docker system prune -a`: GitHub Actions may have already created tagged images needed by later steps.
 
-Temporary artifacts (`tmp-maven-build`, `tmp-docker-images`, `tmp-helm-charts`) expire after one day if final cleanup cannot run. Finalize deletes them even on failure. Retained reports use seven days. Release assets remain attached to the GitHub release. After temporary artifacts are deleted, rerun the entire workflow instead of only a downstream job.
+Temporary artifacts (`tmp-maven-build`, `tmp-docker-images`, `tmp-helm-charts`) expire after one day if final cleanup cannot run. Finalize deletes them only after a successful run. Failed or cancelled runs retain them for up to one day from upload. Upload steps replace artifacts with the same name when jobs are rerun. Retained reports use seven days. Release assets remain attached to the GitHub release. After temporary artifacts are deleted, rerun the entire workflow instead of only a downstream job.
 
 Docker export uses a single gzip-compressed archive for the publishable images. The publish job checks their local image IDs against the exported manifest before pushing. Image IDs identify local image contents; they are not the remote registry manifest digest. Registry pushes across several repositories cannot be rolled back atomically.
 
@@ -124,7 +124,7 @@ The release workflow verifies the changelog and creates an annotated tag. It upd
 | Trivy reports no space left | Disk diagnostics before and after build cache cleanup; archive size |
 | Sonar cannot find classes | Transferred target directories and reactor dependencies |
 | Publish is skipped | Branch policy and upstream job results |
-| Artifact missing on a retry | Temporary artifacts may already have been deleted; rerun the full workflow |
+| Artifact missing on a retry | Temporary artifacts may have expired or been deleted after success; rerun the full workflow |
 | Release push rejected | App permissions, branch/tag protection and concurrent branch changes |
 | Slack update fails | Bot scopes, channel access and initial message timestamp |
 

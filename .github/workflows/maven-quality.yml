@@ -139,6 +139,7 @@ jobs:
           name: trivy-maven
           path: ${{ runner.temp }}/ci-reports/*.sarif
           retention-days: 7
+          overwrite: true
           if-no-files-found: ignore
       - name: Save maven
         uses: actions/cache/save@v6

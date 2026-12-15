@@ -80,19 +80,19 @@ jobs:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
         shell: bash
         run: |
-          mvn -B compile -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
+          mvn -B compile test-compile -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
       - name: Maven tests
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
         shell: bash
         run: |
-          mvn -B integration-test -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
+          mvn -B surefire:test failsafe:integration-test failsafe:verify -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
       - name: Maven package
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
         shell: bash
         run: |
-          mvn -B install -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
+          mvn -B package install -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
 
       # Keep diagnostic reports even when the build fails.
       - name: Upload maven-test-logs
@@ -102,6 +102,7 @@ jobs:
           name: maven-test-logs
           path: "**/*.log"
           retention-days: 7
+          overwrite: true
           if-no-files-found: ignore
       - name: Upload maven-test-reports
         uses: actions/upload-artifact@v7
@@ -113,6 +114,7 @@ jobs:
             **/surefire-reports
             **/failsafe-reports
           retention-days: 7
+          overwrite: true
           if-no-files-found: ignore
       - name: Upload maven-sbom
         uses: actions/upload-artifact@v7
@@ -121,6 +123,7 @@ jobs:
           name: maven-sbom
           path: target/bom.*
           retention-days: 7
+          overwrite: true
           if-no-files-found: ignore
 
       # Transfer modified POMs, generated targets and newly written Maven repository files.
@@ -137,6 +140,7 @@ jobs:
           name: tmp-maven-build
           path: ${{ runner.temp }}/maven-build
           retention-days: 1
+          overwrite: true
           if-no-files-found: error
 
       # Save only when the exact immutable cache key did not already exist.

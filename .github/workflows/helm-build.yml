@@ -86,6 +86,7 @@ jobs:
           name: tmp-helm-charts
           path: ${{ runner.temp }}/ci-transfer
           retention-days: 1
+          overwrite: true
           if-no-files-found: error
       - name: Save maven
         uses: actions/cache/save@v6

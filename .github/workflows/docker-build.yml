@@ -128,6 +128,7 @@ jobs:
           name: docker-reports
           path: ${{ runner.temp }}/ci-reports
           retention-days: 7
+          overwrite: true
           if-no-files-found: ignore
 
       # Save caches before reclaiming disk space for the image archive.
@@ -163,6 +164,7 @@ jobs:
           name: tmp-docker-images
           path: ${{ runner.temp }}/ci-transfer
           retention-days: 1
+          overwrite: true
           if-no-files-found: error
           compression-level: 0
       - name: Disk diagnostics
