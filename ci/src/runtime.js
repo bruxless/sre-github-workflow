@@ -75,9 +75,28 @@ const commands = {
             pathInWorkspace(image.context);
             const file = pathInWorkspace(image.dockerfile);
             if (!config.security.hadolint.enabled) continue;
-            const fd = spawnSync('docker', ['run', '--rm', '-i', 'hadolint/hadolint:v2.14.0', '--format', 'sarif', '--failure-threshold', config.security.hadolint.failure_threshold, '-'], { input: readFileSync(file), maxBuffer: 32 * 1024 * 1024 });
-            writeFileSync(report(`hadolint-${image.name}.sarif`), fd.stdout ?? '');
-            if (fd.status !== 0) throw new Error(`Hadolint failed: ${image.name}: ${fd.stderr}`);
+            // The image defines CMD, not ENTRYPOINT. Specify the executable explicitly.
+            const result = spawnSync('docker', [
+                'run', '--rm', '-i',
+                'hadolint/hadolint:v2.14.0', '/bin/hadolint',
+                '--format', 'sarif',
+                '--failure-threshold', config.security.hadolint.failure_threshold,
+                '-'
+            ], {
+                input: readFileSync(file),
+                encoding: 'utf8',
+                maxBuffer: 32 * 1024 * 1024
+            });
+
+            if (result.stdout) {
+                writeFileSync(report(`hadolint-${image.name}.sarif`), result.stdout);
+            }
+            if (result.stderr) {
+                console.error(result.stderr);
+            }
+            if (result.error || result.status !== 0) {
+                throw new Error(`Hadolint failed: ${image.name} (exit ${result.status}): ${result.error ?? ''}`);
+            }
         }
     },
 
