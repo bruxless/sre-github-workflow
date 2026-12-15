@@ -45,6 +45,13 @@ function report(name) {
     return resolve(reports, name);
 }
 
+/** Locate the single packaged chart in a transfer directory. */
+function chartArchive(dir) {
+    const archives = readdirSync(dir).filter(f => f.endsWith('.tgz'));
+    if (archives.length !== 1) throw new Error(`Expected one chart archive in ${dir}`);
+    return resolve(dir, archives[0]);
+}
+
 /** Intermediate images are built and linted but not exported or published. */
 function publishableImages() {
     return config.docker.images.filter(image => image.publish);
@@ -159,11 +166,34 @@ const commands = {
     'helm-build': () => {
         for (const chart of config.helm.charts) {
             const path = pathInWorkspace(chart.path);
-            run('helm', ['lint', path]);
             const dest = resolve(transfer, chart.name);
             mkdirSync(dest, { recursive: true });
             run('helm', ['package', path, '--destination', dest]);
+            // Verify that the actual packaged chart can be rendered with its default values.
+            capture('helm', ['template', chart.name, chartArchive(dest)]);
         }
+    },
+
+    'helm-lint': () => {
+        for (const chart of config.helm.charts) {
+            run('helm', ['lint', chartArchive(resolve(transfer, 'helm', chart.name))]);
+        }
+    },
+    'helm-scan': () => {
+        const policy = config.security.trivy.helm;
+        if (!policy.enabled) return;
+        const failures = [];
+        for (const chart of config.helm.charts) {
+            try {
+                run('trivy', ['config', '--severity', policy.severity, '--timeout', policy.timeout,
+                    '--exit-code', policy.fail_on_misconfiguration ? '1' : '0', '--format', 'sarif',
+                    '--output', report(`trivy-helm-${chart.name}.sarif`),
+                    resolve(transfer, 'helm', chart.name)]);
+            } catch (error) {
+                failures.push(error.message);
+            }
+        }
+        if (failures.length) throw new Error(failures.join('\n'));
     },
 
     // Verify every imported image before publishing any of them.
@@ -179,9 +209,7 @@ const commands = {
     'publish-helm': () => {
         const files = config.helm.charts.filter(c => c.publish).map(chart => {
             const dir = resolve(transfer, 'helm', chart.name);
-            const archives = readdirSync(dir).filter(f => f.endsWith('.tgz'));
-            if (archives.length !== 1) throw new Error(`Expected one archive for ${chart.name}`);
-            return resolve(dir, archives[0]);
+            return chartArchive(dir);
         });
         for (const file of files) run('helm', ['push', file, `oci://${env.ECR_URL}`]);
     },

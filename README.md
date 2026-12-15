@@ -6,9 +6,9 @@ Copy the contents of `examples/patientmanager/.github/` into the project's `.git
 
 ## Execution
 
-`initialize → maven-build → [maven-quality, docker-build → docker-quality, helm-build] → publish → finalize`.
+`initialize → maven-build → maven-quality → [docker-build → docker-quality, helm-build → helm-quality] → publish → finalize`.
 
-Docker images are built in declaration order on one runner. Only images with `publish: true` are scanned, get an SBOM, and are exported on every branch for quality checks and optional publication. Helm charts are prepared once and packaged in declaration order. The publish job alone receives AWS credentials. Docker archives are compressed once and local image IDs are checked before push. Registry publication across multiple repositories is not atomic.
+Docker images are built in declaration order on one runner. Only images with `publish: true` are scanned, get an SBOM, and are exported on every branch for quality checks and optional publication. Helm charts are prepared once and packaged in declaration order on every branch. The build renders each package with default values; Helm Quality lints and scans the same packages for misconfigurations. No live Kubernetes cluster is required. The publish job alone receives AWS credentials. Docker archives are compressed once and local image IDs are checked before push. Registry publication across multiple repositories is not atomic.
 
 The project configuration overrides `ci/config/defaults.yaml` recursively; arrays replace defaults. Docker, Helm and Maven paths are relative to the project root. Omit Docker or Helm sections to skip those jobs. Keep images in dependency order. The Maven build exposes five separate steps: compile, unit tests, package, integration tests and install. The Maven transfer includes generated targets, modified POMs and repository files created or updated during the build; verify this scope against your POMs on the pilot project. Maven cache keys are role-specific; caches are not the required artifact transport.
 
@@ -46,13 +46,16 @@ examples/patientmanager/ Example caller workflows and project configuration
 | maven-quality | Restore Maven outputs, SonarCloud and Trivy | Maven security report |
 | docker-build | Restore Maven outputs, Docker Prepare, lint, ordered builds | Final image archive and identity manifest on every branch; Hadolint reports |
 | docker-quality | Import and verify final images, SBOM, Trivy | Docker security reports |
-| helm-build | Restore Maven outputs, Helm Prepare, lint and package | Packaged charts on publishing branches |
+| helm-build | Restore Maven outputs, Helm Prepare, package and render | Packaged charts on every branch |
+| helm-quality | Lint packaged charts and scan with Trivy | Helm misconfiguration reports |
 | publish | Import validated deliverables, authenticate to AWS, push images and charts | Registry artifacts and GitHub release assets |
 | finalize | Upstream job results | GitHub summary, Slack updates, temporary artifact deletion |
 
 Optional Docker and Helm jobs are skipped for empty lists. Publish accepts an optional skipped job only when the corresponding feature is disabled. A failure in a required job prevents publication. Finalize runs independently of the upstream result, subject to GitHub cancellation behavior.
 
 ## Project configuration reference
+
+`security.trivy.helm` controls Helm misconfiguration scanning. The default scans HIGH and CRITICAL findings with a seven-minute timeout per chart and reports them without blocking publication. Set `fail_on_misconfiguration: true` to block on findings. Scanner errors and Helm lint failures still fail the job. Default chart values are used; environment-specific overrides are not covered.
 
 The caller's `config_file` is required. Paths for Maven, Docker and Helm are interpreted relative to the project root. Dockerfile paths are not relative to the Docker context. Project overrides recursively merge objects; arrays replace entire arrays. Per-image and per-chart defaults are then applied, followed by schema validation.
 
@@ -162,6 +165,7 @@ cleanup:
 | `docker_build` | false | Remove unused SDKs at the start of Docker Build. |
 | `docker_quality` | false | Remove unused SDKs at the start of Docker Quality. |
 | `helm_build` | false | Remove unused SDKs at the start of Helm Build. |
+| `helm_quality` | false | Remove unused SDKs at the start of Helm Quality. |
 | `publish` | false | Remove unused SDKs at the start of Publish. |
 | `docker_build_cache` | true | Prune unused Docker build cache before export. |
 | `docker_before_export` | true | Remove local Maven cache and downloaded Maven artifacts before exporting images. |

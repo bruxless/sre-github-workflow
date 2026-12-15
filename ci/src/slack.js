@@ -3,9 +3,10 @@ const jobLabels = {
     'initialize': '⚙️ Initialize CI',
     'maven-build': '☕ Maven · Build & Test',
     'maven-quality': '🔍 Maven · Quality & Security',
-    'docker-build': '🐳 Docker · Build',
-    'docker-quality': '🛡️ Docker · Quality & Security',
-    'helm-build': '⎈ Helm · Lint & Package',
+    'docker-build': '🐳 Docker · Build & Test',
+    'docker-quality': '🔍 Docker · Quality & Security',
+    'helm-build': '⎈ Helm · Build & Test',
+    'helm-quality': '🔍 Helm · Quality & Security',
     'publish': '📦 Publish Artifacts',
     'finalize': '🏁 Finalize CI',
 };

@@ -140,6 +140,13 @@ jobs:
           pattern: docker-reports
           path: ${{ runner.temp }}/ci-transfer/reports
 
+      - name: Download helm-reports
+        uses: actions/download-artifact@v7
+        if: ${{ inputs.release_enabled == 'true' && inputs.helm_enabled == 'true' }}
+        with:
+          pattern: helm-reports
+          path: ${{ runner.temp }}/ci-transfer/reports
+
       # Attach the retained security reports to the release after registry publication.
       - name: Create GitHub release
         if: ${{ inputs.release_enabled == 'true' }}

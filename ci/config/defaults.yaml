@@ -12,6 +12,7 @@ cleanup:
   docker_build: false
   docker_quality: false
   helm_build: false
+  helm_quality: false
   publish: false
   # Keep the Docker-specific safeguards enabled unless explicitly overridden.
   docker_build_cache: true
@@ -37,6 +38,11 @@ security:
       severity: HIGH,CRITICAL
       ignore_unfixed: true
       fail_on_vulnerability: true
+      timeout: 7m
+    helm:
+      enabled: true
+      severity: HIGH,CRITICAL
+      fail_on_misconfiguration: false
       timeout: 7m
   sbom:
     maven:

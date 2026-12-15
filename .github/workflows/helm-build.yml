@@ -11,12 +11,9 @@ on:
       project_version:
         type: string
         required: true
-      publish_enabled:
-        type: string
-        required: true
 jobs:
   run:
-    name: "Lint & Package"
+    name: "Prepare & Package"
     runs-on: ubuntu-26.04
     env:
       CI_CONFIG: ${{ inputs.config }}
@@ -75,19 +72,19 @@ jobs:
         run: |
           mvn -B process-resources -Pci,helm -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
 
-      # Lint and package charts in declaration order; do not publish here.
+      # Package and smoke-test charts in declaration order; do not publish here.
       - name: Package charts
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" helm-build
       - name: Upload tmp-helm-charts
         uses: actions/upload-artifact@v7
-        if: ${{ success() && inputs.publish_enabled == 'true' }}
         with:
           name: tmp-helm-charts
           path: ${{ runner.temp }}/ci-transfer
           retention-days: 1
           overwrite: true
+          compression-level: 0
           if-no-files-found: error
       - name: Save maven
         uses: actions/cache/save@v6

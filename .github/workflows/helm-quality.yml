@@ -1,0 +1,64 @@
+name: Helm quality
+on:
+  workflow_call:
+    inputs:
+      config:
+        type: string
+        required: true
+      build_number:
+        type: string
+        required: true
+      project_version:
+        type: string
+        required: true
+jobs:
+  run:
+    name: "Lint & Scan"
+    runs-on: ubuntu-26.04
+    env:
+      CI_CONFIG: ${{ inputs.config }}
+      BUILD_NUMBER: ${{ inputs.build_number }}
+      PROJECT_VERSION: ${{ inputs.project_version }}
+    steps:
+      - name: Disk diagnostics
+        uses: $/ci/actions/disk
+        with:
+          cleanup: ${{ fromJSON(inputs.config).cleanup.helm_quality }}
+      - uses: $/ci
+      - name: Download tmp-helm-charts
+        uses: actions/download-artifact@v7
+        with:
+          name: tmp-helm-charts
+          path: ${{ runner.temp }}/ci-transfer/helm
+      - name: Setup Helm
+        uses: azure/setup-helm@v5
+        with:
+          version: v3.22.1
+      - name: Helm lint
+        shell: bash
+        run: |
+          node "$CI_RUNTIME/src/runtime.js" helm-lint
+      - name: Setup Trivy
+        if: ${{ fromJSON(inputs.config).security.trivy.helm.enabled }}
+        uses: $/ci/actions/setup-trivy
+      - name: Trivy Helm misconfigurations
+        if: ${{ fromJSON(inputs.config).security.trivy.helm.enabled }}
+        env:
+          TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy
+        shell: bash
+        run: |
+          node "$CI_RUNTIME/src/runtime.js" helm-scan
+      - name: Upload helm-reports
+        uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: helm-reports
+          path: ${{ runner.temp }}/ci-reports
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: ignore
+      - name: Disk diagnostics
+        if: always()
+        uses: $/ci/actions/disk
+        with:
+          cleanup: "false"
