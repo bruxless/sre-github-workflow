@@ -174,7 +174,7 @@ jobs:
       actions: write
     uses: $/.github/workflows/finalize.yml
     with:
-      cancelled: ${{ cancelled() }}
+      cancelled: ${{ contains(needs.*.result, 'cancelled') }}
       results: ${{ toJSON(needs) }}
       slack_message_ts: ${{ needs.initialize.outputs.slack_message_ts }}
       release_enabled: ${{ needs.initialize.outputs.release_enabled }}

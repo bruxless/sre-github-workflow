@@ -1,0 +1,168 @@
+name: Release JS web application
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        description: "Linux runner label for release preparation"
+        type: string
+        default: ubuntu-26.04
+      node_version:
+        description: "Node.js version"
+        type: string
+        default: "24"
+      source_branch:
+        type: string
+        default: develop
+      destination_branch:
+        type: string
+        default: main
+      destination_version:
+        description: "Release version (defaults to removing the prerelease suffix)"
+        type: string
+        default: ""
+      source_version:
+        description: "Next development version (defaults to the next patch with SNAPSHOT suffix)"
+        type: string
+        default: ""
+      dry_run:
+        description: "Prepare the release without pushing"
+        type: boolean
+        default: true
+      github_app_id:
+        type: string
+        required: true
+    secrets:
+      BRUXLESS_GH_APP_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: "🏷️ Prepare Release"
+    runs-on: ${{ inputs.runner }}
+    env:
+      SOURCE_BRANCH: ${{ inputs.source_branch }}
+      DESTINATION_BRANCH: ${{ inputs.destination_branch }}
+      SOURCE_VERSION: ${{ inputs.source_version }}
+      DESTINATION_VERSION: ${{ inputs.destination_version }}
+    steps:
+      # Reject invalid or identical branch names before changing repository state.
+      - name: Validate branches
+        shell: bash
+        run: |
+          for branch in "$SOURCE_BRANCH" "$DESTINATION_BRANCH"; do
+            [[ "$branch" != -* ]]
+            git check-ref-format "refs/heads/$branch"
+          done
+          [[ "$SOURCE_BRANCH" != "$DESTINATION_BRANCH" ]]
+
+      # Use an installation token so branch pushes can trigger downstream CI.
+      - name: Retrieve GitHub App token
+        id: app
+        uses: getsentry/action-github-app-token@v3
+        with:
+          app_id: ${{ inputs.github_app_id }}
+          private_key: ${{ secrets.BRUXLESS_GH_APP_KEY }}
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: refs/heads/${{ inputs.source_branch }}
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      # Prepare both branches and the annotated tag locally before pushing.
+      - name: Prepare release
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          version() {
+            node -p 'require("./package.json").version'
+          }
+
+          set_version() {
+            # Keep the package manifest and lockfile synchronized without lifecycle scripts.
+            npm version "$1" --no-git-tag-version --ignore-scripts --allow-same-version
+            [[ "$(version)" == "$1" ]]
+          }
+
+          commit_version() {
+            local value="$1"
+            if [[ -f README.md ]]; then
+              sed -i "s|^> version.*|> version: $value|g" README.md
+            fi
+            git add -u
+            if ! git diff --cached --quiet; then
+              git commit -m "Updating to version '$value'"
+            fi
+          }
+
+          git config user.name bruxless-actions
+          git config user.email github-actions@bruxless.com
+
+          git switch -C "$DESTINATION_BRANCH" "refs/remotes/origin/$DESTINATION_BRANCH"
+          git merge --no-ff --no-edit "refs/remotes/origin/$SOURCE_BRANCH"
+          [[ -f package.json && -f package-lock.json ]]
+
+          # Stable release versions must be compatible with Docker tags and Helm charts.
+          current_version=$(version)
+          release_version=${DESTINATION_VERSION:-${current_version%%[-+]*}}
+          core='(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
+          [[ "$release_version" =~ ^${core}$ ]]
+          git check-ref-format "refs/tags/$release_version"
+          if git show-ref --verify --quiet "refs/tags/$release_version"; then
+            echo "Release tag already exists: $release_version" >&2
+            exit 1
+          fi
+          grep -Fq -- "[$release_version]" CHANGELOG.md || { echo 'CHANGELOG should be updated' >&2; exit 1; }
+          set_version "$release_version"
+          commit_version "$release_version"
+          git tag -a -m "tag version '$release_version'" -- "$release_version"
+
+          git switch -C "$SOURCE_BRANCH" "refs/remotes/origin/$SOURCE_BRANCH"
+          git merge --no-ff --no-edit "refs/heads/$DESTINATION_BRANCH"
+
+          # Default to the next patch development version.
+          next_version="$SOURCE_VERSION"
+          if [[ -z "$next_version" ]]; then
+            next_version=$(node -e 'const [major, minor, patch] = process.argv[1].split("."); console.log(`${major}.${minor}.${BigInt(patch) + 1n}-SNAPSHOT`)' "$release_version")
+          fi
+          [[ "$next_version" =~ ^${core}(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]
+          [[ "$next_version" != "$release_version" ]]
+          set_version "$next_version"
+          commit_version "$next_version"
+
+          printf 'destination_version=%s\nsource_version=%s\n' "$release_version" "$next_version" >> "$GITHUB_OUTPUT"
+
+      # Update all three remote refs atomically; dry runs never push.
+      - name: Push release
+        id: push
+        if: ${{ !inputs.dry_run }}
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.destination_version }}
+        run: |
+          git push --atomic origin \
+            "refs/heads/$DESTINATION_BRANCH" \
+            "refs/heads/$SOURCE_BRANCH" \
+            "refs/tags/$RELEASE_VERSION"
+
+      - name: Release summary
+        if: ${{ always() && steps.release.outcome == 'success' }}
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.destination_version }}
+          NEXT_VERSION: ${{ steps.release.outputs.source_version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          PUSH_RESULT: ${{ steps.push.outcome }}
+        run: |
+          printf '## Release\n\n- Release version: `%s`\n- Next version: `%s`\n- Dry run: `%s`\n- Push: `%s`\n' \
+            "$RELEASE_VERSION" "$NEXT_VERSION" "$DRY_RUN" "$PUSH_RESULT" >> "$GITHUB_STEP_SUMMARY"

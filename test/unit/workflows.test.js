@@ -49,6 +49,21 @@ describe('Workflow validation', () => {
             }
         });
     }
+    it('rejects status functions in reusable workflow job inputs', () => {
+        for (const [name, workflow] of Object.entries(workflows)) {
+            for (const [id, job] of Object.entries(workflow.jobs)) {
+                if (!job.uses) continue;
+                for (const [key, value] of Object.entries(job.with || {})) {
+                    if (typeof value !== 'string') continue;
+                    for (const expression of value.matchAll(/\$\{\{([\s\S]*?)\}\}/g)) {
+                        // Ignore quoted expression literals before checking function calls.
+                        const code = expression[1].replace(/'(?:''|[^'])*'/g, '');
+                        expect(code, `${name}/${id}: with.${key}`).not.toMatch(/\b(?:always|cancelled|failure|success)\s*\(/i);
+                    }
+                }
+            }
+        }
+    });
     it('keeps common external action versions consistent', () => {
         const versions = new Map();
         for (const workflow of Object.values(workflows)) for (const job of Object.values(workflow.jobs)) for (const step of job.steps || []) {
