@@ -7,7 +7,7 @@ const message = {
     version: '1.2.2-SNAPSHOT',
     runNumber: '1034',
     url: 'https://github.com/bruxless/backend-java-patientmanager/actions/runs/123',
-    results: [['maven-build', 'success'], ['docker-build', 'failure'], ['helm-build', 'skipped']]
+    results: [['maven-build', 'success'], ['docker-build', 'failure'], ['docker-quality', 'failure'], ['helm-build', 'skipped']]
 };
 
 describe('Slack notifications', () => {
@@ -25,7 +25,8 @@ describe('Slack notifications', () => {
     it('shows only unsuccessful jobs', () => {
         const payload = buildSlackMessage({ ...message, status: 'failure' });
         const details = payload.attachments[0].blocks[2].elements[0].text;
-        expect(details).toContain(':x: 🐳 Docker · Build &amp; Security');
+        expect(details).toContain(':x: 🐳 Docker · Build');
+        expect(details).toContain(':x: 🛡️ Docker · Quality &amp; Security');
         expect(details).not.toContain('Maven · Build');
         expect(details).not.toContain('Helm · Lint');
     });

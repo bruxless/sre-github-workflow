@@ -86,7 +86,7 @@ jobs:
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
   docker-build:
-    name: "🐳 Docker · Build & Security"
+    name: "🐳 Docker · Build"
     needs: [initialize, maven-build]
     if: ${{ needs.initialize.outputs.docker_enabled == 'true' }}
     permissions:
@@ -96,7 +96,17 @@ jobs:
       config: ${{ needs.initialize.outputs.config }}
       build_number: ${{ needs.initialize.outputs.build_number }}
       project_version: ${{ needs.maven-build.outputs.project_version }}
-      publish_enabled: ${{ needs.initialize.outputs.publish_enabled }}
+  docker-quality:
+    name: "🛡️ Docker · Quality & Security"
+    needs: [initialize, maven-build, docker-build]
+    if: ${{ needs.initialize.outputs.docker_enabled == 'true' }}
+    permissions:
+      contents: read
+    uses: $/.github/workflows/docker-quality.yml
+    with:
+      config: ${{ needs.initialize.outputs.config }}
+      build_number: ${{ needs.initialize.outputs.build_number }}
+      project_version: ${{ needs.maven-build.outputs.project_version }}
   helm-build:
     name: "⎈ Helm · Lint & Package"
     needs: [initialize, maven-build]
@@ -113,7 +123,7 @@ jobs:
   # Only publish after all required jobs succeed. Disabled optional jobs may be skipped.
   publish:
     name: "📦 Publish Artifacts"
-    needs: [initialize, maven-build, maven-quality, docker-build, helm-build]
+    needs: [initialize, maven-build, maven-quality, docker-build, docker-quality, helm-build]
     if: >-
       ${{ !cancelled() &&
           needs.initialize.result == 'success' &&
@@ -121,6 +131,8 @@ jobs:
           needs.maven-quality.result == 'success' &&
           (needs.docker-build.result == 'success' ||
             (needs.docker-build.result == 'skipped' && needs.initialize.outputs.docker_enabled == 'false')) &&
+          (needs.docker-quality.result == 'success' ||
+            (needs.docker-quality.result == 'skipped' && needs.initialize.outputs.docker_enabled == 'false')) &&
           (needs.helm-build.result == 'success' ||
             (needs.helm-build.result == 'skipped' && needs.initialize.outputs.helm_enabled == 'false')) &&
           needs.initialize.outputs.publish_enabled == 'true' }}
@@ -143,7 +155,7 @@ jobs:
   # Always notify; clean up transfer artifacts only after success.
   finalize:
     name: "🏁 Finalize CI"
-    needs: [initialize, maven-build, maven-quality, docker-build, helm-build, publish]
+    needs: [initialize, maven-build, maven-quality, docker-build, docker-quality, helm-build, publish]
     if: ${{ always() }}
     permissions:
       contents: read

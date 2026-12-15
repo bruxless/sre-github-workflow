@@ -10,6 +10,7 @@ cleanup:
   maven_build: false
   maven_quality: false
   docker_build: false
+  docker_quality: false
   helm_build: false
   publish: false
   # Keep the Docker-specific safeguards enabled unless explicitly overridden.

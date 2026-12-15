@@ -282,6 +282,9 @@
         "docker_build": {
           "type": "boolean"
         },
+        "docker_quality": {
+          "type": "boolean"
+        },
         "helm_build": {
           "type": "boolean"
         },

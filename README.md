@@ -6,9 +6,9 @@ Copy the contents of `examples/patientmanager/.github/` into the project's `.git
 
 ## Execution
 
-`initialize → maven-build → [maven-quality, docker-build, helm-build] → publish → finalize`.
+`initialize → maven-build → [maven-quality, docker-build → docker-quality, helm-build] → publish → finalize`.
 
-Docker images are built in declaration order on one runner. Only images with `publish: true` are scanned, get an SBOM, and are exported for publication. Helm charts are prepared once and packaged in declaration order. The publish job alone receives AWS credentials. Docker archives are compressed once and local image IDs are checked before push. Registry publication across multiple repositories is not atomic.
+Docker images are built in declaration order on one runner. Only images with `publish: true` are scanned, get an SBOM, and are exported on every branch for quality checks and optional publication. Helm charts are prepared once and packaged in declaration order. The publish job alone receives AWS credentials. Docker archives are compressed once and local image IDs are checked before push. Registry publication across multiple repositories is not atomic.
 
 The project configuration overrides `ci/config/defaults.yaml` recursively; arrays replace defaults. Docker, Helm and Maven paths are relative to the project root. Omit Docker or Helm sections to skip those jobs. Keep images in dependency order. The Maven build exposes five separate steps: compile, unit tests, package, integration tests and install. The Maven transfer includes generated targets, modified POMs and repository files created or updated during the build; verify this scope against your POMs on the pilot project. Maven cache keys are role-specific; caches are not the required artifact transport.
 
@@ -44,7 +44,8 @@ examples/patientmanager/ Example caller workflows and project configuration
 | initialize | Project YAML, defaults, branch rules; initial Slack message | Normalized configuration, flags, build number, Slack timestamp |
 | maven-build | Maven cache, version override, compile, integration tests, install | Modified POMs, targets, reactor repository changes, reports and SBOM |
 | maven-quality | Restore Maven outputs, SonarCloud and Trivy | Maven security report |
-| docker-build | Restore Maven outputs, Docker Prepare, lint, ordered builds, SBOM, Trivy | Final image archive and identity manifest on publishing branches; reports |
+| docker-build | Restore Maven outputs, Docker Prepare, lint, ordered builds | Final image archive and identity manifest on every branch; Hadolint reports |
+| docker-quality | Import and verify final images, SBOM, Trivy | Docker security reports |
 | helm-build | Restore Maven outputs, Helm Prepare, lint and package | Packaged charts on publishing branches |
 | publish | Import validated deliverables, authenticate to AWS, push images and charts | Registry artifacts and GitHub release assets |
 | finalize | Upstream job results | GitHub summary, Slack updates, temporary artifact deletion |
@@ -100,11 +101,11 @@ Branch families match the exact name or a slash-prefixed descendant. Tags are no
 
 ## Caches and artifacts
 
-Caches accelerate subsequent jobs and runs; they are not a reliable mechanism for transporting build outputs. Maven cache keys are computed before changing the project version, with separate job roles to reduce parallel write conflicts. SonarCloud has its own cache. Trivy uses run-specific keys with fallback prefixes and updates its databases normally. Docker build cache is local to the job and is pruned before scanning by default. Do not use `docker system prune -a`: GitHub Actions may have already created tagged images needed by later steps.
+Caches accelerate subsequent jobs and runs; they are not a reliable mechanism for transporting build outputs. Maven cache keys are computed before changing the project version, with separate job roles to reduce parallel write conflicts. SonarCloud has its own cache. Trivy uses run-specific keys with fallback prefixes and updates its databases normally. Docker build cache is local to the job and is pruned before export by default. Do not use `docker system prune -a`: GitHub Actions may have already created tagged images needed by later steps.
 
 Temporary artifacts (`tmp-maven-build`, `tmp-docker-images`, `tmp-helm-charts`) expire after one day if final cleanup cannot run. Finalize deletes them only after a successful run. Failed or cancelled runs retain them for up to one day from upload. Upload steps replace artifacts with the same name when jobs are rerun. Retained reports use seven days. Release assets remain attached to the GitHub release. After temporary artifacts are deleted, rerun the entire workflow instead of only a downstream job.
 
-Docker export uses a single gzip-compressed archive for the publishable images. The publish job checks their local image IDs against the exported manifest before pushing. Image IDs identify local image contents; they are not the remote registry manifest digest. Registry pushes across several repositories cannot be rolled back atomically.
+Docker export uses a single gzip-compressed archive for the publishable images. The Docker Quality and Publish jobs both verify local image IDs against the exported manifest. Both consume the same artifact independently; Docker Quality runs even on non-publishing branches. Image IDs identify local image contents; they are not the remote registry manifest digest. Registry pushes across several repositories cannot be rolled back atomically.
 
 ## Release procedure
 
@@ -121,7 +122,7 @@ The release workflow verifies the changelog and creates an annotated tag. It upd
 | --- | --- |
 | Initialization fails | Caller config path, required properties, duplicate names, effective schema |
 | Docker cannot find a local base image | Image declaration order, generated FROM reference and Maven version |
-| Trivy reports no space left | Disk diagnostics before and after build cache cleanup; archive size |
+| Trivy reports no space left | Disk diagnostics in Docker Quality; image and vulnerability database sizes |
 | Sonar cannot find classes | Transferred target directories and reactor dependencies |
 | Publish is skipped | Branch policy and upstream job results |
 | Artifact missing on a retry | Temporary artifacts may have expired or been deleted after success; rerun the full workflow |
@@ -159,10 +160,11 @@ cleanup:
 | `maven_build` | false | Remove unused SDKs at the start of Maven Build. |
 | `maven_quality` | false | Remove unused SDKs at the start of Maven Quality. |
 | `docker_build` | false | Remove unused SDKs at the start of Docker Build. |
+| `docker_quality` | false | Remove unused SDKs at the start of Docker Quality. |
 | `helm_build` | false | Remove unused SDKs at the start of Helm Build. |
 | `publish` | false | Remove unused SDKs at the start of Publish. |
-| `docker_build_cache` | true | Prune unused Docker build cache before scanning. |
-| `docker_before_export` | true | Remove local Maven and Trivy caches after saving them, before exporting images. |
+| `docker_build_cache` | true | Prune unused Docker build cache before export. |
+| `docker_before_export` | true | Remove local Maven cache and downloaded Maven artifacts before exporting images. |
 
 The two Docker-specific safeguards can also be disabled if disk measurements show sufficient free space. These flags do not change cache restoration or saving, artifact retention, or final artifact cleanup. Do not enable SDK cleanup if the project needs the removed tools.
 

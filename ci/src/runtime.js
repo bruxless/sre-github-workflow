@@ -67,6 +67,17 @@ function trivy(kind, target, file, policy) {
     if (policy.ignore_unfixed) args.push('--ignore-unfixed');
     run('trivy', [...args, target]);
 }
+/** Validate the transferred manifest and local image identities. */
+function verifyDockerImages() {
+    const manifest = JSON.parse(readFileSync(resolve(transfer, 'docker/manifest.json'), 'utf8'));
+    const expected = publishableImages();
+    if (manifest.version !== version || manifest.images.length !== expected.length) throw new Error('Unexpected image manifest');
+    for (const image of expected) {
+        const entry = manifest.images.find(i => i.name === image.name && i.local_ref === imageReference(image));
+        if (!entry || imageId(entry.local_ref) !== entry.image_id) throw new Error(`Image identity mismatch: ${image.name}`);
+    }
+}
+
 // Each command corresponds to a named step in a reusable workflow.
 const commands = {
     'maven-scan': () => trivy('fs', '.', report('trivy_maven.sarif'), config.security.trivy.maven),
@@ -137,6 +148,14 @@ const commands = {
         writeFileSync(resolve(transfer, 'manifest.json'), JSON.stringify({ version, images }, null, 2));
         if (images.length) run('bash', ['-o', 'pipefail', '-c', 'docker save "$@" | gzip -1 > "$ARCHIVE"', 'export', ...images.map(i => i.local_ref)], { env: { ...env, ARCHIVE: resolve(transfer, 'docker-images.tar.gz') } });
     },
+    'docker-import': () => {
+        const archive = resolve(transfer, 'docker/docker-images.tar.gz');
+        if (publishableImages().length) {
+            run('docker', ['load', '--input', archive]);
+        }
+        verifyDockerImages();
+        if (existsSync(archive)) run('rm', ['-f', archive]);
+    },
     'helm-build': () => {
         for (const chart of config.helm.charts) {
             const path = pathInWorkspace(chart.path);
@@ -149,13 +168,8 @@ const commands = {
 
     // Verify every imported image before publishing any of them.
     'publish-docker': () => {
-        const manifest = JSON.parse(readFileSync(resolve(transfer, 'docker/manifest.json'), 'utf8'));
+        verifyDockerImages();
         const expected = publishableImages();
-        if (manifest.version !== version || manifest.images.length !== expected.length) throw new Error('Unexpected image manifest');
-        for (const image of expected) {
-            const entry = manifest.images.find(i => i.name === image.name && i.local_ref === imageReference(image));
-            if (!entry || imageId(entry.local_ref) !== entry.image_id) throw new Error(`Image identity mismatch: ${image.name}`);
-        }
         for (const image of expected) {
             const remote = `${env.ECR_URL}/${image.name}:${version}`;
             run('docker', ['tag', imageReference(image), remote]);

@@ -1,0 +1,94 @@
+name: Docker quality
+on:
+  workflow_call:
+    inputs:
+      config:
+        type: string
+        required: true
+      build_number:
+        type: string
+        required: true
+      project_version:
+        type: string
+        required: true
+jobs:
+  run:
+    name: "SBOM & Scan"
+    runs-on: ubuntu-26.04
+    env:
+      CI_CONFIG: ${{ inputs.config }}
+      BUILD_NUMBER: ${{ inputs.build_number }}
+      PROJECT_VERSION: ${{ inputs.project_version }}
+    steps:
+      - name: Disk diagnostics
+        uses: $/ci/actions/disk
+        with:
+          cleanup: ${{ fromJSON(inputs.config).cleanup.docker_quality }}
+      - uses: $/ci
+      - name: Download tmp-docker-images
+        uses: actions/download-artifact@v7
+        with:
+          name: tmp-docker-images
+          path: ${{ runner.temp }}/ci-transfer/docker
+      - name: Import and verify Docker images
+        shell: bash
+        run: |
+          node "$CI_RUNTIME/src/runtime.js" docker-import
+
+      - name: Install Syft
+        uses: anchore/sbom-action/download-syft@v0.24.3
+        if: ${{ fromJSON(inputs.config).security.sbom.docker.enabled }}
+
+      # Only publishable images receive an SBOM and vulnerability scan.
+      - name: Docker SBOM
+        if: ${{ fromJSON(inputs.config).security.sbom.docker.enabled }}
+        shell: bash
+        run: |
+          node "$CI_RUNTIME/src/runtime.js" docker-sbom
+
+      # Restore the vulnerability databases once for all image scans.
+      - name: Restore trivy
+        if: ${{ fromJSON(inputs.config).security.trivy.docker.enabled }}
+        uses: actions/cache/restore@v6
+        id: trivy
+        with:
+          path: ${{ runner.temp }}/trivy
+          key: ${{ runner.os }}-trivy-docker-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-trivy-docker-
+            ${{ runner.os }}-trivy-
+      - name: Setup Trivy
+        if: ${{ fromJSON(inputs.config).security.trivy.docker.enabled }}
+        uses: $/ci/actions/setup-trivy
+      - name: Trivy images
+        if: ${{ fromJSON(inputs.config).security.trivy.docker.enabled }}
+        env:
+          TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy
+          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db:2,public.ecr.aws/aquasecurity/trivy-db:2
+          TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db:1,public.ecr.aws/aquasecurity/trivy-java-db:1
+        shell: bash
+        run: |
+          node "$CI_RUNTIME/src/runtime.js" docker-scan
+
+      # Preserve available reports even when a security check fails.
+      - name: Upload docker-reports
+        uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: docker-reports
+          path: ${{ runner.temp }}/ci-reports
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: ignore
+
+      - name: Save trivy
+        uses: actions/cache/save@v6
+        if: ${{ !cancelled() && steps.trivy.outcome == 'success' && steps.trivy.outputs.cache-hit != 'true' }}
+        with:
+          path: ${{ runner.temp }}/trivy
+          key: ${{ steps.trivy.outputs.cache-primary-key }}
+      - name: Disk diagnostics
+        if: always()
+        uses: $/ci/actions/disk
+        with:
+          cleanup: "false"
