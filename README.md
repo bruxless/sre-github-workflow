@@ -2,6 +2,12 @@
 
 Reusable GitHub Actions workflows for Java/Maven and JavaScript/npm projects. Shared distribution, quality policies, publication and notifications are independent of the builder.
 
+## Detailed documentation
+
+- [Configuration and consumer reference](docs/configuration.md): every supported setting, caller interface and project example.
+- [Build workflow reference](docs/workflows.md): job contracts, exact step order, commands, conditions and artifacts.
+- [Operations and maintenance](docs/operations.md): conventions, security, diagnostics, releases and extension guidance.
+
 ## Quick start
 
 1. Enable access to this repository's reusable workflows and actions from the consuming repository. The `$/` references keep shared actions and workflows at the same revision.
@@ -181,7 +187,7 @@ npm test --prefix test
 | Release push rejected | App permissions, branch/tag protections, concurrent ref updates. |
 | Slack update fails | Bot scopes, channel access and initial timestamp. |
 
-Dependabot examples target `develop` for version updates and group related updates. Place the file on the default branch and adjust Docker directories to tracked templates. Security updates target the default branch. Dependabot builds have restricted permissions and secrets; do not grant publication credentials to dependency-update jobs.
+Dependabot examples target `develop` for version updates without grouping updates. Place the file on the default branch and adjust Docker directories to tracked templates. Security updates target the default branch. Dependabot builds have restricted permissions and secrets; do not grant publication credentials to dependency-update jobs.
 
 ## Reading CI failures
 

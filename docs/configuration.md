@@ -1,0 +1,537 @@
+# Configuration and consumer reference
+
+[Back to README](../README.md) · [Workflow reference](workflows.md) · [Operations](operations.md)
+
+**Scope:** the `sre-github-workflow-readable.zip` revision, branch reference `v2`, configuration schema version 1. This is a source-derived reference, not a certification of a live GitHub run.
+
+## 1. Consumer setup
+
+The project owns its caller workflows, CI configuration, POM or npm scripts, Dockerfiles and charts. The central repository owns orchestration, default policy, reusable jobs and scripts. Copy the appropriate example, adapt the project identifiers and paths, configure secrets, then run a non-publishing branch before testing publication.
+
+### Maven caller: `java-microservice-ci-default.yml`
+
+| Input | Type | Required | Default |
+| --- | --- | --- | --- |
+| `project_name` | string | true | — |
+| `config_file` | string | true | — |
+| `slack_channel_id_ci` | string | true | — |
+| `slack_channel_id_ci_release` | string | true | — |
+| `sonar_organization` | string | true | — |
+| `sonar_host_url` | string | false | https://sonarcloud.io |
+| `sonar_project_key` | string | true | — |
+| `aws_region` | string | false | eu-west-1 |
+| `ecr_url` | string | true | — |
+
+| Secret | Required |
+| --- | --- |
+| `SLACK_BOT_TOKEN` | true |
+| `SONAR_TOKEN` | true |
+| `AWS_ACCESS_KEY_ID` | true |
+| `AWS_SECRET_ACCESS_KEY` | true |
+
+### npm caller: `js-web-ci-default.yml`
+
+| Input | Type | Required | Default |
+| --- | --- | --- | --- |
+| `project_name` | string | true | — |
+| `config_file` | string | true | — |
+| `slack_channel_id_ci` | string | true | — |
+| `slack_channel_id_ci_release` | string | true | — |
+| `sonar_organization` | string | true | — |
+| `sonar_host_url` | string | false | https://sonarcloud.io |
+| `sonar_project_key` | string | true | — |
+| `aws_region` | string | false | eu-west-1 |
+| `ecr_url` | string | true | — |
+
+| Secret | Required |
+| --- | --- |
+| `SLACK_BOT_TOKEN` | true |
+| `SONAR_TOKEN` | true |
+| `AWS_ACCESS_KEY_ID` | true |
+| `AWS_SECRET_ACCESS_KEY` | true |
+
+`project_name` is a caller interface field; the effective artifact metadata comes from the actual POM or package.json, not this label. All four secrets are declared required even if a particular branch will not publish or Sonar is disabled. Pass them explicitly at the caller boundary; nested workflows receive only the secrets they need. The caller grants `contents: write` and `actions: write`; jobs restrict these where applicable. Do not put credentials in the YAML configuration.
+
+## 2. Merge and validation rules
+
+Common defaults → selected builder defaults → project overrides → per-item defaults → strict schema validation → runner inheritance. Nested objects merge recursively; arrays replace, scalar values and explicit false override. `builder` and `preparation` are injected by the framework and rejected in user YAML. Unknown keys, inactive builder sections and duplicate image/chart names fail validation. `config_file` must resolve to a regular file inside the checkout, including symlink resolution. Item paths are workspace-relative; generated files are validated again when used.
+
+## 3. Complete common defaults
+
+```yaml
+# Common CI defaults. Builder-specific toolchains are loaded separately.
+version: 1
+runners:
+  default: ubuntu-26.04
+  docker_build: null
+  docker_quality: null
+  helm_build: null
+  helm_quality: null
+  publish: null
+  build: null
+  quality: null
+cleanup:
+  docker_build: false
+  docker_quality: false
+  helm_build: false
+  helm_quality: false
+  publish: false
+  docker_build_cache: true
+  docker_before_export: true
+  build: false
+  quality: false
+security:
+  sonar:
+    enabled: true
+    quality_gate: true
+  hadolint:
+    enabled: true
+    failure_threshold: warning
+  trivy:
+    docker:
+      enabled: true
+      severity: HIGH,CRITICAL
+      ignore_unfixed: true
+      fail_on_vulnerability: true
+      timeout: 7m
+    helm:
+      enabled: true
+      severity: HIGH,CRITICAL
+      fail_on_misconfiguration: false
+      timeout: 7m
+    build:
+      enabled: true
+      severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+      ignore_unfixed: false
+      fail_on_vulnerability: false
+      timeout: 7m
+  sbom:
+    docker:
+      enabled: true
+    build:
+      enabled: true
+docker:
+  source: docker
+  destination: target/docker
+  defaults:
+    namespace: bruxless
+    publish: true
+    build_args: {}
+  images: []
+helm:
+  source: helm
+  destination: target/helm
+  defaults:
+    publish: true
+  charts: []
+```
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `version` | `1` | Only schema version 1 is supported. |
+| `runners.default` | `ubuntu-26.04` | Default Linux runner label or array of labels. |
+| `runners.docker_build` | `null` | Null inherits runners.default; otherwise label or label array. |
+| `runners.docker_quality` | `null` | Null inherits runners.default; otherwise label or label array. |
+| `runners.helm_build` | `null` | Null inherits runners.default; otherwise label or label array. |
+| `runners.helm_quality` | `null` | Null inherits runners.default; otherwise label or label array. |
+| `runners.publish` | `null` | Null inherits runners.default; otherwise label or label array. |
+| `runners.build` | `null` | Null inherits runners.default; otherwise label or label array. |
+| `runners.quality` | `null` | Null inherits runners.default; otherwise label or label array. |
+| `cleanup.docker_build` | `false` | Opt-in SDK cleanup for this job; GitHub-hosted only. |
+| `cleanup.docker_quality` | `false` | Opt-in SDK cleanup for this job; GitHub-hosted only. |
+| `cleanup.helm_build` | `false` | Opt-in SDK cleanup for this job; GitHub-hosted only. |
+| `cleanup.helm_quality` | `false` | Opt-in SDK cleanup for this job; GitHub-hosted only. |
+| `cleanup.publish` | `false` | Opt-in SDK cleanup for this job; GitHub-hosted only. |
+| `cleanup.docker_build_cache` | `true` | Prune Docker builder cache on GitHub-hosted runner after build. |
+| `cleanup.docker_before_export` | `true` | Remove restored build directory and local Maven repository before export on GitHub-hosted runner. |
+| `cleanup.build` | `false` | Opt-in SDK cleanup for this job; GitHub-hosted only. |
+| `cleanup.quality` | `false` | Opt-in SDK cleanup for this job; GitHub-hosted only. |
+| `security.sonar.enabled` | `true` | Enable this scanner or SBOM operation. |
+| `security.sonar.quality_gate` | `true` | Gate only publishing branch families when Sonar enabled. |
+| `security.hadolint.enabled` | `true` | Enable this scanner or SBOM operation. |
+| `security.hadolint.failure_threshold` | `warning` | Passed to Hadolint CLI. |
+| `security.trivy.docker.enabled` | `true` | Enable this scanner or SBOM operation. |
+| `security.trivy.docker.severity` | `HIGH,CRITICAL` | Comma-separated Trivy severity filter; passed to CLI. |
+| `security.trivy.docker.ignore_unfixed` | `true` | Exclude findings without known fixes when true. |
+| `security.trivy.docker.fail_on_vulnerability` | `true` | Block publication on matching findings. |
+| `security.trivy.docker.timeout` | `7m` | Trivy timeout per invocation; passed to CLI. |
+| `security.trivy.helm.enabled` | `true` | Enable this scanner or SBOM operation. |
+| `security.trivy.helm.severity` | `HIGH,CRITICAL` | Comma-separated Trivy severity filter; passed to CLI. |
+| `security.trivy.helm.fail_on_misconfiguration` | `false` | Whether matching misconfigurations block publication. |
+| `security.trivy.helm.timeout` | `7m` | Trivy timeout per invocation; passed to CLI. |
+| `security.trivy.build.enabled` | `true` | Enable this scanner or SBOM operation. |
+| `security.trivy.build.severity` | `UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL` | Comma-separated Trivy severity filter; passed to CLI. |
+| `security.trivy.build.ignore_unfixed` | `false` | Exclude findings without known fixes when true. |
+| `security.trivy.build.fail_on_vulnerability` | `false` | Informational findings by default; technical failure still blocks. |
+| `security.trivy.build.timeout` | `7m` | Trivy timeout per invocation; passed to CLI. |
+| `security.sbom.docker.enabled` | `true` | Enable this scanner or SBOM operation. |
+| `security.sbom.build.enabled` | `true` | Maven: report upload; npm: execution and upload. |
+| `docker.source` | `docker` | Template source (npm); Maven uses profiles instead. |
+| `docker.destination` | `target/docker` | Generated template directory (npm). |
+| `docker.defaults.namespace` | `bruxless` | Local image namespace; not the ECR repository prefix. |
+| `docker.defaults.publish` | `true` | Whether final image is exported, scanned and published. |
+| `docker.defaults.build_args` | `{}` | Public build arguments; never store secrets. |
+| `docker.images` | `[]` | Ordered image definitions; empty disables Docker jobs. |
+| `helm.source` | `helm` | Template source (npm). |
+| `helm.destination` | `target/helm` | Generated template directory (npm). |
+| `helm.defaults.publish` | `true` | Whether chart is pushed; all charts are packaged and checked. |
+| `helm.charts` | `[]` | Ordered chart definitions; empty disables Helm jobs. |
+
+## 4. Builder settings
+
+```yaml
+maven:
+  java_version: 21
+  java_distribution: temurin
+  pom_file: pom.xml
+```
+
+```yaml
+npm:
+  node_version: '24'
+```
+
+Maven Java version is an integer ≥ 8; distribution and POM path are nonempty strings. npm Node version is a nonempty string, e.g. `"24"`. Only the active builder section is allowed. Maven and npm release settings are separate workflow inputs.
+
+## 5. Docker and Helm item definitions
+
+| Docker item field | Type | Requirement / default |
+| --- | --- | --- |
+| `name` | string | Required per image; lowercase, starts with alphanumeric, then alphanumeric, `.`, `_`, `-`; unique. |
+| `context` | path | Required after defaults; may be supplied in docker.defaults. |
+| `dockerfile` | path | Required after defaults; relative to checkout, not context. |
+| `namespace` | string | bruxless; same naming pattern as name. |
+| `publish` | boolean | true; false means local intermediate image. |
+| `build_args` | object | {}; values string, number or boolean; passed as --build-arg. |
+| `target` | string | Optional multi-stage build target. |
+
+| Helm item field | Type | Requirement / default |
+| --- | --- | --- |
+| `name` | string | Required per chart; unique; same naming pattern as Docker name. |
+| `path` | path | Required after defaults; may be supplied in helm.defaults. |
+| `publish` | boolean | true; false still packages, renders, lints and scans. |
+
+The same fields except `name` may be defined in the corresponding defaults object. Do not use absolute paths or `..` path segments in distribution settings. The schema checks severity, timeout and Hadolint threshold as nonempty strings, not as full CLI enums; invalid values may fail later at tool execution. There are no compatibility aliases.
+
+## 6. Project examples
+
+### patientmanager
+
+**Caller**
+
+```yaml
+name: "🔧 Continuous Integration"
+run-name: Build ${{ github.repository }} for branch ${{ github.ref_name }}
+on:
+  push:
+    branches: ['**']
+permissions:
+  contents: write
+  actions: write
+jobs:
+  build:
+    name: "CI"
+    uses: bruxless/sre-github-workflow/.github/workflows/java-microservice-ci-default.yml@v2
+    with:
+      project_name: patientmanager
+      config_file: .github/ci-config.yaml
+      slack_channel_id_ci: 'C03KTE2LJQY'
+      slack_channel_id_ci_release: 'C04LQJQNCP9'
+      sonar_organization: bruxless
+      sonar_project_key: bruxless_backend-java-patientmanager
+      ecr_url: 482238507660.dkr.ecr.eu-west-1.amazonaws.com
+    secrets:
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+```
+
+**Configuration**
+
+```yaml
+version: 1
+# Optional Linux runner overrides. Omit to use the shared defaults.
+# runners:
+#   default: ubuntu-26.04
+#   build: ubuntu-26.04
+#   quality: ubuntu-26.04
+#   docker_build: bruxless-linux-large
+#   docker_quality: [self-hosted, linux, x64, docker]
+maven:
+  java_version: 21
+docker:
+  defaults:
+    context: patientmanager-service/target
+  images:
+    - name: patientmanager-base-java21
+      dockerfile: patientmanager-service/target/base-java21.Dockerfile
+      publish: false
+    - name: patientmanager-base-liquibase
+      dockerfile: patientmanager-service/target/base-liquibase.Dockerfile
+      publish: false
+    - name: patientmanager-service
+      dockerfile: patientmanager-service/target/service.Dockerfile
+    - name: patientmanager-db
+      context: patientmanager-domain/target
+      dockerfile: patientmanager-service/target/db.Dockerfile
+helm:
+  charts:
+    - name: patientmanager
+      path: patientmanager-service/target/helm/patientmanager
+
+# Optional shared cleanup and security overrides.
+# cleanup:
+#   build: false
+#   quality: false
+# security:
+#   trivy:
+#     build:
+#       fail_on_vulnerability: false
+#   sbom:
+#     build:
+#       enabled: true
+```
+
+### webconsole
+
+**Caller**
+
+```yaml
+name: "🔧 Continuous Integration"
+run-name: Build ${{ github.repository }} for branch ${{ github.ref_name }}
+on:
+  push:
+    branches: ['**']
+permissions:
+  contents: write
+  actions: write
+jobs:
+  build:
+    name: "CI"
+    uses: bruxless/sre-github-workflow/.github/workflows/js-web-ci-default.yml@v2
+    with:
+      project_name: webconsole
+      config_file: .github/ci-config.yaml
+      slack_channel_id_ci: 'C03KTE2LJQY'
+      slack_channel_id_ci_release: 'C04LQJQNCP9'
+      sonar_organization: bruxless
+      sonar_project_key: bruxless_backend-js-webconsole
+      ecr_url: 482238507660.dkr.ecr.eu-west-1.amazonaws.com
+    secrets:
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+```
+
+**Configuration**
+
+```yaml
+version: 1
+npm:
+  node_version: "24"
+# Optional runner overrides.
+# runners:
+#   build: ubuntu-26.04
+#   quality: ubuntu-26.04
+#   docker_quality: bruxless-linux-large
+docker:
+  source: docker
+  destination: target/docker
+  defaults:
+    context: .
+  images:
+    - name: webconsole-service
+      dockerfile: target/docker/service.Dockerfile
+    - name: webconsole-metrics
+      dockerfile: target/docker/metrics.Dockerfile
+helm:
+  source: helm
+  destination: target/helm/webconsole
+  charts:
+    - name: webconsole
+      path: target/helm/webconsole
+
+# Optional shared cleanup and security overrides.
+# cleanup:
+#   build: false
+#   quality: false
+# security:
+#   trivy:
+#     build:
+#       fail_on_vulnerability: false
+#   sbom:
+#     build:
+#       enabled: true
+```
+
+### Keycloak: multiple final images, no Helm
+
+Example derived from the supplied legacy Keycloak workflow. Preserve its Sonar key `bruxless_backend-keycloak` in the Maven caller. The overrides retain its disabled quality gate and blocking filesystem vulnerability policy.
+
+```yaml
+version: 1
+maven:
+  java_version: 21
+docker:
+  images:
+  - name: keycloak-theme
+    context: bruxless-theme/target
+    dockerfile: bruxless-theme/target/Dockerfile
+  - name: keycloak-eventlistener-rabbitmq
+    context: eventlistener-rabbitmq/target
+    dockerfile: eventlistener-rabbitmq/target/Dockerfile
+  - name: keycloak-emailtemplate-rabbitmq
+    context: emailtemplate-rabbitmq/target
+    dockerfile: emailtemplate-rabbitmq/target/Dockerfile
+  - name: keycloak-resource-deleteuser
+    context: resource-deleteuser/target
+    dockerfile: resource-deleteuser/target/Dockerfile
+  - name: keycloak-resource-zendesksdkauth
+    context: resource-zendesksdkauth/target
+    dockerfile: resource-zendesksdkauth/target/Dockerfile
+  - name: keycloak-eventlistener-patientmanager
+    context: eventlistener-patientmanager/target
+    dockerfile: eventlistener-patientmanager/target/Dockerfile
+  - name: keycloak-requiredaction-verifyemailbycode
+    context: requiredaction-verifyemailbycode/target
+    dockerfile: requiredaction-verifyemailbycode/target/Dockerfile
+security:
+  sonar:
+    quality_gate: false
+  trivy:
+    build:
+      fail_on_vulnerability: true
+```
+
+## 7. Release interfaces
+
+### `java-microservice-release-default.yml`
+
+| Input | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `runner` | string | false | ubuntu-26.04 | Linux runner label for release preparation |
+| `config_file` | string | true | — | Project configuration file path |
+| `source_branch` | string | false | develop |  |
+| `destination_branch` | string | false | main |  |
+| `destination_version` | string | false | (empty) | Release version (defaults to removing SNAPSHOT) |
+| `source_version` | string | false | (empty) | Next development version (defaults to Maven's next SNAPSHOT) |
+| `dry_run` | boolean | false | true | Prepare the release without pushing |
+| `github_app_id` | string | true | — |  |
+
+| Secret | Required |
+| --- | --- |
+| `BRUXLESS_GH_APP_KEY` | true |
+
+### `js-web-release-default.yml`
+
+| Input | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `runner` | string | false | ubuntu-26.04 | Linux runner label for release preparation |
+| `node_version` | string | false | 24 | Node.js version |
+| `source_branch` | string | false | develop |  |
+| `destination_branch` | string | false | main |  |
+| `destination_version` | string | false | (empty) | Release version (defaults to removing the prerelease suffix) |
+| `source_version` | string | false | (empty) | Next development version (defaults to the next patch with SNAPSHOT suffix) |
+| `dry_run` | boolean | false | true | Prepare the release without pushing |
+| `github_app_id` | string | true | — |  |
+
+| Secret | Required |
+| --- | --- |
+| `BRUXLESS_GH_APP_KEY` | true |
+
+### patientmanager release caller
+
+```yaml
+name: "🏷️ Release"
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: "Source branch"
+        type: string
+        default: develop
+      destination_branch:
+        description: "Destination branch"
+        type: string
+        default: main
+      destination_version:
+        description: "Release version (optional)"
+        type: string
+      source_version:
+        description: "Next development version (optional)"
+        type: string
+      dry_run:
+        description: "Do not push"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: "🏷️ Release"
+    uses: bruxless/sre-github-workflow/.github/workflows/java-microservice-release-default.yml@v2
+    with:
+      runner: ${{ vars.CI_RELEASE_RUNNER || 'ubuntu-26.04' }}
+      config_file: .github/ci-config.yaml
+      source_branch: ${{ inputs.source_branch }}
+      destination_branch: ${{ inputs.destination_branch }}
+      destination_version: ${{ inputs.destination_version }}
+      source_version: ${{ inputs.source_version }}
+      dry_run: ${{ inputs.dry_run }}
+      github_app_id: ${{ vars.BRUXLESS_GH_APP_ID }}
+    secrets:
+      BRUXLESS_GH_APP_KEY: ${{ secrets.BRUXLESS_GH_APP_KEY }}
+```
+
+### webconsole release caller
+
+```yaml
+name: "🏷️ Release"
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: "Source branch"
+        type: string
+        default: develop
+      destination_branch:
+        description: "Destination branch"
+        type: string
+        default: main
+      destination_version:
+        description: "Release version (optional)"
+        type: string
+      source_version:
+        description: "Next development version (optional)"
+        type: string
+      dry_run:
+        description: "Do not push"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: "🏷️ Release"
+    uses: bruxless/sre-github-workflow/.github/workflows/js-web-release-default.yml@v2
+    with:
+      runner: ${{ vars.CI_RELEASE_RUNNER || 'ubuntu-26.04' }}
+      node_version: "24"
+      source_branch: ${{ inputs.source_branch }}
+      destination_branch: ${{ inputs.destination_branch }}
+      destination_version: ${{ inputs.destination_version }}
+      source_version: ${{ inputs.source_version }}
+      dry_run: ${{ inputs.dry_run }}
+      github_app_id: ${{ vars.BRUXLESS_GH_APP_ID }}
+    secrets:
+      BRUXLESS_GH_APP_KEY: ${{ secrets.BRUXLESS_GH_APP_KEY }}
+```
+
