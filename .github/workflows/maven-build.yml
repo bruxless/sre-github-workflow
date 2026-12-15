@@ -81,13 +81,25 @@ jobs:
         shell: bash
         run: |
           mvn -B compile -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
-      - name: Maven tests
+      - name: Maven unit tests
+        env:
+          POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
+        shell: bash
+        run: |
+          mvn -B test -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
+      - name: Maven package
+        env:
+          POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
+        shell: bash
+        run: |
+          mvn -B package -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
+      - name: Maven integration tests
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
         shell: bash
         run: |
           mvn -B integration-test verify -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
-      - name: Maven package
+      - name: Maven install
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
         shell: bash
