@@ -44,6 +44,8 @@ jobs:
       SOURCE_VERSION: ${{ inputs.source_version }}
       DESTINATION_VERSION: ${{ inputs.destination_version }}
     steps:
+
+      # Reject invalid or identical branch names before changing repository state.
       - name: Validate branches
         shell: bash
         run: |
@@ -53,6 +55,7 @@ jobs:
           done
           [[ "$SOURCE_BRANCH" != "$DESTINATION_BRANCH" ]]
 
+      # Use an installation token so branch pushes can trigger downstream CI.
       - name: Retrieve GitHub App token
         id: app
         uses: getsentry/action-github-app-token@v3
@@ -70,6 +73,7 @@ jobs:
       - name: Install configuration dependencies
         run: npm install --prefix "$CI_RUNTIME" --omit=dev --ignore-scripts
 
+      # Read Maven settings from the source branch, not the dispatch branch.
       - name: Read configuration
         id: config
         env:
@@ -93,12 +97,14 @@ jobs:
             ${{ runner.os }}-maven-build-
             ${{ runner.os }}-maven-
 
+      # Prepare both branches and the annotated tag locally before pushing.
       - name: Prepare release
         id: release
         env:
           POM_FILE: ${{ fromJSON(steps.config.outputs.config).maven.pom_file }}
         run: bash "$CI_RUNTIME/src/release.sh"
 
+      # Update all three remote refs atomically; dry runs never push.
       - name: Push release
         id: push
         if: ${{ !inputs.dry_run }}
@@ -121,6 +127,7 @@ jobs:
           printf '## Release\n\n- Release version: `%s`\n- Next version: `%s`\n- Dry run: `%s`\n- Push: `%s`\n' \
             "$RELEASE_VERSION" "$NEXT_VERSION" "$DRY_RUN" "$PUSH_RESULT" >> "$GITHUB_STEP_SUMMARY"
 
+      # Reuse downloaded Maven dependencies on the next release.
       - name: Save Maven cache
         uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.maven.outcome == 'success' && steps.maven.outputs.cache-hit != 'true' }}

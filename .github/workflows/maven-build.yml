@@ -39,6 +39,8 @@ jobs:
         with:
           java-version: ${{ fromJSON(inputs.config).maven.java_version }}
           distribution: ${{ fromJSON(inputs.config).maven.java_distribution }}
+
+      # Restore dependencies using the original POMs before changing the project version.
       - name: Restore maven
         uses: actions/cache/restore@v6
         id: maven
@@ -48,6 +50,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-maven-build-
             ${{ runner.os }}-maven-
+
+      # Development builds receive a unique version shared by downstream jobs.
       - name: Override project version
         if: ${{ inputs.develop == 'true' }}
         env:
@@ -63,10 +67,14 @@ jobs:
         shell: bash
         run: |
           echo "project_version=$(mvn -q help:evaluate -Dexpression=project.version -DforceStdout --file "$POM_FILE")" >> "$GITHUB_OUTPUT"
+
+      # Track local repository changes needed by downstream Maven invocations.
       - name: Mark reactor install time
         shell: bash
         run: |
           touch "$RUNNER_TEMP/reactor-start"
+
+      # Preserve the existing Maven lifecycle until the project POMs have been reviewed.
       - name: Maven compile
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
@@ -85,6 +93,8 @@ jobs:
         shell: bash
         run: |
           mvn -B install -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
+
+      # Keep diagnostic reports even when the build fails.
       - name: Upload maven-test-logs
         uses: actions/upload-artifact@v7
         if: ${{ failure() }}
@@ -112,6 +122,8 @@ jobs:
           path: target/bom.*
           retention-days: 7
           if-no-files-found: ignore
+
+      # Transfer modified POMs, generated targets and newly written Maven repository files.
       - name: Archive Maven outputs
         shell: bash
         run: |
@@ -126,6 +138,8 @@ jobs:
           path: ${{ runner.temp }}/maven-build
           retention-days: 1
           if-no-files-found: error
+
+      # Save only when the exact immutable cache key did not already exist.
       - name: Save maven
         uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.maven.outcome == 'success' && steps.maven.outputs.cache-hit != 'true' }}

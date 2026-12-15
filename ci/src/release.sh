@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Maven may emit ANSI color codes even in batch mode.
 version() {
     mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout --file "$POM_FILE" \
         | sed -E $'s/\033\\[[0-9;]*m//g'
 }
 
-set_version() {
+set_# Maven may emit ANSI color codes even in batch mode.
+version() {
     mvn -B versions:set -Pci -DgenerateBackupPoms=false "$1" --file "$POM_FILE"
 }
 
-commit_version() {
+commit_# Maven may emit ANSI color codes even in batch mode.
+version() {
     local value="$1"
     # Escape sed replacement characters.
     local escaped
@@ -29,6 +32,7 @@ git config user.email github-actions@bruxless.com
 git switch -C "$DESTINATION_BRANCH" "refs/remotes/origin/$DESTINATION_BRANCH"
 git merge --no-ff --no-edit "refs/remotes/origin/$SOURCE_BRANCH"
 
+# Prepare the release version and validate the changelog before creating the tag.
 if [[ -z "$DESTINATION_VERSION" ]]; then
     set_version -DremoveSnapshot
 else
@@ -45,6 +49,7 @@ grep -Fq -- "[$release_version]" CHANGELOG.md || { echo 'CHANGELOG should be upd
 commit_version "$release_version"
 git tag -a -m "tag version '$release_version'" -- "$release_version"
 
+# Merge the release back into the development branch before selecting its next version.
 git switch -C "$SOURCE_BRANCH" "refs/remotes/origin/$SOURCE_BRANCH"
 git merge --no-ff --no-edit "refs/heads/$DESTINATION_BRANCH"
 
@@ -57,4 +62,5 @@ next_version=$(version)
 [[ -n "$next_version" && "$next_version" != *$'\n'* ]]
 commit_version "$next_version"
 
+# The workflow owns the only remote write operation (the atomic push).
 printf 'destination_version=%s\nsource_version=%s\n' "$release_version" "$next_version" >> "$GITHUB_OUTPUT"

@@ -51,21 +51,30 @@ jobs:
         with:
           name: tmp-maven-build
           path: ${{ runner.temp }}/maven-build
+
+      # Restore the same POM version and generated outputs as the Maven build.
       - name: Restore Maven build
         shell: bash
         run: |
           tar -xf "$RUNNER_TEMP/maven-build/workspace.tar"
-          if [[ -f "$RUNNER_TEMP/maven-build/reactor.tar" ]]; then mkdir -p ~/.m2/repository; tar -xf "$RUNNER_TEMP/maven-build/reactor.tar" -C ~/.m2/repository; fi
+          if [[ -f "$RUNNER_TEMP/maven-build/reactor.tar" ]]; then
+            mkdir -p ~/.m2/repository
+            tar -xf "$RUNNER_TEMP/maven-build/reactor.tar" -C ~/.m2/repository
+          fi
       - name: Setup Helm
         uses: azure/setup-helm@v5
         with:
           version: v3.22.1
+
+      # Generate all charts in one Maven invocation.
       - name: Helm Prepare
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
         shell: bash
         run: |
           mvn -B process-resources -Pci,helm -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
+
+      # Lint and package charts in declaration order; do not publish here.
       - name: Package charts
         shell: bash
         run: |

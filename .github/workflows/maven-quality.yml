@@ -63,11 +63,16 @@ jobs:
         with:
           name: tmp-maven-build
           path: ${{ runner.temp }}/maven-build
+
+      # SonarCloud needs compiled classes and the original build reports.
       - name: Restore Maven build
         shell: bash
         run: |
           tar -xf "$RUNNER_TEMP/maven-build/workspace.tar"
-          if [[ -f "$RUNNER_TEMP/maven-build/reactor.tar" ]]; then mkdir -p ~/.m2/repository; tar -xf "$RUNNER_TEMP/maven-build/reactor.tar" -C ~/.m2/repository; fi
+          if [[ -f "$RUNNER_TEMP/maven-build/reactor.tar" ]]; then
+            mkdir -p ~/.m2/repository
+            tar -xf "$RUNNER_TEMP/maven-build/reactor.tar" -C ~/.m2/repository
+          fi
       - name: Restore sonar
         uses: actions/cache/restore@v6
         id: sonar
@@ -77,6 +82,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-sonar-quality-
             ${{ runner.os }}-sonar-
+
+      # Analyze the existing build rather than recompiling it.
       - name: SonarCloud scan
         if: ${{ fromJSON(inputs.config).security.sonar.enabled }}
         env:
@@ -89,6 +96,8 @@ jobs:
         shell: bash
         run: |
           mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" "-Dsonar.organization=$SONAR_ORG" "-Dsonar.host.url=$SONAR_HOST" "-Dsonar.projectKey=$SONAR_PROJECT" --file "$POM_FILE"
+
+      # Apply the quality gate only on publishing branches when enabled.
       - name: Quality gate
         uses: sonarsource/sonarqube-quality-gate-action@v1.2.1
         if: ${{ fromJSON(inputs.config).security.sonar.enabled && fromJSON(inputs.config).security.sonar.quality_gate && inputs.publish_enabled == 'true' }}
@@ -96,6 +105,8 @@ jobs:
           scanMetadataReportFile: target/sonar/report-task.txt
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+      # Continue the dependency scan even if SonarCloud fails.
       - name: Restore trivy
         if: ${{ !cancelled() && fromJSON(inputs.config).security.trivy.maven.enabled }}
         uses: actions/cache/restore@v6
@@ -121,6 +132,8 @@ jobs:
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" maven-scan
+
+      # Keep the report for troubleshooting or release assets.
       - name: Upload trivy-maven
         uses: actions/upload-artifact@v7
         if: ${{ always() }}

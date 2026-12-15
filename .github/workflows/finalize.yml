@@ -28,6 +28,8 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: $/ci
+
+      # Update Slack, write the run summary and delete temporary artifacts independently.
       - name: Finalize build
         env:
           RESULTS: ${{ inputs.results }}

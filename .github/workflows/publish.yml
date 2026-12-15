@@ -48,6 +48,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: $/ci
+
+      # Import the previously scanned images; never rebuild them in this job.
       - name: Download tmp-docker-images
         uses: actions/download-artifact@v7
         if: ${{ inputs.docker_enabled == 'true' }}
@@ -59,7 +61,10 @@ jobs:
         shell: bash
         run: |
           archive="$RUNNER_TEMP/ci-transfer/docker/docker-images.tar.gz"
-          if [[ -f "$archive" ]]; then docker load --input "$archive"; rm -f "$archive"; fi
+          if [[ -f "$archive" ]]; then
+            docker load --input "$archive"
+            rm -f "$archive"
+          fi
       - name: Download tmp-helm-charts
         uses: actions/download-artifact@v7
         if: ${{ inputs.helm_enabled == 'true' }}
@@ -71,6 +76,8 @@ jobs:
         if: inputs.helm_enabled == 'true'
         with:
           version: v3.22.1
+
+      # Registry credentials are restricted to this publication job.
       - name: AWS credentials
         uses: aws-actions/configure-aws-credentials@v6.3.0
         if: ${{ inputs.docker_enabled == 'true' || inputs.helm_enabled == 'true' }}
@@ -85,6 +92,8 @@ jobs:
         shell: bash
         run: |
           aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_URL"
+
+      # Verify every local image ID before tagging and pushing any image.
       - name: Publish Docker
         if: ${{ inputs.docker_enabled == 'true' }}
         env:
@@ -99,6 +108,8 @@ jobs:
         shell: bash
         run: |
           aws ecr get-login-password --region "$AWS_REGION" | helm registry login --username AWS --password-stdin "$ECR_URL"
+
+      # Publish the already packaged charts.
       - name: Publish Helm
         if: ${{ inputs.helm_enabled == 'true' }}
         env:
@@ -124,6 +135,8 @@ jobs:
         with:
           pattern: docker-reports
           path: ${{ runner.temp }}/ci-transfer/reports
+
+      # Attach the retained security reports to the release after registry publication.
       - name: Create GitHub release
         if: ${{ inputs.release_enabled == 'true' }}
         env:

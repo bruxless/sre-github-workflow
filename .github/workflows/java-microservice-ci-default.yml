@@ -42,6 +42,8 @@ on:
       AWS_SECRET_ACCESS_KEY:
         required: true
 jobs:
+
+  # Resolve the project configuration once and share it with all downstream jobs.
   initialize:
     permissions:
       contents: read
@@ -51,6 +53,8 @@ jobs:
       slack_channel_id_ci: ${{ inputs.slack_channel_id_ci }}
     secrets:
       SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
+  # Compile and test once; transfer the generated files rather than relying on caches.
   maven-build:
     needs: [initialize]
     permissions:
@@ -61,6 +65,8 @@ jobs:
       build_number: ${{ needs.initialize.outputs.build_number }}
       develop: ${{ needs.initialize.outputs.develop }}
       publish_enabled: ${{ needs.initialize.outputs.publish_enabled }}
+
+  # Quality, Docker and Helm can run independently after Maven succeeds.
   maven-quality:
     needs: [initialize, maven-build]
     permissions:
@@ -98,9 +104,20 @@ jobs:
       build_number: ${{ needs.initialize.outputs.build_number }}
       project_version: ${{ needs.maven-build.outputs.project_version }}
       publish_enabled: ${{ needs.initialize.outputs.publish_enabled }}
+
+  # Only publish after all required jobs succeed. Disabled optional jobs may be skipped.
   publish:
     needs: [initialize, maven-build, maven-quality, docker-build, helm-build]
-    if: ${{ !cancelled() && needs.initialize.result == 'success' && needs.maven-build.result == 'success' && needs.maven-quality.result == 'success' && (needs.docker-build.result == 'success' || (needs.docker-build.result == 'skipped' && needs.initialize.outputs.docker_enabled == 'false')) && (needs.helm-build.result == 'success' || (needs.helm-build.result == 'skipped' && needs.initialize.outputs.helm_enabled == 'false')) && needs.initialize.outputs.publish_enabled == 'true' }}
+    if: >-
+      ${{ !cancelled() &&
+          needs.initialize.result == 'success' &&
+          needs.maven-build.result == 'success' &&
+          needs.maven-quality.result == 'success' &&
+          (needs.docker-build.result == 'success' ||
+            (needs.docker-build.result == 'skipped' && needs.initialize.outputs.docker_enabled == 'false')) &&
+          (needs.helm-build.result == 'success' ||
+            (needs.helm-build.result == 'skipped' && needs.initialize.outputs.helm_enabled == 'false')) &&
+          needs.initialize.outputs.publish_enabled == 'true' }}
     permissions:
       contents: write
     uses: $/.github/workflows/publish.yml
@@ -116,6 +133,8 @@ jobs:
     secrets:
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+
+  # Notify and clean up even when an upstream job fails.
   finalize:
     needs: [initialize, maven-build, maven-quality, docker-build, helm-build, publish]
     if: ${{ always() }}

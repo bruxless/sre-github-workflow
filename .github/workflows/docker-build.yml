@@ -50,25 +50,38 @@ jobs:
         with:
           name: tmp-maven-build
           path: ${{ runner.temp }}/maven-build
+
+      # Restore the exact Maven version and generated resources from the build job.
       - name: Restore Maven build
         shell: bash
         run: |
           tar -xf "$RUNNER_TEMP/maven-build/workspace.tar"
-          if [[ -f "$RUNNER_TEMP/maven-build/reactor.tar" ]]; then mkdir -p ~/.m2/repository; tar -xf "$RUNNER_TEMP/maven-build/reactor.tar" -C ~/.m2/repository; fi
+          if [[ -f "$RUNNER_TEMP/maven-build/reactor.tar" ]]; then
+            mkdir -p ~/.m2/repository
+            tar -xf "$RUNNER_TEMP/maven-build/reactor.tar" -C ~/.m2/repository
+          fi
+
+      # Generate Dockerfiles with the Docker Maven profile.
       - name: Docker Prepare
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
         shell: bash
         run: |
           mvn -B process-resources -Pci,docker -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
+
+      # Validate all Dockerfiles, including intermediate images.
       - name: Hadolint
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" docker-lint
+
+      # Build in declaration order on one daemon so local base images remain available.
       - name: Build images
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" docker-build
+
+      # Remove unused build cache, not tagged images needed by subsequent steps.
       - name: Clean build cache
         shell: bash
         run: |
@@ -77,10 +90,14 @@ jobs:
       - name: Install Syft
         uses: anchore/sbom-action/download-syft@v0.24.3
         if: ${{ fromJSON(inputs.config).security.sbom.docker.enabled }}
+
+      # Only publishable images receive an SBOM and vulnerability scan.
       - name: Docker SBOM
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" docker-sbom
+
+      # Restore the vulnerability databases once for all image scans.
       - name: Restore trivy
         if: ${{ fromJSON(inputs.config).security.trivy.docker.enabled }}
         uses: actions/cache/restore@v6
@@ -104,6 +121,8 @@ jobs:
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" docker-scan
+
+      # Preserve available reports even when a security check fails.
       - name: Upload docker-reports
         uses: actions/upload-artifact@v7
         if: ${{ always() }}
@@ -112,6 +131,8 @@ jobs:
           path: ${{ runner.temp }}/ci-reports
           retention-days: 7
           if-no-files-found: ignore
+
+      # Save caches before reclaiming disk space for the image archive.
       - name: Save maven
         uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.maven.outcome == 'success' && steps.maven.outputs.cache-hit != 'true' }}
@@ -130,6 +151,8 @@ jobs:
         run: |
           rm -rf ~/.m2/repository "$RUNNER_TEMP/trivy" "$RUNNER_TEMP/maven-build"
           df -h /
+
+      # Export only on publishing branches; no registry credentials are available here.
       - name: Export Docker images
         if: ${{ inputs.publish_enabled == 'true' }}
         shell: bash

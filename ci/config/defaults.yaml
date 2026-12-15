@@ -1,8 +1,11 @@
 version: 1
+# Shared Maven toolchain. Projects may override these values.
 maven:
   java_version: 21
   java_distribution: temurin
   pom_file: pom.xml
+
+# Default security policy; project overrides are shown in the run summary.
 security:
   sonar:
     enabled: true
@@ -28,12 +31,14 @@ security:
       enabled: true
     docker:
       enabled: true
+# Images are built in declaration order. Empty lists disable the corresponding jobs.
 docker:
   defaults:
     namespace: bruxless
     publish: true
     build_args: {}
   images: []
+# All charts are prepared once and packaged separately.
 helm:
   defaults:
     publish: true
