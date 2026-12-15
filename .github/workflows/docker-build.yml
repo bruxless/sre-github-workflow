@@ -20,41 +20,43 @@ jobs:
       BUILD_NUMBER: ${{ inputs.build_number }}
       PROJECT_VERSION: ${{ inputs.project_version }}
     steps:
-      - name: Disk diagnostics
+      - name: 💽 Disk diagnostics
         uses: $/ci/actions/disk
         with:
           cleanup: ${{ fromJSON(inputs.config).cleanup.docker_build }}
-      - uses: actions/checkout@v7
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: $/ci
-      - name: Prepare Docker distribution
+      - name: ⚙️ Initialize CI runtime
+        uses: $/ci
+      - name: ⚙️ Prepare Docker distribution
         uses: $/ci/actions/prepare-distribution
         with:
           target: docker
 
       # Validate all Dockerfiles, including intermediate images.
-      - name: Lint Dockerfiles with Hadolint
+      - name: 🔍 Lint Dockerfiles with Hadolint
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" docker-lint
 
       # Build in declaration order on one daemon so local base images remain available.
-      - name: Build images
+      - name: 🔨 Build images
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" docker-build
 
       # Remove unused build cache, not tagged images needed by subsequent steps.
-      - name: Clean build cache
+      - name: 🧹 Clean build cache
         if: ${{ runner.environment == 'github-hosted' && fromJSON(inputs.config).cleanup.docker_build_cache }}
         shell: bash
         run: |
           docker builder prune --all --force
           df -h /
       # Preserve available reports even when a security check fails.
-      - name: Upload release-docker-lint
+      - name: 📤 Upload release-docker-lint
         uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
@@ -64,7 +66,7 @@ jobs:
           overwrite: true
           if-no-files-found: ignore
 
-      - name: Release disk space before export
+      - name: 🧹 Release disk space before export
         if: ${{ success() && runner.environment == 'github-hosted' && fromJSON(inputs.config).cleanup.docker_before_export }}
         shell: bash
         run: |
@@ -75,11 +77,11 @@ jobs:
           df -h /
 
       # Export final images on every branch for independent quality checks.
-      - name: Export Docker images
+      - name: 📦 Export Docker images
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" docker-export
-      - name: Upload tmp-docker-images
+      - name: 📤 Upload tmp-docker-images
         uses: actions/upload-artifact@v7
         with:
           name: tmp-docker-images
@@ -88,7 +90,7 @@ jobs:
           overwrite: true
           if-no-files-found: error
           compression-level: 0
-      - name: Disk diagnostics
+      - name: 💽 Disk diagnostics
         if: always()
         uses: $/ci/actions/disk
         with:

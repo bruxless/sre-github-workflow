@@ -20,6 +20,7 @@ function main() {
         if (version !== pkg.version) execFileSync('npm', ['version', version, '--no-git-tag-version', '--ignore-scripts'], { stdio: 'inherit' });
         const required = ['build', 'test:unit', 'test:integration', 'lint', 'cyclonedx'];
         for (const script of required) if (typeof pkg.scripts?.[script] !== 'string' || !pkg.scripts[script].trim()) throw new Error(`Missing npm script: ${script}`);
+        console.log(`Resolved project version: ${version}`);
         writeFileSync(env.GITHUB_OUTPUT, `project_version=${version}\n`, { flag: 'a' });
     } else if (command === 'metadata') {
         if (pkg.version !== env.PROJECT_VERSION) throw new Error('Unexpected package version');

@@ -51,6 +51,14 @@ describe('Workflow validation', () => {
             }
         });
     }
+    it('names every step in the maintained workflows', () => {
+        for (const [name, workflow] of Object.entries(workflows)) {
+            if (name === 'js-qa-ci-default.yml') continue;
+            for (const job of Object.values(workflow.jobs)) for (const step of job.steps || []) {
+                expect(step.name, `${name}: ${step.uses || step.run}`).toBeTruthy();
+            }
+        }
+    });
     it('rejects status functions in reusable workflow job inputs', () => {
         for (const [name, workflow] of Object.entries(workflows)) {
             for (const [id, job] of Object.entries(workflow.jobs)) {

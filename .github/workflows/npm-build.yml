@@ -21,43 +21,55 @@ jobs:
     outputs:
       project_version: ${{ steps.version.outputs.project_version }}
     steps:
-      - name: Disk diagnostics
+      - name: 💽 Disk diagnostics
         uses: $/ci/actions/disk
         with:
           cleanup: ${{ fromJSON(inputs.config).cleanup.build }}
-      - uses: actions/checkout@v7
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: $/ci
-      - name: Setup Node.js
+      - name: ⚙️ Initialize CI runtime
+        uses: $/ci
+      - name: 🟢 Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: ${{ fromJSON(inputs.config).npm.node_version }}
           cache: npm
-      - name: Resolve project version
+      - name: 🏷️ Resolve project version
         id: version
         env:
           DEVELOP: ${{ inputs.develop }}
           BUILD_NUMBER: ${{ inputs.build_number }}
         run: node "$CI_RUNTIME/src/npm.js" version
       # Cache Cypress independently of npm's package cache.
-      - name: Restore Cypress cache
+      - name: 💾 Restore Cypress cache
         uses: actions/cache@v6
         with:
           path: ~/.cache/Cypress
           key: ${{ runner.os }}-${{ runner.arch }}-cypress-${{ hashFiles('package-lock.json') }}
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-cypress-
-      - name: Install npm dependencies
+      - name: 📦 Install npm dependencies
         run: npm ci
-      - name: Build application
+      - name: 🔨 Build application
         run: npm run build
-      - name: Run unit tests
+      - name: 🧪 Run unit tests
         run: npm run test:unit
-      - name: Run integration tests
+      - name: 🧪 Run integration tests
         run: npm run test:integration
-      - name: Upload npm test reports
+      - name: 📊 Summarize available test reports
+        if: ${{ always() }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          if [[ -n "${CI_RUNTIME:-}" ]] && command -v python3 >/dev/null 2>&1; then
+            python3 "$CI_RUNTIME/src/test-summary.py" npm
+          else
+            echo 'Test report summary unavailable; see test output and artifacts.'
+          fi
+      - name: 📤 Upload npm test reports
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
@@ -68,7 +80,7 @@ jobs:
           retention-days: 7
           overwrite: true
           if-no-files-found: ignore
-      - name: Archive npm outputs
+      - name: 📦 Archive npm outputs
         shell: bash
         run: |
           test -d dist
@@ -78,11 +90,11 @@ jobs:
             if [[ -d "$path" ]]; then paths+=("$path"); fi
           done
           tar -cf "$RUNNER_TEMP/build/workspace.tar" "${paths[@]}"
-      - name: Write build metadata
+      - name: 📋 Write build metadata
         env:
           PROJECT_VERSION: ${{ steps.version.outputs.project_version }}
         run: node "$CI_RUNTIME/src/npm.js" metadata "$RUNNER_TEMP/build/build-metadata.json"
-      - name: Upload build metadata
+      - name: 📤 Upload build metadata
         uses: actions/upload-artifact@v7
         with:
           name: build-metadata
@@ -90,7 +102,7 @@ jobs:
           retention-days: 7
           overwrite: true
           if-no-files-found: error
-      - name: Upload tmp-build
+      - name: 📤 Upload tmp-build
         uses: actions/upload-artifact@v7
         with:
           name: tmp-build
@@ -98,7 +110,7 @@ jobs:
           retention-days: 1
           overwrite: true
           if-no-files-found: error
-      - name: Disk diagnostics
+      - name: 💽 Disk diagnostics on failure
         if: ${{ failure() }}
         uses: $/ci/actions/disk
         with:

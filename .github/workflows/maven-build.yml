@@ -24,22 +24,23 @@ jobs:
       CI_CONFIG: ${{ inputs.config }}
       BUILD_NUMBER: ${{ inputs.build_number }}
     steps:
-      - name: Disk diagnostics
+      - name: 💽 Disk diagnostics
         uses: $/ci/actions/disk
         with:
           cleanup: ${{ fromJSON(inputs.config).cleanup.build }}
-      - uses: actions/checkout@v7
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Setup Java
+      - name: ☕ Setup Java
         uses: actions/setup-java@v6.3.0
         with:
           java-version: ${{ fromJSON(inputs.config).maven.java_version }}
           distribution: ${{ fromJSON(inputs.config).maven.java_distribution }}
 
       # Restore dependencies using the original POMs before changing the project version.
-      - name: Restore Maven cache
+      - name: 💾 Restore Maven cache
         uses: actions/cache/restore@v6
         id: maven
         with:
@@ -49,10 +50,11 @@ jobs:
             ${{ runner.os }}-maven-build-
             ${{ runner.os }}-maven-
 
-      - uses: $/ci
+      - name: ⚙️ Initialize CI runtime
+        uses: $/ci
 
       # Development builds receive a unique version shared by downstream jobs.
-      - name: Override project version
+      - name: 🏷️ Override project version
         if: ${{ inputs.develop == 'true' }}
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
@@ -61,7 +63,7 @@ jobs:
           source "$CI_RUNTIME/src/maven-version.sh"
           version=$(maven_version)
           mvn -B versions:set -Pci -DgenerateBackupPoms=false "-DnewVersion=$version-$BUILD_NUMBER" --file "$POM_FILE"
-      - name: Retrieve project version
+      - name: 🏷️ Retrieve project version
         id: version
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
@@ -69,40 +71,41 @@ jobs:
         run: |
           source "$CI_RUNTIME/src/maven-version.sh"
           version=$(maven_version)
+          echo "Resolved project version: $version"
           printf 'project_version=%s\n' "$version" >> "$GITHUB_OUTPUT"
 
       # Track local repository changes needed by downstream Maven invocations.
-      - name: Mark reactor install time
+      - name: ⚙️ Mark reactor install time
         shell: bash
         run: |
           touch "$RUNNER_TEMP/reactor-start"
 
       # Preserve the existing Maven lifecycle until the project POMs have been reviewed.
-      - name: Maven compile
+      - name: 🔨 Maven compile
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
         shell: bash
         run: |
           mvn -B compile -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
-      - name: Maven unit tests
+      - name: 🧪 Maven unit tests
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
         shell: bash
         run: |
           mvn -B test -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
-      - name: Maven package
+      - name: 📦 Maven package
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
         shell: bash
         run: |
           mvn -B package -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
-      - name: Maven integration tests
+      - name: 🧪 Maven integration tests
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
         shell: bash
         run: |
           mvn -B integration-test verify -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
-      - name: Maven install
+      - name: 📦 Maven install
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
         shell: bash
@@ -110,7 +113,17 @@ jobs:
           mvn -B install -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
 
       # Keep diagnostic reports even when the build fails.
-      - name: Upload build-test-logs
+      - name: 📊 Summarize available test reports
+        if: ${{ always() }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          if [[ -n "${CI_RUNTIME:-}" ]] && command -v python3 >/dev/null 2>&1; then
+            python3 "$CI_RUNTIME/src/test-summary.py" maven
+          else
+            echo 'Test report summary unavailable; see test output and artifacts.'
+          fi
+      - name: 📤 Upload build-test-logs
         uses: actions/upload-artifact@v7
         if: ${{ failure() }}
         with:
@@ -119,7 +132,7 @@ jobs:
           retention-days: 7
           overwrite: true
           if-no-files-found: ignore
-      - name: Upload build-test-reports
+      - name: 📤 Upload build-test-reports
         uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
@@ -131,7 +144,12 @@ jobs:
           retention-days: 7
           overwrite: true
           if-no-files-found: ignore
-      - name: Upload release-build-sbom
+      - name: 📊 Summarize build SBOM
+        if: ${{ always() && fromJSON(inputs.config).security.sbom.build.enabled }}
+        continue-on-error: true
+        run: |
+          if [[ -n "${CI_RUNTIME:-}" ]]; then node "$CI_RUNTIME/src/runtime.js" sbom-summary; fi
+      - name: 📤 Upload release-build-sbom
         uses: actions/upload-artifact@v7
         if: ${{ always() && fromJSON(inputs.config).security.sbom.build.enabled }}
         with:
@@ -142,13 +160,13 @@ jobs:
           if-no-files-found: ignore
 
       # Transfer modified POMs, generated targets and newly written Maven repository files.
-      - name: Archive Maven outputs
+      - name: 📦 Archive Maven outputs
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/build"
           find . -name .git -prune -o \( -name target -type d -print -prune \) -o \( -name pom.xml -type f -print \) | tar -cf "$RUNNER_TEMP/build/workspace.tar" -T -
           (cd ~/.m2/repository && find . -type f -newer "$RUNNER_TEMP/reactor-start" -print | tar -cf "$RUNNER_TEMP/build/reactor.tar" -T -)
-      - name: Write build metadata
+      - name: 📋 Write build metadata
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
           PROJECT_VERSION: ${{ steps.version.outputs.project_version }}
@@ -162,7 +180,7 @@ jobs:
           [[ "$PROJECT_DESCRIPTION" != "null object or invalid expression" ]] || PROJECT_DESCRIPTION=""
           export PROJECT_ARTIFACT_ID PROJECT_NAME PROJECT_DESCRIPTION
           node "$CI_RUNTIME/src/metadata.js" write maven "$RUNNER_TEMP/build/build-metadata.json"
-      - name: Upload build metadata
+      - name: 📤 Upload build metadata
         uses: actions/upload-artifact@v7
         with:
           name: build-metadata
@@ -170,7 +188,7 @@ jobs:
           retention-days: 7
           overwrite: true
           if-no-files-found: error
-      - name: Upload tmp-build
+      - name: 📤 Upload tmp-build
         uses: actions/upload-artifact@v7
         if: ${{ success() }}
         with:
@@ -181,13 +199,13 @@ jobs:
           if-no-files-found: error
 
       # Save only when the exact immutable cache key did not already exist.
-      - name: Save Maven cache
+      - name: 💾 Save Maven cache
         uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.maven.outcome == 'success' && steps.maven.outputs.cache-hit != 'true' }}
         with:
           path: ~/.m2/repository
           key: ${{ steps.maven.outputs.cache-primary-key }}
-      - name: Disk diagnostics
+      - name: 💽 Disk diagnostics on failure
         if: ${{ failure() }}
         uses: $/ci/actions/disk
         with:

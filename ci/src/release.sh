@@ -40,7 +40,7 @@ if git show-ref --verify --quiet "refs/tags/$release_version"; then
     echo "Release tag already exists: $release_version" >&2
     exit 1
 fi
-grep -Fq -- "[$release_version]" CHANGELOG.md || { echo 'CHANGELOG should be updated' >&2; exit 1; }
+grep -Fq -- "[$release_version]" CHANGELOG.md || { echo "CHANGELOG should be updated: missing section for release $release_version" >&2; exit 1; }
 commit_version "$release_version"
 git tag -a -m "tag version '$release_version'" -- "$release_version"
 

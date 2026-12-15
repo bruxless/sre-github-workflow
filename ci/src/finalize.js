@@ -49,11 +49,14 @@ export async function finalize(env, {
         if (status === 'success') status = 'failure';
     }
 
+    let artifactStatus = 'Retained if available for retry (one-day retention)';
     // Keep transfer artifacts for failed or cancelled runs so jobs can be retried.
     if (status === 'success') {
         try {
             await cleanup();
+            artifactStatus = 'Cleanup completed';
         } catch (error) {
+            artifactStatus = 'Cleanup incomplete; temporary artifacts may remain until expiration';
             warn(`Temporary artifact cleanup failed: ${error.message}`);
         }
     } else {
@@ -61,7 +64,20 @@ export async function finalize(env, {
     }
 
     try {
-        await writeSummary(`## CI result: ${status}\n\n| Job | Result |\n| --- | --- |\n${results.map(([name, result]) => `| ${jobLabel(name)} | ${result} |`).join('\n')}\n`);
+        const icons = { success: '✅', failure: '❌', cancelled: '⚠️', skipped: '⏭️' };
+        const lines = results.map(([name, result]) => `| ${jobLabel(name)} | ${icons[result] ?? ''} ${result} |`);
+        const failedJobs = results.filter(([, result]) => result === 'failure').map(([name]) => jobLabel(name));
+        const publish = jobs.publish?.result ?? 'unknown';
+        const overview = [
+            `- Repository: ${env.GITHUB_REPOSITORY}`,
+            `- Branch: ${env.GITHUB_REF_NAME}`,
+            `- Version: ${env.PROJECT_VERSION || 'Not resolved'}`,
+            `- Build: ${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_NUMBER}`,
+            `- Publication job: ${publish}${publish === 'failure' ? ' (some artifacts may already have been published)' : ''}`,
+            `- Temporary artifacts: ${artifactStatus}`,
+            `- [Build logs and available artifacts](${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID})`
+        ];
+        await writeSummary(`## ${icons[status]} CI result: ${status}\n\n${overview.join('\n')}\n\n| Job | Result |\n| --- | --- |\n${lines.join('\n')}\n\n${failedJobs.length ? `Failed jobs: ${failedJobs.join(', ')}. See their step logs and job summaries for details.\n` : ''}`);
     } catch (error) {
         recordFailure(error);
     }

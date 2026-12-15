@@ -14,14 +14,17 @@ jobs:
       run:
         working-directory: test
     steps:
-      - uses: actions/checkout@v7
-      - run: npm install --prefix ../ci --omit=dev --ignore-scripts
-      - run: npm install --ignore-scripts
-      - name: Validate Bash syntax
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v7
+      - name: 📦 Install runtime dependencies
+        run: npm install --prefix ../ci --omit=dev --ignore-scripts
+      - name: 📦 Install test dependencies
+        run: npm install --ignore-scripts
+      - name: 🔍 Validate Bash syntax
         shell: bash
         run: |
           while IFS= read -r -d '' script; do
             bash -n "$script"
           done < <(find ../ci -name '*.sh' -print0)
-      - name: Run unit and workflow validation tests
+      - name: 🧪 Run unit and workflow validation tests
         run: npm test

@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { clean } from './reporting.js';
 
 /** Identify the actual checked-out revision, including pull request merge commits. */
 export function gitRevision(workspace = process.cwd()) {
@@ -29,7 +30,10 @@ export function readMetadata(path, builder, version, gitSha) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     const [, , command, arg, path] = process.argv;
     const env = process.env;
-    if (command === 'verify') readMetadata(arg, JSON.parse(env.CI_CONFIG).builder, env.PROJECT_VERSION, gitRevision());
+    if (command === 'verify') {
+        const metadata = readMetadata(arg, JSON.parse(env.CI_CONFIG).builder, env.PROJECT_VERSION, gitRevision());
+        console.log(`✅ Build metadata verified: ${clean(metadata.project.artifactId)} ${metadata.project.version} (${metadata.builder}, ${metadata.gitSha})`);
+    }
     else if (command === 'write') writeMetadata(path, arg, { artifactId: env.PROJECT_ARTIFACT_ID, name: env.PROJECT_NAME, version: env.PROJECT_VERSION, description: env.PROJECT_DESCRIPTION || '' }, gitRevision());
     else throw new Error('Unknown metadata command');
 }

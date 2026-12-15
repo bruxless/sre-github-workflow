@@ -16,36 +16,37 @@ jobs:
       CI_CONFIG: ${{ inputs.config }}
       PROJECT_VERSION: ${{ inputs.project_version }}
     steps:
-      - name: Disk diagnostics
+      - name: 💽 Disk diagnostics
         if: ${{ fromJSON(inputs.config).cleanup.helm_quality }}
         uses: $/ci/actions/disk
         with:
           cleanup: ${{ fromJSON(inputs.config).cleanup.helm_quality }}
-      - uses: $/ci
-      - name: Download tmp-helm-charts
+      - name: ⚙️ Initialize CI runtime
+        uses: $/ci
+      - name: 📥 Download tmp-helm-charts
         uses: actions/download-artifact@v8
         with:
           name: tmp-helm-charts
           path: ${{ runner.temp }}/ci-transfer/helm
-      - name: Setup Helm
+      - name: ⚙️ Setup Helm
         uses: azure/setup-helm@v5
         with:
           version: v3.22.1
-      - name: Lint Helm charts
+      - name: 🔍 Lint Helm charts
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" helm-lint
-      - name: Setup Trivy
+      - name: 🛡️ Setup Trivy
         if: ${{ fromJSON(inputs.config).security.trivy.helm.enabled }}
         uses: $/ci/actions/setup-trivy
-      - name: Scan Helm charts with Trivy
+      - name: 🛡️ Scan Helm charts with Trivy
         if: ${{ fromJSON(inputs.config).security.trivy.helm.enabled }}
         env:
           TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" helm-scan
-      - name: Upload release-helm-quality
+      - name: 📤 Upload release-helm-quality
         uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
@@ -54,7 +55,7 @@ jobs:
           retention-days: 7
           overwrite: true
           if-no-files-found: ignore
-      - name: Disk diagnostics
+      - name: 💽 Disk diagnostics on failure
         if: ${{ failure() }}
         uses: $/ci/actions/disk
         with:

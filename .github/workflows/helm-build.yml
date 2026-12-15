@@ -20,32 +20,34 @@ jobs:
       BUILD_NUMBER: ${{ inputs.build_number }}
       PROJECT_VERSION: ${{ inputs.project_version }}
     steps:
-      - name: Disk diagnostics
+      - name: 💽 Disk diagnostics
         if: ${{ fromJSON(inputs.config).cleanup.helm_build }}
         uses: $/ci/actions/disk
         with:
           cleanup: ${{ fromJSON(inputs.config).cleanup.helm_build }}
-      - uses: actions/checkout@v7
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: $/ci
-      - name: Prepare Helm distribution
+      - name: ⚙️ Initialize CI runtime
+        uses: $/ci
+      - name: ⚙️ Prepare Helm distribution
         uses: $/ci/actions/prepare-distribution
         with:
           target: helm
 
-      - name: Setup Helm
+      - name: ⚙️ Setup Helm
         uses: azure/setup-helm@v5
         with:
           version: v3.22.1
 
       # Package and smoke-test charts in declaration order; do not publish here.
-      - name: Package charts
+      - name: 🔨 Package charts
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" helm-build
-      - name: Upload tmp-helm-charts
+      - name: 📤 Upload tmp-helm-charts
         uses: actions/upload-artifact@v7
         with:
           name: tmp-helm-charts
@@ -54,7 +56,7 @@ jobs:
           overwrite: true
           compression-level: 0
           if-no-files-found: error
-      - name: Disk diagnostics
+      - name: 💽 Disk diagnostics on failure
         if: ${{ failure() }}
         uses: $/ci/actions/disk
         with:

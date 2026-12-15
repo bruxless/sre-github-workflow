@@ -33,7 +33,8 @@ jobs:
     if: ${{ always() }}
     runs-on: ubuntu-26.04
     steps:
-      - uses: $/ci
+      - name: ⚙️ Initialize CI runtime
+        uses: $/ci
         if: ${{ always() }}
 
       # Clean up and write the summary before sending the final Slack notification.

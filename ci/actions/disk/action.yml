@@ -7,15 +7,22 @@ inputs:
 runs:
   using: composite
   steps:
-    - shell: bash
+    - name: 💽 Disk diagnostics and cleanup
+      shell: bash
       env:
         CLEANUP: ${{ inputs.cleanup }}
         RUNNER_ENVIRONMENT: ${{ runner.environment }}
       run: |
+        echo "Disk usage before cleanup (SDK cleanup requested: $CLEANUP)"
         df -h /
         if [[ "$CLEANUP" == true && "$RUNNER_ENVIRONMENT" == github-hosted ]]; then
+          before=$(df -Pk / | awk 'NR==2 {print $4}')
+          start=$SECONDS
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet
+          echo "Disk usage after cleanup:"
           df -h /
+          after=$(df -Pk / | awk 'NR==2 {print $4}')
+          awk -v before="$before" -v after="$after" -v duration="$((SECONDS - start))" 'BEGIN {printf "Available space: %.1f -> %.1f GiB; change: %+.1f GiB; duration: %ss\n", before/1048576, after/1048576, (after-before)/1048576, duration}'
         elif [[ "$CLEANUP" == true ]]; then
           echo "Skipping SDK cleanup on self-hosted runner"
         fi

@@ -96,7 +96,7 @@ Family names match exactly or with a slash descendant. Tags are not publishing b
 | Helm Trivy | HIGH/CRITICAL misconfigurations, informational; default chart values only. |
 | SBOM | Builder and Docker enabled. |
 
-Scanner execution failures remain blocking. Override `security.sonar`, `security.hadolint`, `security.trivy.build`, `security.trivy.docker`, `security.trivy.helm`, `security.sbom.build`, and `security.sbom.docker` in project YAML. The Maven SBOM setting controls upload, not the Maven plugin itself. For npm it controls execution as well. Trivy is installed from a pinned release with SHA-256 verification; Hadolint explicitly invokes `/bin/hadolint`.
+Scanner execution failures remain blocking. Trivy logs and GitHub job summaries identify every scanned target, its findings (severity, identifier, package, installed and fixed versions when available, and location), and its outcome. SARIF artifacts are unchanged. Blocking findings use a dedicated Trivy exit code (10); execution errors and invalid or missing reports fail the job separately. Override `security.sonar`, `security.hadolint`, `security.trivy.build`, `security.trivy.docker`, `security.trivy.helm`, `security.sbom.build`, and `security.sbom.docker` in project YAML. The Maven SBOM setting controls upload, not the Maven plugin itself. For npm it controls execution as well. Trivy is installed from a pinned release with SHA-256 verification; Hadolint explicitly invokes `/bin/hadolint`.
 
 ```yaml
 security:
@@ -182,3 +182,26 @@ npm test --prefix test
 | Slack update fails | Bot scopes, channel access and initial timestamp. |
 
 Dependabot examples target `develop` for version updates and group related updates. Place the file on the default branch and adjust Docker directories to tracked templates. Security updates target the default branch. Dependabot builds have restricted permissions and secrets; do not grant publication credentials to dependency-update jobs.
+
+## Reading CI failures
+
+All maintained workflows use named steps with consistent icons. Docker/Helm tool
+output is grouped by target, and security findings identify the image, chart or
+Dockerfile. Hadolint reports all configured Dockerfiles before failing; Trivy
+retains its native blocking policy and scans each target once. Docker builds and
+registry pushes remain sequential and stop on failure. Publication summaries
+list confirmed pushes and targets not attempted; publication is not atomic.
+
+Each job writes its own concise summary. Initialization lists effective runners,
+branch rules and security policies. SonarCloud checks for missing configuration
+without exposing the token or making an extra request; scanner and quality gate
+outcomes are reported separately (the gate status is shown when the action supplies
+it). The final summary links to the run and reports actual job and cleanup status;
+it does not transport detailed findings between jobs.
+
+Optional summaries read existing SARIF, CycloneDX JSON and JUnit XML reports.
+The JUnit reader uses Python 3's standard library when available: Maven's
+Surefire/Failsafe reports (or custom `test-reports/TEST-*.xml`), and npm's
+`target/tests/**/junit*.xml`. Missing or unreadable reports are not interpreted as
+successful tests, and reporting does not replace the exit status of the tools.
+Release summaries distinguish a dry run from confirmed remote pushes.

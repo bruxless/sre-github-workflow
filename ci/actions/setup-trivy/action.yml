@@ -3,7 +3,7 @@ description: Install a pinned and checksum-verified Trivy release on Linux x64
 runs:
   using: composite
   steps:
-    - name: Install Trivy
+    - name: 📦 Install Trivy
       shell: bash
       env:
         TRIVY_VERSION: '0.77.0'

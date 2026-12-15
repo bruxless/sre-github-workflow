@@ -31,37 +31,62 @@ jobs:
       CI_CONFIG: ${{ inputs.config }}
       PROJECT_VERSION: ${{ inputs.project_version }}
     steps:
-      - name: Disk diagnostics
+      - name: 💽 Disk diagnostics
         uses: $/ci/actions/disk
         with:
           cleanup: ${{ fromJSON(inputs.config).cleanup.quality }}
-      - uses: actions/checkout@v7
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: $/ci
-      - name: Download tmp-build
+      - name: ⚙️ Initialize CI runtime
+        uses: $/ci
+      - name: 📥 Download tmp-build
         uses: actions/download-artifact@v8
         with:
           name: tmp-build
           path: ${{ runner.temp }}/build
-      - name: Restore npm build
+      - name: 📥 Restore npm build
         run: |
           node "$CI_RUNTIME/src/metadata.js" verify "$RUNNER_TEMP/build/build-metadata.json"
           tar -xf "$RUNNER_TEMP/build/workspace.tar"
-      - name: Setup Node.js
+      - name: 🟢 Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: ${{ fromJSON(inputs.config).npm.node_version }}
           cache: npm
-      - name: Install npm dependencies
+      - name: 📦 Install npm dependencies
         id: npm_install
         env:
           CYPRESS_INSTALL_BINARY: "0"
         run: npm ci
-      - name: Run ESLint
+      - name: 🔍 Run ESLint
         run: npm run lint
-      - name: SonarCloud scan
+      - name: 📊 Summarize ESLint findings
+        if: ${{ always() }}
+        continue-on-error: true
+        run: |
+          if [[ -n "${CI_RUNTIME:-}" ]]; then node "$CI_RUNTIME/src/runtime.js" eslint-summary; fi
+      - name: 🔍 Validate SonarCloud configuration
+        id: sonar_config
+        if: ${{ fromJSON(inputs.config).security.sonar.enabled }}
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ORG: ${{ inputs.sonar_organization }}
+          SONAR_HOST: ${{ inputs.sonar_host_url }}
+          SONAR_PROJECT: ${{ inputs.sonar_project_key }}
+        shell: bash
+        run: |
+          for key in SONAR_TOKEN SONAR_ORG SONAR_HOST SONAR_PROJECT; do
+            if [[ -z "${!key}" ]]; then
+              echo "::error::Missing SonarCloud configuration: $key"
+              exit 1
+            fi
+          done
+          printf 'SonarCloud server: %s\nOrganization: %s\nProject: %s\nToken: configured (not validated)\n' "$SONAR_HOST" "$SONAR_ORG" "$SONAR_PROJECT"
+      - name: 🔍 SonarCloud scan
+        id: sonar_scan
         if: ${{ fromJSON(inputs.config).security.sonar.enabled }}
         uses: SonarSource/sonarqube-scan-action@v8.3.0
         env:
@@ -72,7 +97,8 @@ jobs:
             -Dsonar.organization=${{ inputs.sonar_organization }}
             -Dsonar.projectKey=${{ inputs.sonar_project_key }}
             -Dsonar.projectVersion=${{ inputs.project_version }}
-      - name: SonarCloud quality gate
+      - name: 🛡️ SonarCloud quality gate
+        id: sonar_gate
         if: ${{ fromJSON(inputs.config).security.sonar.enabled && fromJSON(inputs.config).security.sonar.quality_gate && inputs.publish_enabled == 'true' }}
         uses: sonarsource/sonarqube-quality-gate-action@v1.2.1
         timeout-minutes: 5
@@ -80,10 +106,38 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
           scanMetadataReportFile: .scannerwork/report-task.txt
-      - name: Generate npm SBOM
+
+      - name: 📊 SonarCloud summary
+        if: ${{ !cancelled() && fromJSON(inputs.config).security.sonar.enabled }}
+        continue-on-error: true
+        env:
+          CONFIG_RESULT: ${{ steps.sonar_config.outcome }}
+          SCAN_RESULT: ${{ steps.sonar_scan.outcome }}
+          GATE_RESULT: ${{ steps.sonar_gate.outcome }}
+          GATE_STATUS: ${{ steps.sonar_gate.outputs.quality-gate-status }}
+        shell: bash
+        run: |
+          printf '## SonarCloud\n\n- Configuration check: %s\n- Analysis: %s\n- Quality gate step: %s\n' "$CONFIG_RESULT" "$SCAN_RESULT" "$GATE_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -n "$GATE_STATUS" ]]; then
+            printf '%s\n' "- Reported quality gate status: $GATE_STATUS" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ "$SCAN_RESULT" == failure ]]; then
+            echo '::error::SonarCloud analysis failed. Check scanner output for authentication, organization, project permissions or connectivity errors.'
+          fi
+          if [[ "$GATE_STATUS" == FAILED ]]; then
+            echo '::error::SonarCloud quality gate rejected the analysis.'
+          elif [[ "$GATE_RESULT" == failure ]]; then
+            echo '::error::SonarCloud quality gate check failed. See the gate action output to distinguish a rejected gate from a communication error.'
+          fi
+          file=.scannerwork/report-task.txt
+          if [[ "$SCAN_RESULT" == success && -f "$file" ]]; then
+            grep '^dashboardUrl=' "$file" | cut -d= -f2- >> "$GITHUB_STEP_SUMMARY" || true
+          fi
+
+      - name: 📋 Generate npm SBOM
         if: ${{ !cancelled() && steps.npm_install.outcome == 'success' && fromJSON(inputs.config).security.sbom.build.enabled }}
         run: npm run cyclonedx
-      - name: Restore Trivy cache
+      - name: 💾 Restore Trivy cache
         if: ${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}
         uses: actions/cache/restore@v6
         id: trivy
@@ -93,17 +147,17 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-trivy-npm-
             ${{ runner.os }}-trivy-
-      - name: Setup Trivy
+      - name: 🛡️ Setup Trivy
         if: ${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}
         id: trivy_setup
         uses: $/ci/actions/setup-trivy
-      - name: Scan npm dependencies with Trivy
+      - name: 🛡️ Scan npm dependencies with Trivy
         if: ${{ !cancelled() && steps.trivy_setup.outcome == 'success' }}
         env:
           TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy
           TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db:2,public.ecr.aws/aquasecurity/trivy-db:2
         run: node "$CI_RUNTIME/src/runtime.js" build-scan --skip-dirs node_modules --skip-dirs dist --skip-dirs target
-      - name: Upload npm quality reports
+      - name: 📤 Upload npm quality reports
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
@@ -114,7 +168,12 @@ jobs:
           retention-days: 7
           overwrite: true
           if-no-files-found: ignore
-      - name: Upload build SBOM
+      - name: 📊 Summarize build SBOM
+        if: ${{ always() && fromJSON(inputs.config).security.sbom.build.enabled }}
+        continue-on-error: true
+        run: |
+          if [[ -n "${CI_RUNTIME:-}" ]]; then node "$CI_RUNTIME/src/runtime.js" sbom-summary; fi
+      - name: 📤 Upload build SBOM
         if: ${{ always() && fromJSON(inputs.config).security.sbom.build.enabled }}
         uses: actions/upload-artifact@v7
         with:
@@ -123,13 +182,13 @@ jobs:
           retention-days: 7
           overwrite: true
           if-no-files-found: ignore
-      - name: Save Trivy cache
+      - name: 💾 Save Trivy cache
         if: ${{ !cancelled() && steps.trivy.outcome == 'success' && steps.trivy.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/trivy
           key: ${{ steps.trivy.outputs.cache-primary-key }}
-      - name: Disk diagnostics
+      - name: 💽 Disk diagnostics on failure
         if: ${{ failure() }}
         uses: $/ci/actions/disk
         with:

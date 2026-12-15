@@ -35,22 +35,24 @@ jobs:
       BUILD_NUMBER: ${{ inputs.build_number }}
       PROJECT_VERSION: ${{ inputs.project_version }}
     steps:
-      - name: Disk diagnostics
+      - name: 💽 Disk diagnostics
         if: always()
         uses: $/ci/actions/disk
         with:
           cleanup: ${{ fromJSON(inputs.config).cleanup.quality }}
-      - uses: actions/checkout@v7
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: $/ci
-      - name: Setup Java
+      - name: ⚙️ Initialize CI runtime
+        uses: $/ci
+      - name: ☕ Setup Java
         uses: actions/setup-java@v6.3.0
         with:
           java-version: ${{ fromJSON(inputs.config).maven.java_version }}
           distribution: ${{ fromJSON(inputs.config).maven.java_distribution }}
-      - name: Restore Maven cache
+      - name: 💾 Restore Maven cache
         uses: actions/cache/restore@v6
         id: maven
         with:
@@ -59,14 +61,14 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-maven-quality-
             ${{ runner.os }}-maven-
-      - name: Download tmp-build
+      - name: 📥 Download tmp-build
         uses: actions/download-artifact@v8
         with:
           name: tmp-build
           path: ${{ runner.temp }}/build
 
       # SonarCloud needs compiled classes and the original build reports.
-      - name: Restore Maven build
+      - name: 📥 Restore Maven build
         shell: bash
         run: |
           node "$CI_RUNTIME/src/metadata.js" verify "$RUNNER_TEMP/build/build-metadata.json"
@@ -75,7 +77,7 @@ jobs:
             mkdir -p ~/.m2/repository
             tar -xf "$RUNNER_TEMP/build/reactor.tar" -C ~/.m2/repository
           fi
-      - name: Restore SonarCloud cache
+      - name: 💾 Restore SonarCloud cache
         uses: actions/cache/restore@v6
         id: sonar
         with:
@@ -86,7 +88,25 @@ jobs:
             ${{ runner.os }}-sonar-
 
       # Analyze the existing build rather than recompiling it.
-      - name: SonarCloud scan
+      - name: 🔍 Validate SonarCloud configuration
+        id: sonar_config
+        if: ${{ fromJSON(inputs.config).security.sonar.enabled }}
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ORG: ${{ inputs.sonar_organization }}
+          SONAR_HOST: ${{ inputs.sonar_host_url }}
+          SONAR_PROJECT: ${{ inputs.sonar_project_key }}
+        shell: bash
+        run: |
+          for key in SONAR_TOKEN SONAR_ORG SONAR_HOST SONAR_PROJECT; do
+            if [[ -z "${!key}" ]]; then
+              echo "::error::Missing SonarCloud configuration: $key"
+              exit 1
+            fi
+          done
+          printf 'SonarCloud server: %s\nOrganization: %s\nProject: %s\nToken: configured (not validated)\n' "$SONAR_HOST" "$SONAR_ORG" "$SONAR_PROJECT"
+      - name: 🔍 SonarCloud scan
+        id: sonar_scan
         if: ${{ fromJSON(inputs.config).security.sonar.enabled }}
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -100,7 +120,8 @@ jobs:
           mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" "-Dsonar.organization=$SONAR_ORG" "-Dsonar.host.url=$SONAR_HOST" "-Dsonar.projectKey=$SONAR_PROJECT" --file "$POM_FILE"
 
       # Apply the quality gate only on publishing branches when enabled.
-      - name: SonarCloud quality gate
+      - name: 🛡️ SonarCloud quality gate
+        id: sonar_gate
         uses: sonarsource/sonarqube-quality-gate-action@v1.2.1
         if: ${{ fromJSON(inputs.config).security.sonar.enabled && fromJSON(inputs.config).security.sonar.quality_gate && inputs.publish_enabled == 'true' }}
         with:
@@ -108,8 +129,35 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
+      - name: 📊 SonarCloud summary
+        if: ${{ !cancelled() && fromJSON(inputs.config).security.sonar.enabled }}
+        continue-on-error: true
+        env:
+          CONFIG_RESULT: ${{ steps.sonar_config.outcome }}
+          SCAN_RESULT: ${{ steps.sonar_scan.outcome }}
+          GATE_RESULT: ${{ steps.sonar_gate.outcome }}
+          GATE_STATUS: ${{ steps.sonar_gate.outputs.quality-gate-status }}
+        shell: bash
+        run: |
+          printf '## SonarCloud\n\n- Configuration check: %s\n- Analysis: %s\n- Quality gate step: %s\n' "$CONFIG_RESULT" "$SCAN_RESULT" "$GATE_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -n "$GATE_STATUS" ]]; then
+            printf '%s\n' "- Reported quality gate status: $GATE_STATUS" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ "$SCAN_RESULT" == failure ]]; then
+            echo '::error::SonarCloud analysis failed. Check scanner output for authentication, organization, project permissions or connectivity errors.'
+          fi
+          if [[ "$GATE_STATUS" == FAILED ]]; then
+            echo '::error::SonarCloud quality gate rejected the analysis.'
+          elif [[ "$GATE_RESULT" == failure ]]; then
+            echo '::error::SonarCloud quality gate check failed. See the gate action output to distinguish a rejected gate from a communication error.'
+          fi
+          file=target/sonar/report-task.txt
+          if [[ "$SCAN_RESULT" == success && -f "$file" ]]; then
+            grep '^dashboardUrl=' "$file" | cut -d= -f2- >> "$GITHUB_STEP_SUMMARY" || true
+          fi
+
       # Continue the dependency scan even if SonarCloud fails.
-      - name: Restore Trivy cache
+      - name: 💾 Restore Trivy cache
         if: ${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}
         uses: actions/cache/restore@v6
         id: trivy
@@ -119,11 +167,11 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-trivy-maven-
             ${{ runner.os }}-trivy-
-      - name: Setup Trivy
+      - name: 🛡️ Setup Trivy
         if: ${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}
         id: trivy_setup
         uses: $/ci/actions/setup-trivy
-      - name: Scan Maven dependencies with Trivy
+      - name: 🛡️ Scan Maven dependencies with Trivy
         if: ${{ !cancelled() && steps.trivy_setup.outcome == 'success' }}
         env:
           TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy
@@ -134,7 +182,7 @@ jobs:
           node "$CI_RUNTIME/src/runtime.js" build-scan
 
       # Keep the report for troubleshooting or release assets.
-      - name: Upload release-build-quality
+      - name: 📤 Upload release-build-quality
         uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
@@ -143,25 +191,25 @@ jobs:
           retention-days: 7
           overwrite: true
           if-no-files-found: ignore
-      - name: Save Maven cache
+      - name: 💾 Save Maven cache
         uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.maven.outcome == 'success' && steps.maven.outputs.cache-hit != 'true' }}
         with:
           path: ~/.m2/repository
           key: ${{ steps.maven.outputs.cache-primary-key }}
-      - name: Save SonarCloud cache
+      - name: 💾 Save SonarCloud cache
         uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.sonar.outcome == 'success' && steps.sonar.outputs.cache-hit != 'true' }}
         with:
           path: ~/.sonar/cache
           key: ${{ steps.sonar.outputs.cache-primary-key }}
-      - name: Save Trivy cache
+      - name: 💾 Save Trivy cache
         uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.trivy.outcome == 'success' && steps.trivy.outputs.cache-hit != 'true' }}
         with:
           path: ${{ runner.temp }}/trivy
           key: ${{ steps.trivy.outputs.cache-primary-key }}
-      - name: Disk diagnostics
+      - name: 💽 Disk diagnostics on failure
         if: ${{ failure() }}
         uses: $/ci/actions/disk
         with:

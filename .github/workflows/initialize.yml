@@ -69,19 +69,21 @@ jobs:
                     elements:
                       - type: mrkdwn
                         text: ${{ toJSON(format(':herb: {0}  ·  <{1}/{2}/actions/runs/{3}|Run #{4}>', github.ref_name, github.server_url, github.repository, github.run_id, github.run_number)) }}
-      - uses: actions/checkout@v7
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: $/ci
-      - name: Install configuration dependencies
+      - name: ⚙️ Initialize CI runtime
+        uses: $/ci
+      - name: 📦 Install configuration dependencies
         shell: bash
         run: |
           npm install --prefix "$CI_RUNTIME" --omit=dev --ignore-scripts
 
       # Merge central defaults with project overrides and expose the effective configuration.
-      - name: Validate configuration
+      - name: 🔍 Validate configuration
         id: init
         env:
           CI_BUILDER: ${{ inputs.builder }}

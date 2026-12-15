@@ -31,7 +31,14 @@ export function builderConfiguration(builder, override) {
     effective.preparation = { mode: builderRegistry[builder].preparation };
     const validate = new Ajv({ allErrors: true }).compile(schema);
     const config = normalize(effective);
-    if (!validate(config)) throw new Error(JSON.stringify(validate.errors));
+    if (!validate(config)) {
+        const errors = validate.errors.map(error => {
+            const path = error.instancePath || '/';
+            const property = error.params.additionalProperty ?? error.params.missingProperty;
+            return `${path}: ${error.message}${property ? ` (${property})` : ''}`;
+        });
+        throw new Error(`Invalid CI configuration:\n${errors.join('\n')}`);
+    }
     // Resolve runner inheritance only after strict schema validation.
     for (const key of Object.keys(config.runners)) {
         config.runners[key] ??= structuredClone(config.runners.default);

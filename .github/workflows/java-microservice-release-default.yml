@@ -1,4 +1,4 @@
-name: Release Maven microservice
+name: "🏷️ Release Maven microservice"
 
 on:
   workflow_call:
@@ -51,7 +51,7 @@ jobs:
     steps:
 
       # Reject invalid or identical branch names before changing repository state.
-      - name: Validate branches
+      - name: 🔍 Validate branches
         shell: bash
         run: |
           for branch in "$SOURCE_BRANCH" "$DESTINATION_BRANCH"; do
@@ -61,38 +61,40 @@ jobs:
           [[ "$SOURCE_BRANCH" != "$DESTINATION_BRANCH" ]]
 
       # Use an installation token so branch pushes can trigger downstream CI.
-      - name: Retrieve GitHub App token
+      - name: 🔐 Retrieve GitHub App token
         id: app
         uses: getsentry/action-github-app-token@v3
         with:
           app_id: ${{ inputs.github_app_id }}
           private_key: ${{ secrets.BRUXLESS_GH_APP_KEY }}
 
-      - uses: actions/checkout@v7
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v7
         with:
           ref: refs/heads/${{ inputs.source_branch }}
           fetch-depth: 0
           token: ${{ steps.app.outputs.token }}
 
-      - uses: $/ci
-      - name: Install configuration dependencies
+      - name: ⚙️ Initialize CI runtime
+        uses: $/ci
+      - name: 📦 Install configuration dependencies
         run: npm install --prefix "$CI_RUNTIME" --omit=dev --ignore-scripts
 
       # Read Maven settings from the source branch, not the dispatch branch.
-      - name: Read configuration
+      - name: ⚙️ Read configuration
         id: config
         env:
           CI_BUILDER: maven
           CONFIG_FILE: ${{ inputs.config_file }}
         run: node "$CI_RUNTIME/src/init.js"
 
-      - name: Setup Java
+      - name: ☕ Setup Java
         uses: actions/setup-java@v6.3.0
         with:
           java-version: ${{ fromJSON(steps.config.outputs.config).maven.java_version }}
           distribution: ${{ fromJSON(steps.config.outputs.config).maven.java_distribution }}
 
-      - name: Restore Maven cache
+      - name: 💾 Restore Maven cache
         id: maven
         uses: actions/cache/restore@v6
         with:
@@ -104,14 +106,14 @@ jobs:
             ${{ runner.os }}-maven-
 
       # Prepare both branches and the annotated tag locally before pushing.
-      - name: Prepare release
+      - name: 🏷️ Prepare release
         id: release
         env:
           POM_FILE: ${{ fromJSON(steps.config.outputs.config).maven.pom_file }}
         run: bash "$CI_RUNTIME/src/release.sh"
 
       # Update all three remote refs atomically; dry runs never push.
-      - name: Push release
+      - name: 🚀 Push release
         id: push
         if: ${{ !inputs.dry_run }}
         env:
@@ -122,19 +124,35 @@ jobs:
             "refs/heads/$SOURCE_BRANCH" \
             "refs/tags/$RELEASE_VERSION"
 
-      - name: Release summary
-        if: ${{ always() && steps.release.outcome == 'success' }}
+      - name: 📊 Release summary
+        if: ${{ always() }}
+        continue-on-error: true
         env:
           RELEASE_VERSION: ${{ steps.release.outputs.destination_version }}
           NEXT_VERSION: ${{ steps.release.outputs.source_version }}
           DRY_RUN: ${{ inputs.dry_run }}
           PUSH_RESULT: ${{ steps.push.outcome }}
+          PREPARE_RESULT: ${{ steps.release.outcome }}
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+          DESTINATION_BRANCH: ${{ inputs.destination_branch }}
         run: |
+          if [[ "$PREPARE_RESULT" != success ]]; then
+            printf '## Release\n\n- Preparation: %s\n- Remote push: %s\n' "${PREPARE_RESULT:-not reached}" "${PUSH_RESULT:-not reached}" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           printf '## Release\n\n- Release version: `%s`\n- Next version: `%s`\n- Dry run: `%s`\n- Push: `%s`\n' \
             "$RELEASE_VERSION" "$NEXT_VERSION" "$DRY_RUN" "$PUSH_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          printf '\n- Source: `%s`\n- Destination: `%s`\n- Tag: `%s`\n' "$SOURCE_BRANCH" "$DESTINATION_BRANCH" "$RELEASE_VERSION" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$DRY_RUN" == true ]]; then
+            echo '✅ Dry run completed; no remote push.' | tee -a "$GITHUB_STEP_SUMMARY"
+          elif [[ "$PUSH_RESULT" == success ]]; then
+            echo '✅ Branches and release tag pushed.' | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo '❌ Release prepared, but remote push did not succeed.' | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
 
       # Reuse downloaded Maven dependencies on the next release.
-      - name: Save Maven cache
+      - name: 💾 Save Maven cache
         uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.maven.outcome == 'success' && steps.maven.outputs.cache-hit != 'true' }}
         with:

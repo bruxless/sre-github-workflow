@@ -36,57 +36,60 @@ jobs:
       CI_CONFIG: ${{ inputs.config }}
       PROJECT_VERSION: ${{ inputs.project_version }}
     steps:
-      - name: Disk diagnostics
+      - name: 💽 Disk diagnostics
         uses: $/ci/actions/disk
         with:
           cleanup: ${{ fromJSON(inputs.config).cleanup.publish }}
-      - uses: actions/checkout@v7
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: $/ci
+      - name: ⚙️ Initialize CI runtime
+        uses: $/ci
 
-      - name: Download build metadata
+      - name: 📥 Download build metadata
         uses: actions/download-artifact@v8
         with:
           name: build-metadata
           path: ${{ runner.temp }}/ci-transfer/reports/build-metadata
-      - name: Verify build metadata
+      - name: 🔍 Verify build metadata
         run: node "$CI_RUNTIME/src/metadata.js" verify "$RUNNER_TEMP/ci-transfer/reports/build-metadata/build-metadata.json"
 
       # Import the previously scanned images; never rebuild them in this job.
-      - name: Download tmp-docker-images
+      - name: 📥 Download tmp-docker-images
         uses: actions/download-artifact@v8
         if: ${{ inputs.docker_enabled == 'true' }}
         with:
           name: tmp-docker-images
           path: ${{ runner.temp }}/ci-transfer/docker
-      - name: Import Docker images
+      - name: 📥 Import Docker images
         if: ${{ inputs.docker_enabled == 'true' }}
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" docker-import
-      - name: Download tmp-helm-charts
+      - name: 📥 Download tmp-helm-charts
         uses: actions/download-artifact@v8
         if: ${{ inputs.helm_enabled == 'true' }}
         with:
           name: tmp-helm-charts
           path: ${{ runner.temp }}/ci-transfer/helm
-      - name: Setup Helm
+      - name: ⚙️ Setup Helm
         uses: azure/setup-helm@v5
         if: inputs.helm_enabled == 'true'
         with:
           version: v3.22.1
 
       # Registry credentials are restricted to this publication job.
-      - name: Configure AWS credentials
+      - name: 🔐 Configure AWS credentials
+        id: aws_auth
         uses: aws-actions/configure-aws-credentials@v6.3.0
         if: ${{ inputs.docker_enabled == 'true' || inputs.helm_enabled == 'true' }}
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ inputs.aws_region }}
-      - name: Log in to Docker registry
+      - name: 🔐 Log in to Docker registry
         if: ${{ inputs.docker_enabled == 'true' }}
         env:
           ECR_URL: ${{ inputs.ecr_url }}
@@ -95,14 +98,15 @@ jobs:
           aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_URL"
 
       # Verify every local image ID before tagging and pushing any image.
-      - name: Publish Docker images
+      - name: 🚀 Publish Docker images
+        id: docker_push
         if: ${{ inputs.docker_enabled == 'true' }}
         env:
           ECR_URL: ${{ inputs.ecr_url }}
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" publish-docker
-      - name: Log in to Helm registry
+      - name: 🔐 Log in to Helm registry
         if: ${{ inputs.helm_enabled == 'true' }}
         env:
           ECR_URL: ${{ inputs.ecr_url }}
@@ -111,14 +115,15 @@ jobs:
           aws ecr get-login-password --region "$AWS_REGION" | helm registry login --username AWS --password-stdin "$ECR_URL"
 
       # Publish the already packaged charts.
-      - name: Publish Helm charts
+      - name: 🚀 Publish Helm charts
+        id: helm_push
         if: ${{ inputs.helm_enabled == 'true' }}
         env:
           ECR_URL: ${{ inputs.ecr_url }}
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" publish-helm
-      - name: Download release reports
+      - name: 📥 Download release reports
         uses: actions/download-artifact@v8
         if: ${{ inputs.release_enabled == 'true' }}
         with:
@@ -126,14 +131,40 @@ jobs:
           path: ${{ runner.temp }}/ci-transfer/reports
 
       # Attach the retained security reports to the release after registry publication.
-      - name: Create GitHub release
+      - name: 🚀 Create GitHub release
+        id: github_release
         if: ${{ inputs.release_enabled == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" release
-      - name: Disk diagnostics
+      - name: 📊 Publication summary
+        if: ${{ always() }}
+        continue-on-error: true
+        env:
+          AWS_RESULT: ${{ steps.aws_auth.outcome }}
+          DOCKER_RESULT: ${{ steps.docker_push.outcome }}
+          HELM_RESULT: ${{ steps.helm_push.outcome }}
+          RELEASE_RESULT: ${{ steps.github_release.outcome }}
+          DOCKER_ENABLED: ${{ inputs.docker_enabled }}
+          HELM_ENABLED: ${{ inputs.helm_enabled }}
+          RELEASE_ENABLED: ${{ inputs.release_enabled }}
+        shell: bash
+        run: |
+          describe() {
+            if [[ "$1" != true ]]; then echo 'Not requested'; else echo "${2:-not reached}"; fi
+          }
+          {
+            printf '## Publication\n\n- AWS authentication: %s\n' "${AWS_RESULT:-not reached}"
+            printf -- '- Docker: %s\n' "$(describe "$DOCKER_ENABLED" "$DOCKER_RESULT")"
+            printf -- '- Helm: %s\n' "$(describe "$HELM_ENABLED" "$HELM_RESULT")"
+            printf -- '- GitHub release: %s\n' "$(describe "$RELEASE_ENABLED" "$RELEASE_RESULT")"
+            if [[ "$DOCKER_RESULT" == failure || "$HELM_RESULT" == failure || "$RELEASE_RESULT" == failure ]]; then
+              echo '⚠️ Publication may be partial. Confirmed pushes are listed in the individual step summaries; published artifacts are not rolled back.'
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: 💽 Disk diagnostics on failure
         if: ${{ failure() }}
         uses: $/ci/actions/disk
         with:
