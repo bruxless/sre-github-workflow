@@ -14,7 +14,7 @@ on:
 jobs:
   run:
     name: "Prepare & build"
-    runs-on: ${{ fromJSON(inputs.config).runners.docker_build || fromJSON(inputs.config).runners.default }}
+    runs-on: ${{ fromJSON(inputs.config).runners.docker_build }}
     env:
       CI_CONFIG: ${{ inputs.config }}
       BUILD_NUMBER: ${{ inputs.build_number }}
@@ -29,27 +29,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: $/ci
-      - name: Download build outputs
-        uses: actions/download-artifact@v8
-        with:
-          name: tmp-build
-          path: ${{ runner.temp }}/build
-      - name: Verify build metadata
-        shell: bash
-        run: |
-          node "$CI_RUNTIME/src/metadata.js" verify "$RUNNER_TEMP/build/build-metadata.json"
-      - name: Prepare distribution with Maven
-        if: ${{ fromJSON(inputs.config).preparation.mode == 'maven' }}
-        uses: $/ci/builders/maven/prepare
+      - name: Prepare Docker distribution
+        uses: $/ci/actions/prepare-distribution
         with:
           target: docker
-      - name: Restore build outputs
-        if: ${{ fromJSON(inputs.config).preparation.mode == 'templates' || fromJSON(inputs.config).preparation.mode == 'none' }}
-        shell: bash
-        run: tar -xf "$RUNNER_TEMP/build/workspace.tar"
-      - name: Render distribution templates
-        if: ${{ fromJSON(inputs.config).preparation.mode == 'templates' }}
-        run: node "$CI_RUNTIME/src/templates.js" docker
 
       # Validate all Dockerfiles, including intermediate images.
       - name: Lint Dockerfiles with Hadolint
@@ -71,11 +54,11 @@ jobs:
           docker builder prune --all --force
           df -h /
       # Preserve available reports even when a security check fails.
-      - name: Upload docker-lint-reports
+      - name: Upload release-docker-lint
         uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
-          name: docker-lint-reports
+          name: release-docker-lint
           path: ${{ runner.temp }}/ci-reports
           retention-days: 7
           overwrite: true

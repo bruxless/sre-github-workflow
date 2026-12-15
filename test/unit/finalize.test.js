@@ -42,11 +42,12 @@ describe('CI finalization', () => {
         expect(deps.notify).toHaveBeenCalledTimes(1);
         expect(deps.notify.mock.calls[0][0]).toBe('chat.postMessage');
     });
-    it('reports cleanup failures without suppressing final notifications', async () => {
+    it('warns about cleanup failures without changing successful build status', async () => {
         const deps = dependencies();
         deps.cleanup.mockRejectedValue(new Error('cleanup failed'));
-        await expect(finalize(env, deps)).rejects.toThrow('cleanup failed');
-        expect(deps.notify.mock.calls[1][1].text).toContain('Build Failed');
+        expect(await finalize(env, deps)).toBe('success');
+        expect(deps.warn).toHaveBeenCalledWith(expect.stringContaining('cleanup failed'));
+        expect(deps.notify.mock.calls[1][1].text).toContain('Build Succeeded');
     });
     it('detects Slack API failures even with HTTP 200', async () => {
         await expect(slack('chat.update', {}, 'token', async () => ({ ok: true, json: async () => ({ ok: false, error: 'channel_not_found' }) }))).rejects.toThrow('channel_not_found');

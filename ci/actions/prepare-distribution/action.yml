@@ -1,0 +1,33 @@
+name: Prepare distribution
+description: Restore verified build outputs and prepare Docker or Helm resources
+inputs:
+  target:
+    description: Distribution target (docker or helm)
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Download build outputs
+      uses: actions/download-artifact@v8
+      with:
+        name: tmp-build
+        path: ${{ runner.temp }}/build
+    - name: Verify build metadata
+      shell: bash
+      run: |
+        node "$CI_RUNTIME/src/metadata.js" verify "$RUNNER_TEMP/build/build-metadata.json"
+    - name: Prepare distribution with Maven
+      if: ${{ fromJSON(env.CI_CONFIG).preparation.mode == 'maven' }}
+      uses: $/ci/builders/maven/prepare
+      with:
+        target: ${{ inputs.target }}
+    - name: Restore build outputs
+      if: ${{ fromJSON(env.CI_CONFIG).preparation.mode == 'templates' || fromJSON(env.CI_CONFIG).preparation.mode == 'none' }}
+      shell: bash
+      run: tar -xf "$RUNNER_TEMP/build/workspace.tar"
+    - name: Render distribution templates
+      if: ${{ fromJSON(env.CI_CONFIG).preparation.mode == 'templates' }}
+      shell: bash
+      env:
+        PREPARE_TARGET: ${{ inputs.target }}
+      run: node "$CI_RUNTIME/src/templates.js" "$PREPARE_TARGET"

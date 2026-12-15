@@ -1,15 +1,22 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { parse } from 'yaml';
-import Ajv from 'ajv';
+import { createRequire } from 'node:module';
 import { merge, normalize } from './config.js';
-import { builderRegistry } from './builder-registry.js';
+
+// Supported builders and their distribution strategy.
+export const builderRegistry = Object.freeze({
+    maven: Object.freeze({ label: 'Maven', preparation: 'maven' }),
+    npm: Object.freeze({ label: 'NPM', preparation: 'templates' })
+});
 
 // Register supported builders explicitly; never resolve a user-supplied path.
 const root = new URL('../', import.meta.url);
 
 export function builderConfiguration(builder, override) {
     if (!Object.hasOwn(builderRegistry, builder)) throw new Error(`Unsupported builder: ${builder}`);
+    const require = createRequire(import.meta.url);
+    const { parse } = require('yaml');
+    const Ajv = require('ajv');
     const read = path => readFileSync(fileURLToPath(new URL(path, root)), 'utf8');
     const schema = JSON.parse(read('schemas/ci-config.schema.json'));
     schema.properties[builder] = JSON.parse(read(`builders/${builder}/schema.json`));
@@ -25,5 +32,9 @@ export function builderConfiguration(builder, override) {
     const validate = new Ajv({ allErrors: true }).compile(schema);
     const config = normalize(effective);
     if (!validate(config)) throw new Error(JSON.stringify(validate.errors));
+    // Resolve runner inheritance only after strict schema validation.
+    for (const key of Object.keys(config.runners)) {
+        config.runners[key] ??= structuredClone(config.runners.default);
+    }
     return config;
 }

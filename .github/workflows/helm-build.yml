@@ -14,14 +14,14 @@ on:
 jobs:
   run:
     name: "Prepare & package"
-    runs-on: ${{ fromJSON(inputs.config).runners.helm_build || fromJSON(inputs.config).runners.default }}
+    runs-on: ${{ fromJSON(inputs.config).runners.helm_build }}
     env:
       CI_CONFIG: ${{ inputs.config }}
       BUILD_NUMBER: ${{ inputs.build_number }}
       PROJECT_VERSION: ${{ inputs.project_version }}
     steps:
       - name: Disk diagnostics
-        if: always()
+        if: ${{ fromJSON(inputs.config).cleanup.helm_build }}
         uses: $/ci/actions/disk
         with:
           cleanup: ${{ fromJSON(inputs.config).cleanup.helm_build }}
@@ -30,27 +30,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: $/ci
-      - name: Download build outputs
-        uses: actions/download-artifact@v8
-        with:
-          name: tmp-build
-          path: ${{ runner.temp }}/build
-      - name: Verify build metadata
-        shell: bash
-        run: |
-          node "$CI_RUNTIME/src/metadata.js" verify "$RUNNER_TEMP/build/build-metadata.json"
-      - name: Prepare distribution with Maven
-        if: ${{ fromJSON(inputs.config).preparation.mode == 'maven' }}
-        uses: $/ci/builders/maven/prepare
+      - name: Prepare Helm distribution
+        uses: $/ci/actions/prepare-distribution
         with:
           target: helm
-      - name: Restore build outputs
-        if: ${{ fromJSON(inputs.config).preparation.mode == 'templates' || fromJSON(inputs.config).preparation.mode == 'none' }}
-        shell: bash
-        run: tar -xf "$RUNNER_TEMP/build/workspace.tar"
-      - name: Render distribution templates
-        if: ${{ fromJSON(inputs.config).preparation.mode == 'templates' }}
-        run: node "$CI_RUNTIME/src/templates.js" helm
+
       - name: Setup Helm
         uses: azure/setup-helm@v5
         with:
@@ -71,7 +55,7 @@ jobs:
           compression-level: 0
           if-no-files-found: error
       - name: Disk diagnostics
-        if: always()
+        if: ${{ failure() }}
         uses: $/ci/actions/disk
         with:
           cleanup: "false"

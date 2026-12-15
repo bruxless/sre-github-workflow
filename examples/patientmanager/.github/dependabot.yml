@@ -16,6 +16,34 @@ updates:
       - "java"
     commit-message:
       prefix: "build(maven)"
+    groups:
+      spring:
+        patterns:
+          - "org.springframework:*"
+          - "org.springframework.*:*"
+        update-types: ["minor", "patch"]
+      jackson:
+        patterns:
+          - "com.fasterxml.jackson:*"
+          - "com.fasterxml.jackson.*:*"
+          - "tools.jackson:*"
+          - "tools.jackson.*:*"
+        update-types: ["minor", "patch"]
+      test-dependencies:
+        patterns:
+          - "org.junit:*"
+          - "org.junit.*:*"
+          - "org.mockito:*"
+          - "org.testcontainers:*"
+          - "org.assertj:*"
+        update-types: ["minor", "patch"]
+      maven-plugins:
+        patterns:
+          - "org.apache.maven.plugins:*"
+        update-types: ["minor", "patch"]
+      other-dependencies:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   # Adjust the directory to the actual tracked Dockerfile locations if needed.
   # Generated target directories must not be used here.
@@ -49,3 +77,7 @@ updates:
       - "github-actions"
     commit-message:
       prefix: "build(ci)"
+    groups:
+      github-actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]

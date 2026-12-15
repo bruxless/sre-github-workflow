@@ -31,7 +31,7 @@ function cleanArtifacts(env) {
     for (const id of ids) execFileSync('gh', ['api', '--method', 'DELETE', `repos/${env.GITHUB_REPOSITORY}/actions/artifacts/${id}`], { timeout: 15000 });
 }
 
-/** Finalize the CI; only non-Slack failures affect the job result. */
+/** Finalize the CI; Slack and temporary artifact cleanup are best effort. */
 export async function finalize(env, {
     cleanup = () => cleanArtifacts(env),
     writeSummary = text => appendFileSync(env.GITHUB_STEP_SUMMARY, text),
@@ -54,7 +54,7 @@ export async function finalize(env, {
         try {
             await cleanup();
         } catch (error) {
-            recordFailure(error);
+            warn(`Temporary artifact cleanup failed: ${error.message}`);
         }
     } else {
         console.log('Temporary artifacts retained for retry (one-day retention).');

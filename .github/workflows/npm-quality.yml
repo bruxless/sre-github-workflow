@@ -5,9 +5,6 @@ on:
       config:
         type: string
         required: true
-      build_number:
-        type: string
-        required: true
       project_version:
         type: string
         required: true
@@ -29,7 +26,7 @@ on:
 jobs:
   run:
     name: Analyze & scan
-    runs-on: ${{ fromJSON(inputs.config).runners.quality || fromJSON(inputs.config).runners.default }}
+    runs-on: ${{ fromJSON(inputs.config).runners.quality }}
     env:
       CI_CONFIG: ${{ inputs.config }}
       PROJECT_VERSION: ${{ inputs.project_version }}
@@ -110,7 +107,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
-          name: build-quality-reports
+          name: release-build-quality
           path: |
             target/eslint_npm.sarif
             ${{ runner.temp }}/ci-reports/*.sarif
@@ -121,7 +118,7 @@ jobs:
         if: ${{ always() && fromJSON(inputs.config).security.sbom.build.enabled }}
         uses: actions/upload-artifact@v7
         with:
-          name: build-sbom
+          name: release-build-sbom
           path: target/bom.*
           retention-days: 7
           overwrite: true
@@ -133,7 +130,7 @@ jobs:
           path: ${{ runner.temp }}/trivy
           key: ${{ steps.trivy.outputs.cache-primary-key }}
       - name: Disk diagnostics
-        if: ${{ always() }}
+        if: ${{ failure() }}
         uses: $/ci/actions/disk
         with:
           cleanup: "false"

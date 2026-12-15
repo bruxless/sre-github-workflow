@@ -11,16 +11,13 @@ on:
       develop:
         type: string
         required: true
-      publish_enabled:
-        type: string
-        required: true
     outputs:
       project_version:
         value: ${{ jobs.run.outputs.project_version }}
 jobs:
   run:
     name: "Compile & test"
-    runs-on: ${{ fromJSON(inputs.config).runners.build || fromJSON(inputs.config).runners.default }}
+    runs-on: ${{ fromJSON(inputs.config).runners.build }}
     outputs:
       project_version: ${{ steps.version.outputs.project_version }}
     env:
@@ -134,11 +131,11 @@ jobs:
           retention-days: 7
           overwrite: true
           if-no-files-found: ignore
-      - name: Upload build-sbom
+      - name: Upload release-build-sbom
         uses: actions/upload-artifact@v7
         if: ${{ always() && fromJSON(inputs.config).security.sbom.build.enabled }}
         with:
-          name: build-sbom
+          name: release-build-sbom
           path: target/bom.*
           retention-days: 7
           overwrite: true
@@ -191,7 +188,7 @@ jobs:
           path: ~/.m2/repository
           key: ${{ steps.maven.outputs.cache-primary-key }}
       - name: Disk diagnostics
-        if: always()
+        if: ${{ failure() }}
         uses: $/ci/actions/disk
         with:
           cleanup: "false"

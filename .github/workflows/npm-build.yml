@@ -11,16 +11,13 @@ on:
       develop:
         type: string
         required: true
-      publish_enabled:
-        type: string
-        required: true
     outputs:
       project_version:
         value: ${{ jobs.run.outputs.project_version }}
 jobs:
   run:
     name: Build & test
-    runs-on: ${{ fromJSON(inputs.config).runners.build || fromJSON(inputs.config).runners.default }}
+    runs-on: ${{ fromJSON(inputs.config).runners.build }}
     outputs:
       project_version: ${{ steps.version.outputs.project_version }}
     steps:
@@ -102,7 +99,7 @@ jobs:
           overwrite: true
           if-no-files-found: error
       - name: Disk diagnostics
-        if: ${{ always() }}
+        if: ${{ failure() }}
         uses: $/ci/actions/disk
         with:
           cleanup: "false"

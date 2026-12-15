@@ -16,7 +16,7 @@ describe('Builder configuration', () => {
             const config = builderConfiguration(builder, project);
             expect(config.builder).toBe(builder);
             expect(config.preparation.mode).toBe(mode);
-            expect(config.runners.build).toBeNull();
+            expect(config.runners.build).toEqual(config.runners.default);
             expect(config.security.trivy.build.enabled).toBe(true);
             expect(config.docker.images.length).toBeGreaterThan(0);
             expect(config).not.toHaveProperty(builder === 'npm' ? 'maven' : 'npm');
@@ -24,11 +24,12 @@ describe('Builder configuration', () => {
     }
     it('supports generic overrides', () => {
         const config = builderConfiguration('maven', {
-            runners: { build: 'ubuntu-24.04' },
+            runners: { default: ['self-hosted', 'linux'], build: 'ubuntu-24.04' },
             cleanup: { quality: true },
             security: { trivy: { build: { enabled: false, timeout: '10m' } } }
         });
         expect(config.runners.build).toBe('ubuntu-24.04');
+        expect(config.runners.quality).toEqual(['self-hosted', 'linux']);
         expect(config.cleanup.quality).toBe(true);
         expect(config.security.trivy.build.enabled).toBe(false);
     });

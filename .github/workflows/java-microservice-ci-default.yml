@@ -67,7 +67,6 @@ jobs:
       config: ${{ needs.initialize.outputs.config }}
       build_number: ${{ needs.initialize.outputs.build_number }}
       develop: ${{ needs.initialize.outputs.develop }}
-      publish_enabled: ${{ needs.initialize.outputs.publish_enabled }}
 
   # Complete Maven quality checks before building Docker images and Helm charts.
   maven-quality:
@@ -106,7 +105,6 @@ jobs:
     uses: $/.github/workflows/docker-quality.yml
     with:
       config: ${{ needs.initialize.outputs.config }}
-      build_number: ${{ needs.initialize.outputs.build_number }}
       project_version: ${{ needs.maven-build.outputs.project_version }}
   helm-build:
     name: "🔨 Helm · Build & Test"
@@ -128,7 +126,6 @@ jobs:
     uses: $/.github/workflows/helm-quality.yml
     with:
       config: ${{ needs.initialize.outputs.config }}
-      build_number: ${{ needs.initialize.outputs.build_number }}
       project_version: ${{ needs.maven-build.outputs.project_version }}
 
   # Only publish after all required jobs succeed. Disabled optional jobs may be skipped.
@@ -154,7 +151,6 @@ jobs:
     uses: $/.github/workflows/publish.yml
     with:
       config: ${{ needs.initialize.outputs.config }}
-      build_number: ${{ needs.initialize.outputs.build_number }}
       project_version: ${{ needs.maven-build.outputs.project_version }}
       docker_enabled: ${{ needs.initialize.outputs.docker_enabled }}
       helm_enabled: ${{ needs.initialize.outputs.helm_enabled }}

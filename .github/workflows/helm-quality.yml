@@ -5,22 +5,19 @@ on:
       config:
         type: string
         required: true
-      build_number:
-        type: string
-        required: true
       project_version:
         type: string
         required: true
 jobs:
   run:
     name: "Lint & scan"
-    runs-on: ${{ fromJSON(inputs.config).runners.helm_quality || fromJSON(inputs.config).runners.default }}
+    runs-on: ${{ fromJSON(inputs.config).runners.helm_quality }}
     env:
       CI_CONFIG: ${{ inputs.config }}
-      BUILD_NUMBER: ${{ inputs.build_number }}
       PROJECT_VERSION: ${{ inputs.project_version }}
     steps:
       - name: Disk diagnostics
+        if: ${{ fromJSON(inputs.config).cleanup.helm_quality }}
         uses: $/ci/actions/disk
         with:
           cleanup: ${{ fromJSON(inputs.config).cleanup.helm_quality }}
@@ -48,17 +45,17 @@ jobs:
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" helm-scan
-      - name: Upload helm-reports
+      - name: Upload release-helm-quality
         uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
-          name: helm-reports
+          name: release-helm-quality
           path: ${{ runner.temp }}/ci-reports
           retention-days: 7
           overwrite: true
           if-no-files-found: ignore
       - name: Disk diagnostics
-        if: always()
+        if: ${{ failure() }}
         uses: $/ci/actions/disk
         with:
           cleanup: "false"

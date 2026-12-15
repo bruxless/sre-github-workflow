@@ -29,7 +29,7 @@ on:
 jobs:
   run:
     name: "Analyze & scan"
-    runs-on: ${{ fromJSON(inputs.config).runners.quality || fromJSON(inputs.config).runners.default }}
+    runs-on: ${{ fromJSON(inputs.config).runners.quality }}
     env:
       CI_CONFIG: ${{ inputs.config }}
       BUILD_NUMBER: ${{ inputs.build_number }}
@@ -134,11 +134,11 @@ jobs:
           node "$CI_RUNTIME/src/runtime.js" build-scan
 
       # Keep the report for troubleshooting or release assets.
-      - name: Upload build-quality-reports
+      - name: Upload release-build-quality
         uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
-          name: build-quality-reports
+          name: release-build-quality
           path: ${{ runner.temp }}/ci-reports/*.sarif
           retention-days: 7
           overwrite: true
@@ -162,7 +162,7 @@ jobs:
           path: ${{ runner.temp }}/trivy
           key: ${{ steps.trivy.outputs.cache-primary-key }}
       - name: Disk diagnostics
-        if: always()
+        if: ${{ failure() }}
         uses: $/ci/actions/disk
         with:
           cleanup: "false"

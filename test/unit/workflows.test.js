@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { describe, it, expect } from 'vitest';
 import { jobLabel } from '../../ci/src/slack.js';
-import { builderRegistry } from '../../ci/src/builder-registry.js';
+import { builderRegistry } from '../../ci/src/builders.js';
 
 // Reuse the production YAML parser rather than introducing another dependency.
 const require = createRequire(new URL('../../ci/package.json', import.meta.url));
@@ -123,12 +123,29 @@ describe('Workflow validation', () => {
             expect(build.some(step => step.with?.name === 'tmp-build')).toBe(true);
             expect(build.some(step => step.with?.name === 'build-metadata' && step.with?.['retention-days'] === 7)).toBe(true);
             expect(quality.some(step => step.with?.name === 'tmp-build')).toBe(true);
-            expect(quality.some(step => step.with?.name === 'build-quality-reports')).toBe(true);
+            expect(quality.some(step => step.with?.name === 'release-build-quality')).toBe(true);
             expect(build.some(step => step.run?.includes('build-metadata.json'))).toBe(true);
         }
         for (const file of ['docker-build.yml', 'helm-build.yml', 'publish.yml', 'finalize.yml']) {
             const serialized = JSON.stringify(workflows[file]);
             expect(serialized).not.toMatch(/project_type|tmp-(maven|npm)-build|\.builder\s*[!=]=/);
+        }
+    });
+    it('keeps distribution preparation and release report collection shared', () => {
+        for (const target of ['docker', 'helm']) {
+            const steps = workflows[`${target}-build.yml`].jobs.run.steps;
+            expect(steps.filter(step => step.uses === '$/ci/actions/prepare-distribution')).toHaveLength(1);
+            expect(steps.find(step => step.uses === '$/ci/actions/prepare-distribution').with.target).toBe(target);
+        }
+        expect(workflows['publish.yml'].jobs.run.steps.filter(step => step.with?.pattern === 'release-*')).toHaveLength(1);
+    });
+    it('does not declare unused inputs in the builder and distribution jobs', () => {
+        for (const name of ['maven-build', 'maven-quality', 'npm-build', 'npm-quality', 'docker-build', 'docker-quality', 'helm-build', 'helm-quality', 'publish']) {
+            const workflow = workflows[`${name}.yml`];
+            const jobs = JSON.stringify(workflow.jobs);
+            for (const key of Object.keys(workflow.on.workflow_call.inputs || {})) {
+                expect(jobs, `${name}: unused input ${key}`).toMatch(new RegExp(`inputs\\.${key}\\b`));
+            }
         }
     });
     it('validates the example caller interfaces', () => {

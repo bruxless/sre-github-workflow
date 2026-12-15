@@ -1,4 +1,4 @@
-import { builderRegistry } from './builder-registry.js';
+import { builderRegistry } from './builders.js';
 
 // Display labels mirror the main workflow without changing technical job IDs.
 const jobLabels = {

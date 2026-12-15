@@ -5,9 +5,6 @@ on:
       config:
         type: string
         required: true
-      build_number:
-        type: string
-        required: true
       project_version:
         type: string
         required: true
@@ -34,10 +31,9 @@ on:
 jobs:
   run:
     name: "Push & release"
-    runs-on: ${{ fromJSON(inputs.config).runners.publish || fromJSON(inputs.config).runners.default }}
+    runs-on: ${{ fromJSON(inputs.config).runners.publish }}
     env:
       CI_CONFIG: ${{ inputs.config }}
-      BUILD_NUMBER: ${{ inputs.build_number }}
       PROJECT_VERSION: ${{ inputs.project_version }}
     steps:
       - name: Disk diagnostics
@@ -122,37 +118,11 @@ jobs:
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" publish-helm
-      - name: Download build SBOM
+      - name: Download release reports
         uses: actions/download-artifact@v8
         if: ${{ inputs.release_enabled == 'true' }}
         with:
-          pattern: build-sbom
-          path: ${{ runner.temp }}/ci-transfer/reports
-      - name: Download build quality reports
-        uses: actions/download-artifact@v8
-        if: ${{ inputs.release_enabled == 'true' }}
-        with:
-          pattern: build-quality-reports
-          path: ${{ runner.temp }}/ci-transfer/reports
-      - name: Download docker-lint-reports
-        uses: actions/download-artifact@v8
-        if: ${{ inputs.release_enabled == 'true' }}
-        with:
-          pattern: docker-lint-reports
-          path: ${{ runner.temp }}/ci-transfer/reports
-
-      - name: Download docker-reports
-        uses: actions/download-artifact@v8
-        if: ${{ inputs.release_enabled == 'true' }}
-        with:
-          pattern: docker-reports
-          path: ${{ runner.temp }}/ci-transfer/reports
-
-      - name: Download helm-reports
-        uses: actions/download-artifact@v8
-        if: ${{ inputs.release_enabled == 'true' && inputs.helm_enabled == 'true' }}
-        with:
-          pattern: helm-reports
+          pattern: release-*
           path: ${{ runner.temp }}/ci-transfer/reports
 
       # Attach the retained security reports to the release after registry publication.
@@ -164,7 +134,7 @@ jobs:
         run: |
           node "$CI_RUNTIME/src/runtime.js" release
       - name: Disk diagnostics
-        if: always()
+        if: ${{ failure() }}
         uses: $/ci/actions/disk
         with:
           cleanup: "false"
