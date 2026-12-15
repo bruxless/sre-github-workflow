@@ -1,14 +1,14 @@
 // Display labels mirror the main workflow without changing technical job IDs.
 const jobLabels = {
-    'initialize': '⚙️ Initialize CI',
-    'maven-build': '☕ Maven · Build & Test',
-    'maven-quality': '🔍 Maven · Quality & Security',
-    'docker-build': '🐳 Docker · Build & Test',
-    'docker-quality': '🔍 Docker · Quality & Security',
-    'helm-build': '⎈ Helm · Build & Test',
-    'helm-quality': '🔍 Helm · Quality & Security',
-    'publish': '📦 Publish Artifacts',
-    'finalize': '🏁 Finalize CI',
+    'initialize': '⚙️ Initialize',
+    'maven-build': '🔨 Maven · Build & Test',
+    'maven-quality': '🛡️ Maven · Quality & Security',
+    'docker-build': '🔨 Docker · Build & Test',
+    'docker-quality': '🛡️ Docker · Quality & Security',
+    'helm-build': '🔨 Helm · Build & Test',
+    'helm-quality': '🛡️ Helm · Quality & Security',
+    'publish': '🚀 Publish Artifacts',
+    'finalize': '🏁 Finalize',
 };
 
 /** Return a readable job label, falling back to the original ID. */

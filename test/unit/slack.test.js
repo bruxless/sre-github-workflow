@@ -12,7 +12,7 @@ const message = {
 
 describe('Slack notifications', () => {
     it('uses readable labels and preserves unknown job IDs', () => {
-        expect(jobLabel('maven-build')).toBe('☕ Maven · Build & Test');
+        expect(jobLabel('maven-build')).toBe('🔨 Maven · Build & Test');
         expect(jobLabel('custom-job')).toBe('custom-job');
     });
 
@@ -25,11 +25,11 @@ describe('Slack notifications', () => {
     it('shows only unsuccessful jobs', () => {
         const payload = buildSlackMessage({ ...message, status: 'failure' });
         const details = payload.attachments[0].blocks[2].elements[0].text;
-        expect(details).toContain(':x: 🐳 Docker · Build');
-        expect(details).toContain(':x: 🔍 Docker · Quality &amp; Security');
+        expect(details).toContain(':x: 🔨 Docker · Build');
+        expect(details).toContain(':x: 🛡️ Docker · Quality &amp; Security');
         expect(details).not.toContain('Maven · Build');
         expect(details).not.toContain('Helm · Build');
-        expect(details).toContain(':x: 🔍 Helm · Quality &amp; Security');
+        expect(details).toContain(':x: 🛡️ Helm · Quality &amp; Security');
     });
 
     it('supports cancelled releases and missing versions', () => {

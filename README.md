@@ -144,6 +144,8 @@ The Maven build deliberately exposes five separate steps (`compile`, `test`, `pa
 
 ### Slack notifications
 
+The initial Slack message is the first initialization step, before checkout and configuration validation. A failed initial notification does not block the build. Finalize performs artifact cleanup and writes the summary before notifying Slack; the CI message is updated last, after the release notification when applicable. Explicit cancellation status is passed to finalize. Cancellation notifications are best effort: GitHub may terminate or prevent finalization during forced cancellation. If no initial timestamp is available, finalize posts a new CI message.
+
 The CI channel receives one compact message per run, updated when the build ends. A blue attachment indicates a running build, green indicates success, red indicates failure and amber indicates cancellation. The message includes the repository, branch, version when available, and a link to the run. Only failed or cancelled jobs are listed; the full job table remains in the GitHub Actions summary. The release channel receives a separate notification when release publication is enabled.
 
 ## Optional runner cleanup
@@ -174,7 +176,7 @@ The two Docker-specific safeguards can also be disabled if disk measurements sho
 
 ### Job display names
 
-The main workflow assigns readable names and icons to each job. Reusable workflows use short inner job names; GitHub may display both names together. Technical job IDs remain stable for dependencies and outputs. Slack failure details and the GitHub step summary use the same display labels. When changing a label, update the main workflow and `ci/src/slack.js` together.
+The main workflow uses a consistent phase-based icon convention: ⚙️ Initialize, 🔨 Build & Test, 🛡️ Quality & Security, 🚀 Publish Artifacts, and 🏁 Finalize. Release and workflow tests use 🏷️ and 🧪 respectively. Reusable workflows use short inner job names; GitHub may display both names together. Technical job IDs remain stable for dependencies and outputs. Slack failure details and the GitHub step summary use the same display labels. When changing a label, update the main workflow and `ci/src/slack.js` together.
 
 ## Dependabot example
 

@@ -33,7 +33,7 @@ on:
         required: true
 jobs:
   run:
-    name: "Publish"
+    name: "Push & release"
     runs-on: ${{ fromJSON(inputs.config).runners.publish || fromJSON(inputs.config).runners.default }}
     env:
       CI_CONFIG: ${{ inputs.config }}
@@ -75,14 +75,14 @@ jobs:
           version: v3.22.1
 
       # Registry credentials are restricted to this publication job.
-      - name: AWS credentials
+      - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v6.3.0
         if: ${{ inputs.docker_enabled == 'true' || inputs.helm_enabled == 'true' }}
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ inputs.aws_region }}
-      - name: Registry login
+      - name: Log in to Docker registry
         if: ${{ inputs.docker_enabled == 'true' }}
         env:
           ECR_URL: ${{ inputs.ecr_url }}
@@ -91,14 +91,14 @@ jobs:
           aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_URL"
 
       # Verify every local image ID before tagging and pushing any image.
-      - name: Publish Docker
+      - name: Publish Docker images
         if: ${{ inputs.docker_enabled == 'true' }}
         env:
           ECR_URL: ${{ inputs.ecr_url }}
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" publish-docker
-      - name: Helm registry login
+      - name: Log in to Helm registry
         if: ${{ inputs.helm_enabled == 'true' }}
         env:
           ECR_URL: ${{ inputs.ecr_url }}
@@ -107,7 +107,7 @@ jobs:
           aws ecr get-login-password --region "$AWS_REGION" | helm registry login --username AWS --password-stdin "$ECR_URL"
 
       # Publish the already packaged charts.
-      - name: Publish Helm
+      - name: Publish Helm charts
         if: ${{ inputs.helm_enabled == 'true' }}
         env:
           ECR_URL: ${{ inputs.ecr_url }}

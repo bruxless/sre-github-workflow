@@ -1,4 +1,4 @@
-name: Release
+name: "🏷️ Release"
 
 on:
   workflow_dispatch:
@@ -27,6 +27,7 @@ permissions:
 
 jobs:
   release:
+    name: "Release"
     uses: bruxless/sre-github-workflow/.github/workflows/java-microservice-release-default.yml@v2
     with:
       runner: ${{ vars.CI_RELEASE_RUNNER || 'ubuntu-26.04' }}

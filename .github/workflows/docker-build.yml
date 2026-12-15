@@ -13,7 +13,7 @@ on:
         required: true
 jobs:
   run:
-    name: "Prepare & Build"
+    name: "Prepare & build"
     runs-on: ${{ fromJSON(inputs.config).runners.docker_build || fromJSON(inputs.config).runners.default }}
     env:
       CI_CONFIG: ${{ inputs.config }}
@@ -34,7 +34,7 @@ jobs:
         with:
           java-version: ${{ fromJSON(inputs.config).maven.java_version }}
           distribution: ${{ fromJSON(inputs.config).maven.java_distribution }}
-      - name: Restore maven
+      - name: Restore Maven cache
         uses: actions/cache/restore@v6
         id: maven
         with:
@@ -60,7 +60,7 @@ jobs:
           fi
 
       # Generate Dockerfiles with the Docker Maven profile.
-      - name: Docker Prepare
+      - name: Prepare Docker build
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
         shell: bash
@@ -68,7 +68,7 @@ jobs:
           mvn -B process-resources -Pci,docker -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
 
       # Validate all Dockerfiles, including intermediate images.
-      - name: Hadolint
+      - name: Lint Dockerfiles with Hadolint
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" docker-lint
@@ -98,7 +98,7 @@ jobs:
           if-no-files-found: ignore
 
       # Save caches before reclaiming disk space for the image archive.
-      - name: Save maven
+      - name: Save Maven cache
         uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.maven.outcome == 'success' && steps.maven.outputs.cache-hit != 'true' }}
         with:

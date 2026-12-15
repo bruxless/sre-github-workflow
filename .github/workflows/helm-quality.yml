@@ -13,7 +13,7 @@ on:
         required: true
 jobs:
   run:
-    name: "Lint & Scan"
+    name: "Lint & scan"
     runs-on: ${{ fromJSON(inputs.config).runners.helm_quality || fromJSON(inputs.config).runners.default }}
     env:
       CI_CONFIG: ${{ inputs.config }}
@@ -34,14 +34,14 @@ jobs:
         uses: azure/setup-helm@v5
         with:
           version: v3.22.1
-      - name: Helm lint
+      - name: Lint Helm charts
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" helm-lint
       - name: Setup Trivy
         if: ${{ fromJSON(inputs.config).security.trivy.helm.enabled }}
         uses: $/ci/actions/setup-trivy
-      - name: Trivy Helm misconfigurations
+      - name: Scan Helm charts with Trivy
         if: ${{ fromJSON(inputs.config).security.trivy.helm.enabled }}
         env:
           TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy

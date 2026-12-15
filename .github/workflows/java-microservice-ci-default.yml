@@ -45,7 +45,7 @@ jobs:
 
   # Resolve the project configuration once and share it with all downstream jobs.
   initialize:
-    name: "⚙️ Initialize CI"
+    name: "⚙️ Initialize"
     permissions:
       contents: read
     uses: $/.github/workflows/initialize.yml
@@ -57,7 +57,7 @@ jobs:
 
   # Compile and test once; transfer the generated files rather than relying on caches.
   maven-build:
-    name: "☕ Maven · Build & Test"
+    name: "🔨 Maven · Build & Test"
     needs: [initialize]
     permissions:
       contents: read
@@ -70,7 +70,7 @@ jobs:
 
   # Complete Maven quality checks before building Docker images and Helm charts.
   maven-quality:
-    name: "🔍 Maven · Quality & Security"
+    name: "🛡️ Maven · Quality & Security"
     needs: [initialize, maven-build]
     permissions:
       contents: read
@@ -86,7 +86,7 @@ jobs:
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
   docker-build:
-    name: "🐳 Docker · Build & Test"
+    name: "🔨 Docker · Build & Test"
     needs: [initialize, maven-build, maven-quality]
     if: ${{ needs.initialize.outputs.docker_enabled == 'true' }}
     permissions:
@@ -97,7 +97,7 @@ jobs:
       build_number: ${{ needs.initialize.outputs.build_number }}
       project_version: ${{ needs.maven-build.outputs.project_version }}
   docker-quality:
-    name: "🔍 Docker · Quality & Security"
+    name: "🛡️ Docker · Quality & Security"
     needs: [initialize, maven-build, docker-build]
     if: ${{ needs.initialize.outputs.docker_enabled == 'true' }}
     permissions:
@@ -108,7 +108,7 @@ jobs:
       build_number: ${{ needs.initialize.outputs.build_number }}
       project_version: ${{ needs.maven-build.outputs.project_version }}
   helm-build:
-    name: "⎈ Helm · Build & Test"
+    name: "🔨 Helm · Build & Test"
     needs: [initialize, maven-build, maven-quality]
     if: ${{ needs.initialize.outputs.helm_enabled == 'true' }}
     permissions:
@@ -119,7 +119,7 @@ jobs:
       build_number: ${{ needs.initialize.outputs.build_number }}
       project_version: ${{ needs.maven-build.outputs.project_version }}
   helm-quality:
-    name: "🔍 Helm · Quality & Security"
+    name: "🛡️ Helm · Quality & Security"
     needs: [initialize, maven-build, helm-build]
     if: ${{ needs.initialize.outputs.helm_enabled == 'true' }}
     permissions:
@@ -132,7 +132,7 @@ jobs:
 
   # Only publish after all required jobs succeed. Disabled optional jobs may be skipped.
   publish:
-    name: "📦 Publish Artifacts"
+    name: "🚀 Publish Artifacts"
     needs: [initialize, maven-build, maven-quality, docker-build, docker-quality, helm-build, helm-quality]
     if: >-
       ${{ !cancelled() &&
@@ -166,7 +166,7 @@ jobs:
 
   # Always notify; clean up transfer artifacts only after success.
   finalize:
-    name: "🏁 Finalize CI"
+    name: "🏁 Finalize"
     needs: [initialize, maven-build, maven-quality, docker-build, docker-quality, helm-build, helm-quality, publish]
     if: ${{ always() }}
     permissions:
@@ -174,6 +174,7 @@ jobs:
       actions: write
     uses: $/.github/workflows/finalize.yml
     with:
+      cancelled: ${{ cancelled() }}
       results: ${{ toJSON(needs) }}
       slack_message_ts: ${{ needs.initialize.outputs.slack_message_ts }}
       release_enabled: ${{ needs.initialize.outputs.release_enabled }}

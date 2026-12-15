@@ -13,7 +13,7 @@ on:
         required: true
 jobs:
   run:
-    name: "Prepare & Package"
+    name: "Prepare & package"
     runs-on: ${{ fromJSON(inputs.config).runners.helm_build || fromJSON(inputs.config).runners.default }}
     env:
       CI_CONFIG: ${{ inputs.config }}
@@ -35,7 +35,7 @@ jobs:
         with:
           java-version: ${{ fromJSON(inputs.config).maven.java_version }}
           distribution: ${{ fromJSON(inputs.config).maven.java_distribution }}
-      - name: Restore maven
+      - name: Restore Maven cache
         uses: actions/cache/restore@v6
         id: maven
         with:
@@ -65,7 +65,7 @@ jobs:
           version: v3.22.1
 
       # Generate all charts in one Maven invocation.
-      - name: Helm Prepare
+      - name: Prepare Helm charts
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
         shell: bash
@@ -86,7 +86,7 @@ jobs:
           overwrite: true
           compression-level: 0
           if-no-files-found: error
-      - name: Save maven
+      - name: Save Maven cache
         uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.maven.outcome == 'success' && steps.maven.outputs.cache-hit != 'true' }}
         with:

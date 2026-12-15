@@ -2,6 +2,10 @@ name: Finalize
 on:
   workflow_call:
     inputs:
+      cancelled:
+        type: boolean
+        required: false
+        default: false
       results:
         type: string
         required: true
@@ -25,14 +29,19 @@ on:
         required: true
 jobs:
   run:
-    name: "Notify & Clean"
+    name: "Clean & notify"
+    if: ${{ always() }}
     runs-on: ubuntu-26.04
     steps:
       - uses: $/ci
+        if: ${{ always() }}
 
-      # Update Slack, write the run summary and delete temporary artifacts after success.
-      - name: Finalize build
+      # Clean up and write the summary before sending the final Slack notification.
+      - name: 💬 Finalize & notify Slack
+        if: ${{ always() }}
+        timeout-minutes: 5
         env:
+          CI_CANCELLED: ${{ inputs.cancelled || cancelled() }}
           RESULTS: ${{ inputs.results }}
           SLACK_TS: ${{ inputs.slack_message_ts }}
           RELEASE_ENABLED: ${{ inputs.release_enabled }}

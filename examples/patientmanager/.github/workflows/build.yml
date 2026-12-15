@@ -1,4 +1,4 @@
-name: Build
+name: "🔧 Continuous Integration"
 run-name: Build ${{ github.repository }} for branch ${{ github.ref_name }}
 on:
   push:
@@ -8,6 +8,7 @@ permissions:
   actions: write
 jobs:
   build:
+    name: "CI"
     uses: bruxless/sre-github-workflow/.github/workflows/java-microservice-ci-default.yml@v2
     with:
       project_name: patientmanager

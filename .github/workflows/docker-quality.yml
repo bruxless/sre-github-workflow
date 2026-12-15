@@ -13,7 +13,7 @@ on:
         required: true
 jobs:
   run:
-    name: "SBOM & Scan"
+    name: "Generate SBOM & scan"
     runs-on: ${{ fromJSON(inputs.config).runners.docker_quality || fromJSON(inputs.config).runners.default }}
     env:
       CI_CONFIG: ${{ inputs.config }}
@@ -40,14 +40,14 @@ jobs:
         if: ${{ fromJSON(inputs.config).security.sbom.docker.enabled }}
 
       # Only publishable images receive an SBOM and vulnerability scan.
-      - name: Docker SBOM
+      - name: Generate Docker SBOM
         if: ${{ fromJSON(inputs.config).security.sbom.docker.enabled }}
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" docker-sbom
 
       # Restore the vulnerability databases once for all image scans.
-      - name: Restore trivy
+      - name: Restore Trivy cache
         if: ${{ fromJSON(inputs.config).security.trivy.docker.enabled }}
         uses: actions/cache/restore@v6
         id: trivy
@@ -60,7 +60,7 @@ jobs:
       - name: Setup Trivy
         if: ${{ fromJSON(inputs.config).security.trivy.docker.enabled }}
         uses: $/ci/actions/setup-trivy
-      - name: Trivy images
+      - name: Scan Docker images with Trivy
         if: ${{ fromJSON(inputs.config).security.trivy.docker.enabled }}
         env:
           TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy
@@ -81,7 +81,7 @@ jobs:
           overwrite: true
           if-no-files-found: ignore
 
-      - name: Save trivy
+      - name: Save Trivy cache
         uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.trivy.outcome == 'success' && steps.trivy.outputs.cache-hit != 'true' }}
         with:

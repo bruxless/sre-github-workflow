@@ -19,7 +19,7 @@ on:
         value: ${{ jobs.run.outputs.project_version }}
 jobs:
   run:
-    name: "Build & Test"
+    name: "Compile & test"
     runs-on: ${{ fromJSON(inputs.config).runners.maven_build || fromJSON(inputs.config).runners.default }}
     outputs:
       project_version: ${{ steps.version.outputs.project_version }}
@@ -42,7 +42,7 @@ jobs:
           distribution: ${{ fromJSON(inputs.config).maven.java_distribution }}
 
       # Restore dependencies using the original POMs before changing the project version.
-      - name: Restore maven
+      - name: Restore Maven cache
         uses: actions/cache/restore@v6
         id: maven
         with:
@@ -157,7 +157,7 @@ jobs:
           if-no-files-found: error
 
       # Save only when the exact immutable cache key did not already exist.
-      - name: Save maven
+      - name: Save Maven cache
         uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.maven.outcome == 'success' && steps.maven.outputs.cache-hit != 'true' }}
         with:
