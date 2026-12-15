@@ -81,25 +81,13 @@ jobs:
         shell: bash
         run: |
           mvn -B compile -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
-      - name: Maven unit tests
-        env:
-          POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
-        shell: bash
-        run: |
-          mvn -B test -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
-      - name: Maven package
-        env:
-          POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
-        shell: bash
-        run: |
-          mvn -B package -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
-      - name: Maven integration tests
+      - name: Maven tests
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
         shell: bash
         run: |
           mvn -B integration-test verify -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
-      - name: Maven install
+      - name: Maven package
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
         shell: bash
@@ -114,7 +102,6 @@ jobs:
           name: maven-test-logs
           path: "**/*.log"
           retention-days: 7
-          overwrite: true
           if-no-files-found: ignore
       - name: Upload maven-test-reports
         uses: actions/upload-artifact@v7
@@ -126,7 +113,6 @@ jobs:
             **/surefire-reports
             **/failsafe-reports
           retention-days: 7
-          overwrite: true
           if-no-files-found: ignore
       - name: Upload maven-sbom
         uses: actions/upload-artifact@v7
@@ -135,7 +121,6 @@ jobs:
           name: maven-sbom
           path: target/bom.*
           retention-days: 7
-          overwrite: true
           if-no-files-found: ignore
 
       # Transfer modified POMs, generated targets and newly written Maven repository files.
@@ -152,7 +137,6 @@ jobs:
           name: tmp-maven-build
           path: ${{ runner.temp }}/maven-build
           retention-days: 1
-          overwrite: true
           if-no-files-found: error
 
       # Save only when the exact immutable cache key did not already exist.
