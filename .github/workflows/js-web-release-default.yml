@@ -135,6 +135,8 @@ jobs:
           # Default to the next patch development version.
           next_version="$SOURCE_VERSION"
           if [[ -z "$next_version" ]]; then
+            # Keep JavaScript template interpolation literal for Node.js.
+            # shellcheck disable=SC2016
             next_version=$(node -e 'const [major, minor, patch] = process.argv[1].split("."); console.log(`${major}.${minor}.${BigInt(patch) + 1n}-SNAPSHOT`)' "$release_version")
           fi
           [[ "$next_version" =~ ^${core}(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]
@@ -172,8 +174,12 @@ jobs:
             printf '## Release\n\n- Preparation: %s\n- Remote push: %s\n' "${PREPARE_RESULT:-not reached}" "${PUSH_RESULT:-not reached}" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          # Keep Markdown backticks literal in the summary.
+          # shellcheck disable=SC2016
           printf '## Release\n\n- Release version: `%s`\n- Next version: `%s`\n- Dry run: `%s`\n- Push: `%s`\n' \
             "$RELEASE_VERSION" "$NEXT_VERSION" "$DRY_RUN" "$PUSH_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          # Keep Markdown backticks literal in the summary.
+          # shellcheck disable=SC2016
           printf '\n- Source: `%s`\n- Destination: `%s`\n- Tag: `%s`\n' "$SOURCE_BRANCH" "$DESTINATION_BRANCH" "$RELEASE_VERSION" >> "$GITHUB_STEP_SUMMARY"
           if [[ "$DRY_RUN" == true ]]; then
             echo '✅ Dry run completed; no remote push.' | tee -a "$GITHUB_STEP_SUMMARY"
