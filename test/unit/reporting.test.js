@@ -20,6 +20,16 @@ describe('Readable CI diagnostics', () => {
         expect(lintLines(sarif, 'app/target/Dockerfile')).toEqual(['warning DL3008 — app/target/Dockerfile:12 — Pin versions']);
         expect(() => lintLines({})).toThrow('Invalid SARIF');
     });
+    it('prints ESLint findings from the SARIF file after lint fails', () => temporaryDirectory(root => {
+        mkdirSync(join(root, 'target'), { recursive: true });
+        const report = { version: '2.1.0', runs: [{ results: [{ ruleId: 'no-unused-vars', level: 'error', message: { text: 'Unused variable' }, locations: [{ physicalLocation: { artifactLocation: { uri: 'src/app.js' }, region: { startLine: 42 } } }] }] }] };
+        writeFileSync(join(root, 'target/eslint_npm.sarif'), JSON.stringify(report));
+        const result = spawnSync(process.execPath, [runtime, 'eslint-summary'], { cwd: root, env: { ...process.env, RUNNER_TEMP: root, CI_CONFIG: '{}', GITHUB_STEP_SUMMARY: join(root, 'summary.md') }, encoding: 'utf8' });
+        expect(result.status).toBe(0);
+        expect(result.stdout).toContain('1 error(s), 0 warning(s)');
+        expect(result.stdout).toContain('error no-unused-vars — src/app.js:42 — Unused variable');
+        expect(readFileSync(join(root, 'summary.md'), 'utf8')).toContain('ESLint findings');
+    }));
     it('escapes annotations and closes log groups even on failure', () => {
         const log = vi.spyOn(console, 'log').mockImplementation(() => {});
         try {

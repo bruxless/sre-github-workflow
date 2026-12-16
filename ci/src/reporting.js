@@ -1,4 +1,4 @@
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 
 // Keep tool-controlled text out of GitHub workflow command syntax and Markdown.
 export const clean = value => String(value ?? '').replace(/[\x00-\x1f\x7f]/g, ' ');
