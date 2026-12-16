@@ -60,13 +60,39 @@ jobs:
           done
           [[ "$SOURCE_BRANCH" != "$DESTINATION_BRANCH" ]]
 
+      - name: 🔍 Validate GitHub App configuration
+        shell: bash
+        env:
+          GH_APP_ID: ${{ inputs.github_app_id }}
+          GH_APP_KEY: ${{ secrets.BRUXLESS_GH_APP_KEY }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$GH_APP_ID" ]]; then
+            echo "::error::Missing GitHub App ID. Check BRUXLESS_GH_APP_ID."
+            exit 1
+          fi
+
+          if [[ ! "$GH_APP_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::Invalid GitHub App ID. Expected a numeric value."
+            exit 1
+          fi
+
+          if [[ -z "$GH_APP_KEY" ]]; then
+            echo "::error::Missing GitHub App private key. Check BRUXLESS_GH_APP_KEY."
+            exit 1
+          fi
+
+          echo "GitHub App configuration validated."
+
       # Use an installation token so branch pushes can trigger downstream CI.
       - name: 🔐 Retrieve GitHub App token
         id: app
-        uses: getsentry/action-github-app-token@v3
+        uses: actions/create-github-app-token@v3
         with:
-          app_id: ${{ inputs.github_app_id }}
-          private_key: ${{ secrets.BRUXLESS_GH_APP_KEY }}
+          app-id: ${{ inputs.github_app_id }}
+          private-key: ${{ secrets.BRUXLESS_GH_APP_KEY }}
+          permission-contents: write
 
       - name: 📥 Checkout repository
         uses: actions/checkout@v7
