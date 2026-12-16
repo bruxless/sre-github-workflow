@@ -4,6 +4,7 @@ Reusable GitHub Actions workflows for Java/Maven and JavaScript/npm projects. Sh
 
 ## Detailed documentation
 
+- [Private CI badges](docs/badges.md): optional SVG badges, metrics and README integration.
 - [Configuration and consumer reference](docs/configuration.md): every supported setting, caller interface and project example.
 - [Build workflow reference](docs/workflows.md): job contracts, exact step order, commands, conditions and artifacts.
 - [Operations and maintenance](docs/operations.md): conventions, security, diagnostics, releases and extension guidance.
@@ -37,7 +38,7 @@ Initialize → Build & Test → Quality & Security
 | Helm Build | Prepare resources, package and render charts with default values. |
 | Helm Quality | Lint and scan the packaged charts. |
 | Publish | Verify and publish the existing outputs; attach metadata and reports to releases. |
-| Finalize | Clean temporary artifacts after success, write the summary and notify Slack. |
+| Finalize | Optionally publish private CI badges, clean temporary artifacts after success, write the summary and notify Slack. |
 
 Docker and Helm run in parallel after builder quality succeeds. Empty image or chart lists disable the corresponding branch. Publish requires all mandatory jobs and enabled distribution jobs to succeed. AWS credentials are restricted to Publish in the CI pipeline. Finalize runs independently of upstream results, subject to GitHub cancellation behavior. The historical JS QA workflow is separate.
 

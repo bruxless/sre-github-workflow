@@ -116,5 +116,14 @@ export function scanTargets(title, targets, execute = spawnSync, summaryFile = p
         console.error(`${title} failed: ${blocked.length} target(s) with blocking findings; ${errors.length} scanner/report error(s). See the details above and the SARIF artifacts.`);
         process.exitCode = 1;
     }
+    if (process.env.GITHUB_OUTPUT && process.env.CI_BADGE_METRICS === 'true') {
+        try {
+            appendFileSync(process.env.GITHUB_OUTPUT, `scan_metrics=${JSON.stringify({
+                counts, targets: outcomes.length, blocked: blocked.length, errors: errors.length
+            })}\n`);
+        } catch (error) {
+            console.warn(`Unable to write badge metrics: ${clean(error.message)}`);
+        }
+    }
     return outcomes;
 }

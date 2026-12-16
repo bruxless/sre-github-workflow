@@ -187,10 +187,11 @@ jobs:
     needs: [initialize, maven-build, maven-quality, docker-build, docker-quality, helm-build, helm-quality, publish]
     if: ${{ always() }}
     permissions:
-      contents: read
+      contents: write
       actions: write
     uses: $/.github/workflows/finalize.yml
     with:
+      badges_enabled: ${{ needs.initialize.outputs.config != '' && fromJSON(needs.initialize.outputs.config).badges.enabled }}
       cancelled: ${{ contains(needs.*.result, 'cancelled') }}
       results: ${{ toJSON(needs) }}
       slack_message_ts: ${{ needs.initialize.outputs.slack_message_ts }}

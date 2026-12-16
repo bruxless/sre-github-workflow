@@ -8,6 +8,11 @@ on:
       project_version:
         type: string
         required: true
+    outputs:
+      scan_metrics:
+        value: ${{ jobs.run.outputs.scan_metrics }}
+      scan_outcome:
+        value: ${{ jobs.run.outputs.scan_outcome }}
 jobs:
   run:
     name: "Generate SBOM & scan"
@@ -15,6 +20,9 @@ jobs:
     env:
       CI_CONFIG: ${{ inputs.config }}
       PROJECT_VERSION: ${{ inputs.project_version }}
+    outputs:
+      scan_metrics: ${{ steps.security_scan.outputs.scan_metrics }}
+      scan_outcome: ${{ steps.security_scan.outcome }}
     steps:
       - name: 💽 Disk diagnostics
         uses: $/ci/actions/disk
@@ -61,8 +69,10 @@ jobs:
         if: ${{ fromJSON(inputs.config).security.trivy.docker.enabled }}
         uses: $/ci/actions/setup-trivy
       - name: 🛡️ Scan Docker images with Trivy
+        id: security_scan
         if: ${{ fromJSON(inputs.config).security.trivy.docker.enabled }}
         env:
+          CI_BADGE_METRICS: ${{ fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop') }}
           TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy
           TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db:2,public.ecr.aws/aquasecurity/trivy-db:2
           TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db:1,public.ecr.aws/aquasecurity/trivy-java-db:1

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Summarize existing JUnit XML reports using only Python's standard library."""
 import os
+import json
 import sys
 import xml.etree.ElementTree as ET
 from collections import defaultdict
@@ -74,7 +75,42 @@ def summarize(builder):
     return [clean(line) for line in lines]
 
 
+def badge_metrics(builder):
+    groups = {name: dict(total=0, passed=0, failed=0, errors=0, skipped=0, reports=0, unreadable=0)
+              for name in ('unit', 'integration')}
+    seen = set()
+    for path in report_paths(builder):
+        if builder == 'maven':
+            category = {'surefire-reports': 'unit', 'failsafe-reports': 'integration'}.get(path.parent.name)
+        else:
+            category = 'unit' if 'unit' in path.parts else 'integration' if 'cypress' in path.parts else None
+        if not category or path.resolve() in seen:
+            continue
+        seen.add(path.resolve())
+        counts = groups[category]
+        try:
+            root = ET.parse(path).getroot()
+            if root.tag not in ('testsuite', 'testsuites'):
+                raise ValueError('Not a JUnit report')
+        except (OSError, ET.ParseError, ValueError):
+            counts['unreadable'] += 1
+            continue
+        counts['reports'] += 1
+        for case in root.iter('testcase'):
+            counts['total'] += 1
+            result = next((key for tag, key in [('error', 'errors'), ('failure', 'failed'), ('skipped', 'skipped')]
+                           if case.find(tag) is not None), 'passed')
+            counts[result] += 1
+    for name, counts in groups.items():
+        counts['outcome'] = os.environ.get(f'{name.upper()}_OUTCOME', '')
+    return groups
+
+
 if __name__ == '__main__':
+    if '--badge-metrics' in sys.argv:
+        with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+            output.write('test_metrics=' + json.dumps(badge_metrics(sys.argv[1]), separators=(',', ':')) + '\n')
+        sys.exit(0)
     lines = summarize(sys.argv[1])
     for line in lines:
         print(f'  {line}')

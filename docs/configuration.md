@@ -558,3 +558,7 @@ Document the reason, tracking issue and expiration for each exception. Trivy its
 # Track removal in the project issue tracker.
 CVE-2026-102554 exp:2027-01-01
 ```
+
+## Optional private badges
+
+`badges.enabled` (boolean, default `false`) publishes private SVG badges and a metrics snapshot for exact `main` and `develop` branches. See [Private CI badges](badges.md) for permissions, supported indicators and README examples.

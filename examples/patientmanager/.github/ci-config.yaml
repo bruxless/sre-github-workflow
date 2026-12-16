@@ -39,3 +39,7 @@ helm:
 #   sbom:
 #     build:
 #       enabled: true
+
+# Optional private CI badges (main and develop).
+# badges:
+#   enabled: true

@@ -2,6 +2,10 @@ name: Finalize
 on:
   workflow_call:
     inputs:
+      badges_enabled:
+        type: boolean
+        required: false
+        default: false
       cancelled:
         type: boolean
         required: false
@@ -36,6 +40,17 @@ jobs:
       - name: ⚙️ Initialize CI runtime
         uses: $/ci
         if: ${{ always() }}
+
+      - name: 🏷️ Publish private CI badges
+        if: ${{ always() && inputs.badges_enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop') }}
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          CI_CANCELLED: ${{ inputs.cancelled || job.status == 'cancelled' }}
+          RESULTS: ${{ inputs.results }}
+          PROJECT_VERSION: ${{ inputs.project_version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node "$CI_RUNTIME/src/badges.js"
 
       # Clean up and write the summary before sending the final Slack notification.
       - name: 💬 Finalize & notify Slack

@@ -12,6 +12,8 @@ on:
         type: string
         required: true
     outputs:
+      test_metrics:
+        value: ${{ jobs.run.outputs.test_metrics }}
       project_version:
         value: ${{ jobs.run.outputs.project_version }}
 jobs:
@@ -19,6 +21,7 @@ jobs:
     name: "Compile & test"
     runs-on: ${{ fromJSON(inputs.config).runners.build }}
     outputs:
+      test_metrics: ${{ steps.badge_tests.outputs.test_metrics }}
       project_version: ${{ steps.version.outputs.project_version }}
     env:
       CI_CONFIG: ${{ inputs.config }}
@@ -88,6 +91,7 @@ jobs:
         run: |
           mvn -B compile -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
       - name: 🧪 Maven unit tests
+        id: unit_tests
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
         shell: bash
@@ -100,6 +104,7 @@ jobs:
         run: |
           mvn -B package -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
       - name: 🧪 Maven integration tests
+        id: integration_tests
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
         shell: bash
@@ -113,6 +118,15 @@ jobs:
           mvn -B install -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
 
       # Keep diagnostic reports even when the build fails.
+      - name: 📊 Collect badge test metrics
+        id: badge_tests
+        if: ${{ always() && fromJSON(inputs.config).badges.enabled && (github.ref_name == 'main' || github.ref_name == 'develop') && github.ref_type == 'branch' }}
+        continue-on-error: true
+        env:
+          UNIT_OUTCOME: ${{ steps.unit_tests.outcome }}
+          INTEGRATION_OUTCOME: ${{ steps.integration_tests.outcome }}
+        shell: bash
+        run: python3 "$CI_RUNTIME/src/test-summary.py" maven --badge-metrics
       - name: 📊 Summarize available test reports
         if: ${{ always() }}
         continue-on-error: true

@@ -1,5 +1,7 @@
 # Common CI defaults. Builder-specific toolchains are loaded separately.
 version: 1
+badges:
+  enabled: false
 runners:
   default: ubuntu-26.04
   docker_build: null

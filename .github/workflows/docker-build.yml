@@ -11,6 +11,9 @@ on:
       project_version:
         type: string
         required: true
+    outputs:
+      lint_outcome:
+        value: ${{ jobs.run.outputs.lint_outcome }}
 jobs:
   run:
     name: "Prepare & build"
@@ -19,6 +22,8 @@ jobs:
       CI_CONFIG: ${{ inputs.config }}
       BUILD_NUMBER: ${{ inputs.build_number }}
       PROJECT_VERSION: ${{ inputs.project_version }}
+    outputs:
+      lint_outcome: ${{ steps.hadolint.outcome }}
     steps:
       - name: 💽 Disk diagnostics
         uses: $/ci/actions/disk
@@ -38,6 +43,7 @@ jobs:
 
       # Validate all Dockerfiles, including intermediate images.
       - name: 🔍 Lint Dockerfiles with Hadolint
+        id: hadolint
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" docker-lint

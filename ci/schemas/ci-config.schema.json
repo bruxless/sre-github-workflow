@@ -561,6 +561,18 @@
         "mode"
       ],
       "additionalProperties": false
+    },
+    "badges": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "enabled"
+      ]
     }
   },
   "additionalProperties": false,
@@ -572,6 +584,7 @@
     "cleanup",
     "security",
     "docker",
-    "helm"
+    "helm",
+    "badges"
   ]
 }

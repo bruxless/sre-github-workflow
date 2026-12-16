@@ -26,6 +26,17 @@ on:
     secrets:
       SONAR_TOKEN:
         required: false
+    outputs:
+      scan_metrics:
+        value: ${{ jobs.run.outputs.scan_metrics }}
+      scan_outcome:
+        value: ${{ jobs.run.outputs.scan_outcome }}
+      sonar_metrics:
+        value: ${{ jobs.run.outputs.sonar_metrics }}
+      gate_status:
+        value: ${{ jobs.run.outputs.gate_status }}
+      sonar_outcome:
+        value: ${{ jobs.run.outputs.sonar_outcome }}
 jobs:
   run:
     name: "Analyze & scan"
@@ -34,6 +45,12 @@ jobs:
       CI_CONFIG: ${{ inputs.config }}
       BUILD_NUMBER: ${{ inputs.build_number }}
       PROJECT_VERSION: ${{ inputs.project_version }}
+    outputs:
+      scan_metrics: ${{ steps.dependency_scan.outputs.scan_metrics }}
+      scan_outcome: ${{ steps.dependency_scan.outcome }}
+      sonar_metrics: ${{ steps.badge_sonar.outputs.sonar_metrics }}
+      gate_status: ${{ steps.sonar_gate.outputs.quality-gate-status }}
+      sonar_outcome: ${{ steps.sonar_scan.outcome }}
     steps:
       - name: 💽 Disk diagnostics
         if: always()
@@ -132,6 +149,18 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
+      - name: 📊 Collect SonarCloud badge metrics
+        id: badge_sonar
+        if: ${{ !cancelled() && fromJSON(inputs.config).badges.enabled && steps.sonar_scan.outcome == 'success' && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST: ${{ inputs.sonar_host_url }}
+          SONAR_PROJECT: ${{ inputs.sonar_project_key }}
+          SONAR_REPORT: target/sonar/report-task.txt
+        run: node "$CI_RUNTIME/src/badge-sonar.js"
+
       - name: 📊 SonarCloud summary
         if: ${{ !cancelled() && fromJSON(inputs.config).security.sonar.enabled }}
         continue-on-error: true
@@ -175,8 +204,10 @@ jobs:
         id: trivy_setup
         uses: $/ci/actions/setup-trivy
       - name: 🛡️ Scan Maven dependencies with Trivy
+        id: dependency_scan
         if: ${{ !cancelled() && steps.trivy_setup.outcome == 'success' }}
         env:
+          CI_BADGE_METRICS: ${{ fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop') }}
           TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy
           TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db:2,public.ecr.aws/aquasecurity/trivy-db:2
           TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db:1,public.ecr.aws/aquasecurity/trivy-java-db:1

@@ -1056,7 +1056,8 @@ Runner: `ubuntu-26.04`.
 | # | Step | Action / command entry | Condition | Non-blocking step |
 | --- | --- | --- | --- | --- |
 | 1 | ⚙️ Initialize CI runtime | `$/ci` | `${{ always() }}` | No |
-| 2 | 💬 Finalize & notify Slack | `node "$CI_RUNTIME/src/finalize.js"` | `${{ always() }}` | No |
+| 2 | 🏷️ Publish private CI badges | `node "$CI_RUNTIME/src/badges.js"` | Optional, main/develop, always after runtime initialization | Yes |
+| 3 | 💬 Finalize & notify Slack | `node "$CI_RUNTIME/src/finalize.js"` | `${{ always() }}` | No |
 
 ### Artifact and cache paths
 
@@ -1599,3 +1600,7 @@ runs:
 `attest-publication.yml` is an optional additional caller job, not part of the nine-job CI graph. It downloads `release-publication`, checks the subject list against the publication record, then invokes `actions/attest` with `subject-checksums`. It requires `contents: read`, `actions: read`, `id-token: write` and `attestations: write`. It does not push attestations into ECR. See the example caller and operations guide.
 
 The CI orchestrators cancel superseded runs only on non-publishing branches. Main, release and develop (including slash descendants) use a separate concurrency group per run, so neither running nor queued builds are replaced by this policy.
+
+## Private CI badge metrics
+
+Builder Build exposes `test_metrics` from JUnit XML. Builder Quality exposes Sonar metrics, lint status and Trivy aggregate results; Docker Build exposes Hadolint status, and Docker/Helm Quality expose Trivy results. Finalize consumes these job outputs before cleanup, without downloading diagnostic artifacts or running tools again. See [Private CI badges](badges.md).
