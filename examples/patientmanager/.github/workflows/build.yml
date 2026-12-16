@@ -2,7 +2,8 @@ name: "🔧 Continuous Integration"
 run-name: Build ${{ github.repository }} for branch ${{ github.ref_name }}
 on:
   push:
-    branches: ['**']
+    branches: ['**', '!ci-badges']
+  workflow_dispatch:
 permissions:
   contents: write
   actions: write
@@ -15,11 +16,15 @@ jobs:
       config_file: .github/ci-config.yaml
       # cosign_kms_key: ${{ vars.COSIGN_KMS_KEY }}
       sonar_project_key: bruxless_backend-java-patientmanager
+      # Optional Grafana Cloud metrics; enable in ci-config.yaml.
+      influxdb_url: ${{ vars.INFLUXDB_URL }}
+      influxdb_instance_id: ${{ vars.INFLUXDB_INSTANCE_ID }}
     secrets:
       SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      INFLUXDB_TOKEN: ${{ secrets.INFLUXDB_TOKEN }}
 
   # Optional GitHub provenance (requires Enterprise Cloud for private repositories).
   # attest:
