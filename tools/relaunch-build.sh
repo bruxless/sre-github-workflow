@@ -18,7 +18,7 @@ repos=(
   backend-java-bruxismdetector
   qa-java-recordgenerator
   backend-js-webconsole
-  backend-java-keycloak
+  backend-keycloak
 )
 
 # Optionally restrict execution to repositories supplied after the branch.
