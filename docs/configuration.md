@@ -428,7 +428,7 @@ security:
 | `destination_version` | string | false | (empty) | Release version (defaults to removing SNAPSHOT) |
 | `source_version` | string | false | (empty) | Next development version (defaults to Maven's next SNAPSHOT) |
 | `dry_run` | boolean | false | true | Prepare the release without pushing |
-| `github_app_id` | string | true | — |  |
+| `github_app_id` | string | false | `287702` |  |
 
 | Secret | Required |
 | --- | --- |
@@ -445,7 +445,7 @@ security:
 | `destination_version` | string | false | (empty) | Release version (defaults to removing the prerelease suffix) |
 | `source_version` | string | false | (empty) | Next development version (defaults to the next patch with SNAPSHOT suffix) |
 | `dry_run` | boolean | false | true | Prepare the release without pushing |
-| `github_app_id` | string | true | — |  |
+| `github_app_id` | string | false | `287702` |  |
 
 | Secret | Required |
 | --- | --- |
@@ -493,7 +493,6 @@ jobs:
       destination_version: ${{ inputs.destination_version }}
       source_version: ${{ inputs.source_version }}
       dry_run: ${{ inputs.dry_run }}
-      github_app_id: ${{ vars.BRUXLESS_GH_APP_ID }}
     secrets:
       BRUXLESS_GH_APP_KEY: ${{ secrets.BRUXLESS_GH_APP_KEY }}
 ```
@@ -540,7 +539,6 @@ jobs:
       destination_version: ${{ inputs.destination_version }}
       source_version: ${{ inputs.source_version }}
       dry_run: ${{ inputs.dry_run }}
-      github_app_id: ${{ vars.BRUXLESS_GH_APP_ID }}
     secrets:
       BRUXLESS_GH_APP_KEY: ${{ secrets.BRUXLESS_GH_APP_KEY }}
 ```

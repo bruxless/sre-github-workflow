@@ -37,6 +37,5 @@ jobs:
       destination_version: ${{ inputs.destination_version }}
       source_version: ${{ inputs.source_version }}
       dry_run: ${{ inputs.dry_run }}
-      github_app_id: ${{ vars.BRUXLESS_GH_APP_ID }}
     secrets:
       BRUXLESS_GH_APP_KEY: ${{ secrets.BRUXLESS_GH_APP_KEY }}

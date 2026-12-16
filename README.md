@@ -12,7 +12,7 @@ Reusable GitHub Actions workflows for Java/Maven and JavaScript/npm projects. Sh
 
 1. Enable access to this repository's reusable workflows and actions from the consuming repository. The `$/` references keep shared actions and workflows at the same revision.
 2. Copy `examples/patientmanager/.github/` (Maven) or `examples/webconsole/.github/` (npm) into the project's `.github/` directory. Adapt the configuration, image names, chart paths and Dependabot directories to the project.
-3. Configure the common organization variables and the Slack token. Configure SonarCloud only when enabled and AWS only for publishable Docker/Helm artifacts. Grant `contents: write` and `actions: write` to the calling CI workflow. Use `BRUXLESS_GH_APP_ID` and `BRUXLESS_GH_APP_KEY` for release preparation.
+3. Configure the common organization variables and the Slack token. Configure SonarCloud only when enabled and AWS only for publishable Docker/Helm artifacts. Grant `contents: write` and `actions: write` to the calling CI workflow. Use the `BRUXLESS_GH_APP_KEY` secret for release preparation. The GitHub App ID defaults to `287702` and can be overridden with the `github_app_id` input.
 4. Run a feature-branch build first, then a publishing development build. Test the release workflow with `dry_run: true` before pushing release refs.
 
 The examples reference the `v2` branch. Change the reference when deploying the framework to another branch. The required `config_file` must resolve to a file inside the checked-out project. Start a new run after a framework upgrade; artifacts from earlier runs may use a different contract.

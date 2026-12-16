@@ -31,7 +31,8 @@ on:
         default: true
       github_app_id:
         type: string
-        required: true
+        required: false
+        default: "287702"
     secrets:
       BRUXLESS_GH_APP_KEY:
         required: true
@@ -62,13 +63,13 @@ jobs:
       - name: 🔍 Validate GitHub App configuration
         shell: bash
         env:
-          GH_APP_ID: ${{ inputs.github_app_id }}
+          GH_APP_ID: ${{ inputs.github_app_id || '287702' }}
           GH_APP_KEY: ${{ secrets.BRUXLESS_GH_APP_KEY }}
         run: |
           set -euo pipefail
 
           if [[ -z "$GH_APP_ID" ]]; then
-            echo "::error::Missing GitHub App ID. Check BRUXLESS_GH_APP_ID."
+            echo "::error::Missing GitHub App ID. Check the github_app_id input."
             exit 1
           fi
 
@@ -89,7 +90,7 @@ jobs:
         id: app
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ inputs.github_app_id }}
+          app-id: ${{ inputs.github_app_id || '287702' }}
           private-key: ${{ secrets.BRUXLESS_GH_APP_KEY }}
           permission-contents: write
 

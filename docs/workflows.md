@@ -1083,7 +1083,7 @@ Prepare Maven release locally, validate changelog, update branches and annotated
 | `destination_version` | string | false |  |
 | `source_version` | string | false |  |
 | `dry_run` | boolean | false | true |
-| `github_app_id` | string | true | — |
+| `github_app_id` | string | false | `287702` |
 
 Secrets: `BRUXLESS_GH_APP_KEY` (required).
 
@@ -1191,7 +1191,7 @@ Prepare npm release locally with package and lockfile version updates; atomic pu
 | `destination_version` | string | false |  |
 | `source_version` | string | false |  |
 | `dry_run` | boolean | false | true |
-| `github_app_id` | string | true | — |
+| `github_app_id` | string | false | `287702` |
 
 Secrets: `BRUXLESS_GH_APP_KEY` (required).
 
