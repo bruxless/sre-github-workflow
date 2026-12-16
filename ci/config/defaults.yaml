@@ -2,6 +2,10 @@
 version: 1
 badges:
   enabled: false
+release:
+  evidence:
+    enabled: false
+    retention_days: 90
 metrics:
   influxdb:
     enabled: false

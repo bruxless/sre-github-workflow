@@ -183,6 +183,7 @@ jobs:
       docker_enabled: ${{ needs.initialize.outputs.docker_enabled }}
       helm_enabled: ${{ needs.initialize.outputs.helm_enabled }}
       release_enabled: ${{ needs.initialize.outputs.release_enabled }}
+      evidence_results: ${{ needs.initialize.outputs.release_enabled == 'true' && fromJSON(needs.initialize.outputs.config).release.evidence.enabled && toJSON(needs) || '{}' }}
       aws_region: ${{ inputs.aws_region || vars.AWS_REGION || 'eu-west-1' }}
       ecr_url: ${{ inputs.ecr_url || vars.AWS_ECR_URL }}
       cosign_kms_key: ${{ inputs.cosign_kms_key }}

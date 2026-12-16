@@ -17,6 +17,11 @@ on:
       release_enabled:
         type: string
         required: true
+      evidence_results:
+        description: "Upstream job results for optional release evidence"
+        type: string
+        required: false
+        default: "{}"
       aws_region:
         type: string
         required: true
@@ -195,12 +200,41 @@ jobs:
           pattern: release-*
           path: ${{ runner.temp }}/ci-transfer/reports
 
+      - name: 📥 Download release evidence test reports
+        id: evidence_tests
+        if: ${{ inputs.release_enabled == 'true' && fromJSON(inputs.config).release.evidence.enabled }}
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          pattern: build-test-reports
+          path: ${{ runner.temp }}/ci-transfer/evidence-tests
+
+      - name: 📋 Generate release evidence
+        id: evidence
+        if: ${{ inputs.release_enabled == 'true' && fromJSON(inputs.config).release.evidence.enabled }}
+        env:
+          EVIDENCE_RESULTS: ${{ inputs.evidence_results }}
+          CI_WORKFLOW_REF: ${{ github.workflow_ref }}
+          EVIDENCE_TEST_DOWNLOAD: ${{ steps.evidence_tests.outcome }}
+        run: python3 "$CI_RUNTIME/src/release-evidence.py"
+
+      - name: 📤 Upload release evidence archive
+        if: ${{ inputs.release_enabled == 'true' && fromJSON(inputs.config).release.evidence.enabled }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.evidence.outputs.archive }}
+          retention-days: ${{ fromJSON(inputs.config).release.evidence.retention_days }}
+          if-no-files-found: error
+          overwrite: true
+
       # Attach the retained security reports to the release after registry publication.
       - name: 🚀 Create GitHub release
         id: github_release
         if: ${{ inputs.release_enabled == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_EVIDENCE_ARCHIVE: ${{ steps.evidence.outputs.archive }}
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" release

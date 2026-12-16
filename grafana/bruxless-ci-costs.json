@@ -1,0 +1,838 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_PROMETHEUS",
+      "label": "Grafana Cloud Prometheus",
+      "description": "Choose the existing metrics source containing bruxless_ci_* series.",
+      "type": "datasource",
+      "pluginId": "prometheus",
+      "pluginName": "Prometheus"
+    }
+  ],
+  "__requires": [
+    {
+      "type": "datasource",
+      "id": "prometheus",
+      "name": "Prometheus",
+      "version": "1.0.0"
+    },
+    {
+      "type": "panel",
+      "id": "stat",
+      "name": "Stat",
+      "version": ""
+    },
+    {
+      "type": "panel",
+      "id": "table",
+      "name": "Table",
+      "version": ""
+    },
+    {
+      "type": "panel",
+      "id": "timeseries",
+      "name": "Timeseries",
+      "version": ""
+    },
+    {
+      "type": "panel",
+      "id": "bargauge",
+      "name": "Bargauge",
+      "version": ""
+    }
+  ],
+  "annotations": {
+    "list": []
+  },
+  "description": "Estimates from exported job timing samples, not GitHub billing. Set the illustrative USD/min rate to your own blended rate.",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [
+    {
+      "type": "link",
+      "title": "CI overview",
+      "url": "/d/bruxless-ci-overview",
+      "targetBlank": false,
+      "includeVars": false
+    },
+    {
+      "type": "link",
+      "title": "CI weather",
+      "url": "/d/bruxless-ci-weather",
+      "targetBlank": false,
+      "includeVars": false
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Estimated cost",
+      "description": "Illustrative USD/min rate × observed job minutes. Not an invoice. Sum of reported job timing samples. Excludes unobserved jobs and the remainder of Finalize; includes parallel job time. Not billed runner minutes.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum (sum_over_time(bruxless_ci_build_observed_job_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) / 60 * ${minute_rate:raw}",
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 2,
+          "noValue": "N/A",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "valueSize": 48
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Observed job hours",
+      "description": "Sum of reported job timing samples. Excludes unobserved jobs and the remainder of Finalize; includes parallel job time. Not billed runner minutes.",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum (sum_over_time(bruxless_ci_build_observed_job_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) / 3600",
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "h",
+          "decimals": 1,
+          "noValue": "N/A",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "valueSize": 48
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Reported attempts",
+      "description": "Number of exported build status samples (including reruns), not distinct commits.",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum (count_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))",
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "N/A",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "valueSize": 48
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Timing data available",
+      "description": "Share of exported attempts with an observed job duration. Missing timing is not zero cost.",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "100 * sum (count_over_time(bruxless_ci_build_observed_job_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) / sum (count_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))",
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "N/A",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "valueSize": 48
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "bargauge",
+      "title": "Cost by repository",
+      "description": "Sum of reported job timing samples. Excludes unobserved jobs and the remainder of Finalize; includes parallel job time. Not billed runner minutes.",
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (repository) (sum_over_time(bruxless_ci_build_observed_job_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) / 60 * ${minute_rate:raw}",
+          "legendFormat": "{{repository}}",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 2,
+          "noValue": "N/A",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "mappings": [],
+          "links": [
+            {
+              "title": "Open GitHub Actions",
+              "url": "https://github.com/${__field.labels.repository}/actions",
+              "targetBlank": true
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "valueMode": "color",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "auto",
+        "minVizWidth": 10,
+        "minVizHeight": 15,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "bargauge",
+      "title": "Completed job cost by job name",
+      "description": "Completed jobs only; excludes partial jobs. Categories are the GitHub job display names. Does not necessarily reconcile with total cost.",
+      "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 12,
+        "h": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (job) (sum_over_time(bruxless_ci_job_duration_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) / 60 * ${minute_rate:raw}",
+          "legendFormat": "{{job}}",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 2,
+          "noValue": "N/A",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "valueMode": "color",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "auto",
+        "minVizWidth": 10,
+        "minVizHeight": 15,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Estimated cost per trailing 24 hours",
+      "description": "Rolling 24-hour sum at each evaluation point, not additive across plotted points.",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum (sum_over_time(bruxless_ci_build_observed_job_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[24h])) / 60 * ${minute_rate:raw}",
+          "legendFormat": "Estimated cost / 24h",
+          "format": "time_series",
+          "instant": false,
+          "range": true,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 2,
+          "noValue": "N/A",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": true
+        }
+      },
+      "interval": "1m",
+      "maxDataPoints": 600
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Failed attempt cost",
+      "description": "Estimated cost of failed attempts only. Attribution is available only after the new exporter is deployed. Zero costs are emitted for observed successful/cancelled attempts.",
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 8,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum (sum_over_time(bruxless_ci_build_failed_observed_job_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) / 60 * ${minute_rate:raw}",
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 2,
+          "noValue": "N/A",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "valueSize": 48
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Failure attribution coverage",
+      "description": "Share of timed attempts with the new failure-attribution field. Older samples lack this field.",
+      "gridPos": {
+        "x": 8,
+        "y": 25,
+        "w": 8,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "100 * sum (count_over_time(bruxless_ci_build_failed_observed_job_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) / sum (count_over_time(bruxless_ci_build_observed_job_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))",
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "N/A",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "valueSize": 48
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "Estimated cost per timed attempt",
+      "description": "Estimate divided by the number of attempts with timing, excluding missing durations.",
+      "gridPos": {
+        "x": 16,
+        "y": 25,
+        "w": 8,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "(sum (sum_over_time(bruxless_ci_build_observed_job_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) / 60 * ${minute_rate:raw}) / sum (count_over_time(bruxless_ci_build_observed_job_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))",
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 2,
+          "noValue": "N/A",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "valueSize": 48
+        }
+      }
+    }
+  ],
+  "refresh": "5m",
+  "schemaVersion": 41,
+  "tags": [
+    "bruxless",
+    "ci-cd",
+    "github-actions",
+    "sonarcloud",
+    "trivy",
+    "weather"
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "query",
+        "name": "branch",
+        "label": "Branch",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "definition": "label_values(bruxless_ci_build_success, branch)",
+        "query": {
+          "query": "label_values(bruxless_ci_build_success, branch)",
+          "refId": "variable-branch"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "regex": ""
+      },
+      {
+        "type": "query",
+        "name": "builder",
+        "label": "Builder",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "definition": "label_values(bruxless_ci_build_success{branch=~\"${branch:regex}\"}, builder)",
+        "query": {
+          "query": "label_values(bruxless_ci_build_success{branch=~\"${branch:regex}\"}, builder)",
+          "refId": "variable-builder"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "regex": ""
+      },
+      {
+        "type": "query",
+        "name": "repository",
+        "label": "Repository",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "definition": "label_values(bruxless_ci_build_success{branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}, repository)",
+        "query": {
+          "query": "label_values(bruxless_ci_build_success{branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}, repository)",
+          "refId": "variable-repository"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "regex": ""
+      },
+      {
+        "type": "textbox",
+        "name": "minute_rate",
+        "label": "USD / observed job minute",
+        "query": "0.01",
+        "current": {
+          "text": "0.01",
+          "value": "0.01",
+          "selected": true
+        },
+        "options": [
+          {
+            "text": "0.01",
+            "value": "0.01",
+            "selected": true
+          }
+        ],
+        "hide": 0
+      }
+    ]
+  },
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "1m",
+      "5m",
+      "15m",
+      "30m",
+      "1h"
+    ]
+  },
+  "timezone": "browser",
+  "title": "Bruxless CI · Cost estimates",
+  "uid": "bruxless-ci-costs",
+  "version": 1,
+  "weekStart": "monday"
+}

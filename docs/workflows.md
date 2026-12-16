@@ -1604,3 +1604,7 @@ The CI orchestrators cancel superseded runs only on non-publishing branches. Mai
 ## Private CI badge metrics
 
 Builder Build exposes `test_metrics` from JUnit XML. Builder Quality exposes Sonar metrics, lint status and Trivy aggregate results; Docker Build exposes Hadolint status, and Docker/Helm Quality expose Trivy results. Finalize consumes these job outputs before cleanup, without downloading diagnostic artifacts or running tools again. See [Private CI badges](badges.md).
+
+## Optional release evidence
+
+When enabled for a release, Publish downloads the existing test-report artifact, generates the evidence ZIP after publication records are available, uploads an artifact copy and attaches the same ZIP to the GitHub Release. See [Release evidence](release-evidence.md) for scope and retention.

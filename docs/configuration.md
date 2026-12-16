@@ -579,3 +579,7 @@ CVE-2026-102554 exp:2027-01-01
 ## Optional private badges
 
 `badges.enabled` (boolean, default `false`) publishes private SVG badges and a metrics snapshot for exact `main` and `develop` branches. See [Private CI badges](badges.md) for permissions, supported indicators and README examples.
+
+## Release evidence
+
+Optional `release.evidence.enabled` (default: false) and `release.evidence.retention_days` (integer 1–90, default: 90) control the consolidated Release asset and its workflow artifact copy. See [Release evidence](release-evidence.md).

@@ -1,0 +1,33 @@
+# Release evidence bundle
+
+Optionally retain a consolidated evidence ZIP as a GitHub Release asset for Maven and npm publishing workflows. It is generated in Publish, **after** registry publication and **before** the GitHub Release is created or updated. It does not create an additional runner job or rerun tests and scans.
+
+## Enable per repository
+
+Add to the consuming repository's `.github/ci-config.yaml`:
+
+```yaml
+release:
+  evidence:
+    enabled: true
+    retention_days: 90
+```
+
+The feature is off by default. It follows existing release branch rules (`main`, `main/*`, `release`, `release/*`), not development or pull-request builds. The retention setting applies only to the workflow artifact copy (1–90 days, subject to repository/organization limits); the Release asset remains with the release until removed. Start a new run after upgrading the shared workflow reference. No new secrets or permissions are required.
+
+## Contents
+
+- `release.json`: version, commit, run/attempt identity, security policy, inventory, missing data and generation stage.
+- `build-metadata.json`, `metrics.json`, `quality/sonar.json`: existing metadata, test counts, quality gate, scanner summaries and upstream job results.
+- `tests/unit/`, `tests/integration/`, `tests/unclassified/`: selected JUnit XML reports, stripped of properties, logs and failure text.
+- `security/` and `sbom/`: existing SARIF and dependency/image SBOM reports.
+- `publication/`: existing published registry digests and associated checksum record, when registry publication was requested.
+- `checksums.sha256`: content checksums for every other archive member.
+
+The filename is `<repository>-<version>-evidence-<run-id>-<attempt>.zip`; retries preserve their individual evidence names. Download it from the GitHub Release or the workflow artifact named `ci-evidence-<run-id>-<attempt>`. Extract in an empty directory and run `sha256sum -c checksums.sha256` to verify contents. Checksums are not signatures or a substitute for independent attestation.
+
+## Scope and limitations
+
+Missing optional reports are recorded in the manifest, not represented as a clean scan. Build identity and current-attempt registry publication identity must match; missing expected registry provenance or a mismatched release tag prevents release attachment. Upstream data may have been produced by an earlier attempt of the same workflow run. Finalize has not run when the archive is generated: this archive is not proof of final pipeline success. Publication may already have occurred if evidence creation fails; existing registry pushes are not rolled back.
+
+JUnit diagnostic output and arbitrary job outputs/configuration are deliberately excluded. Test names, project metadata, SARIF and SBOM may still contain internal project information; restrict access to the private repository and review the retained reports for sensitive content. Existing raw report attachments are unchanged. This provides traceability, not automatic regulatory compliance.

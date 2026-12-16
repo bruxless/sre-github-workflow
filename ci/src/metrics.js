@@ -27,7 +27,9 @@ export function collectMetrics(env, jobs, config, performance) {
         success: Number(status === 'success'), failure: Number(status === 'failure'), cancelled: Number(status === 'cancelled'),
         run_id: Number.isSafeInteger(runId) && runId > 0 ? runId : undefined,
         run_number: Number(env.GITHUB_RUN_NUMBER || NaN), run_attempt: Number(env.GITHUB_RUN_ATTEMPT || NaN),
-        elapsed_seconds: performance?.elapsedSeconds, observed_job_seconds: performance?.observedJobSeconds
+        elapsed_seconds: performance?.elapsedSeconds, observed_job_seconds: performance?.observedJobSeconds,
+        failed_observed_job_seconds: Number.isFinite(performance?.observedJobSeconds)
+            ? Number(status === 'failure') * performance.observedJobSeconds : undefined
     });
     for (const [job, result] of jobResults) add('job', { job }, { success: Number(result === 'success'), failure: Number(result === 'failure'), cancelled: Number(result === 'cancelled'), skipped: Number(result === 'skipped') });
     for (const job of performance?.jobs || []) {

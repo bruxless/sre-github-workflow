@@ -62,3 +62,11 @@ it('emits the exact GitHub run ID as a numeric field, never as a label', () => {
         assert.doesNotMatch(collectMetrics({ ...env, GITHUB_RUN_ID: id }, jobs, config), /run_id=/);
     }
 });
+
+it('attributes observed job seconds to failures without inventing timing or adding labels', () => {
+    const performance = { observedJobSeconds: 120 };
+    assert.match(collectMetrics(env, jobs, config, performance), /observed_job_seconds=120,failed_observed_job_seconds=0/);
+    const failed = { ...jobs, 'maven-build': { result: 'failure' } };
+    assert.match(collectMetrics(env, failed, config, performance), /observed_job_seconds=120,failed_observed_job_seconds=120/);
+    assert.doesNotMatch(collectMetrics(env, failed, config, { observedJobSeconds: null }), /observed_job_seconds=/);
+});

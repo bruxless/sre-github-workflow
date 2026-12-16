@@ -452,10 +452,19 @@ const commands = {
         writeFileSync(notes, changelog.slice(start + 1, end < 0 ? undefined : end).join('\n'));
         const dir = resolve(transfer, 'reports');
         const files = existsSync(dir) ? readdirSync(dir, { recursive: true }).map(f => resolve(dir, f)).filter(f => statSync(f).isFile()) : [];
+        if (config.release?.evidence?.enabled) {
+            const archive = env.RELEASE_EVIDENCE_ARCHIVE;
+            if (!archive || !existsSync(archive) || !statSync(archive).isFile()) throw new Error('Release evidence archive missing');
+            files.push(archive);
+            // Do not attach evidence to a tag that points at another commit.
+            const tag = spawnSync('git', ['rev-parse', '--verify', `refs/tags/${version}^{commit}`], { encoding: 'utf8' });
+            if (tag.status === 0 && tag.stdout.trim() !== env.GITHUB_SHA) throw new Error('Release tag does not match the evidence commit');
+        }
         const names = files.map(f => basename(f));
         if (new Set(names).size !== names.length) throw new Error('Duplicate release asset names');
         const existing = spawnSync('gh', ['release', 'view', version], { stdio: 'ignore' });
         if (existing.status === 0) {
+            if (config.release?.evidence?.enabled && capture('git', ['rev-parse', '--verify', `refs/tags/${version}^{commit}`]) !== env.GITHUB_SHA) throw new Error('Existing release tag does not match the evidence commit');
             run('gh', ['release', 'edit', version, '--notes-file', notes]);
             if (files.length) run('gh', ['release', 'upload', version, '--clobber', ...files]);
         } else run('gh', ['release', 'create', version, '--target', env.GITHUB_SHA, '--notes-file', notes, ...files]);

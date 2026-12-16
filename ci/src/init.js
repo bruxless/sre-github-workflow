@@ -52,7 +52,8 @@ const overview = [
     ['Docker images', `${config.docker.images.length} (${config.docker.images.filter(image => image.publish).length} publishable)`],
     ['Helm charts', `${config.helm.charts.length} (${config.helm.charts.filter(chart => chart.publish).length} publishable)`],
     ['Publication', enabled(rules.publish)],
-    ['GitHub release', enabled(rules.release)]
+    ['GitHub release', enabled(rules.release)],
+    ['Release evidence', enabled(rules.release && config.release.evidence.enabled)]
 ];
 const security = [
     ['SonarCloud', enabled(sonar.enabled)],

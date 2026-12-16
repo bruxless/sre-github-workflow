@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add an optional release evidence ZIP, with sanitized JUnit reports, available test/quality/security metrics, registry provenance and content checksums.
+- Add a Grafana CI cost-estimate dashboard and one failure-attribution metric, using observed job durations and a configurable blended rate.
+
 - Export the GitHub run ID as a low-cardinality numeric metric and add direct run links plus repository Actions links to the Grafana dashboard.
 
 - Include the importable Bruxless CI/CD Grafana dashboard and documentation, with regression checks against the metrics exporter.

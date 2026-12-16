@@ -4,6 +4,7 @@ Reusable GitHub Actions workflows for Java/Maven and JavaScript/npm projects. Sh
 
 ## Detailed documentation
 
+- [Release evidence bundle](docs/release-evidence.md): optional release traceability archive with checksums.
 - [Grafana Cloud CI dashboard](docs/grafana.md): optional metrics export, dashboard import and metric interpretation.
 - [Private CI badges](docs/badges.md): optional SVG badges, metrics, workflow run summary, compact Slack summary and README integration.
 - [Configuration and consumer reference](docs/configuration.md): every supported setting, caller interface and project example.

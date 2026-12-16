@@ -151,7 +151,7 @@ jobs:
 
       - name: 📊 Collect SonarCloud badge metrics
         id: badge_sonar
-        if: ${{ !cancelled() && fromJSON(inputs.config).badges.enabled && steps.sonar_scan.outcome == 'success' && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop') }}
+        if: ${{ !cancelled() && ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop')) || (fromJSON(inputs.config).release.evidence.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || startsWith(github.ref_name, 'main/') || github.ref_name == 'release' || startsWith(github.ref_name, 'release/')))) && steps.sonar_scan.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 2
         env:
@@ -207,7 +207,7 @@ jobs:
         id: dependency_scan
         if: ${{ !cancelled() && steps.trivy_setup.outcome == 'success' }}
         env:
-          CI_BADGE_METRICS: ${{ fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop') }}
+          CI_BADGE_METRICS: ${{ ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop')) || (fromJSON(inputs.config).release.evidence.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || startsWith(github.ref_name, 'main/') || github.ref_name == 'release' || startsWith(github.ref_name, 'release/')))) }}
           TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy
           TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db:2,public.ecr.aws/aquasecurity/trivy-db:2
           TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db:1,public.ecr.aws/aquasecurity/trivy-java-db:1

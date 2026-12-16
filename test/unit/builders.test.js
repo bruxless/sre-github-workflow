@@ -40,6 +40,15 @@ describe('Builder configuration', () => {
             expect(() => builderConfiguration(builder, { metrics: { influxdb: { timeout: '60s' } } })).toThrow();
         }
     });
+    it('validates optional release evidence for both builders', () => {
+        for (const builder of ['maven', 'npm']) {
+            expect(builderConfiguration(builder, {}).release.evidence).toEqual({ enabled: false, retention_days: 90 });
+            expect(builderConfiguration(builder, { release: { evidence: { enabled: true, retention_days: 30 } } }).release.evidence).toEqual({ enabled: true, retention_days: 30 });
+            for (const evidence of [{ retention_days: 0 }, { retention_days: 91 }, { enabled: 'true' }, { typo: true }]) {
+                expect(() => builderConfiguration(builder, { release: { evidence } })).toThrow();
+            }
+        }
+    });
     it('rejects obsolete keys and inactive builder settings', () => {
         for (const override of [
             { project_type: 'npm' }, { maven: { java_version: 17 } },

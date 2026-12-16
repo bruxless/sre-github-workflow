@@ -20,7 +20,8 @@ it('references only metrics emitted by the CI exporter', () => {
         const [tags, fields] = line.split(' ');
         return fields.split(',').map(field => `${tags.split(',')[0]}_${field.split('=')[0]}`);
     }));
-    const expressions = dashboard.panels.flatMap(panel => (panel.targets || []).map(target => target.expr));
+    const costs = JSON.parse(readFileSync(new URL('../../grafana/bruxless-ci-costs.json', import.meta.url), 'utf8'));
+    const expressions = [...dashboard.panels, ...costs.panels].flatMap(panel => (panel.targets || []).map(target => target.expr));
     for (const expression of expressions) {
         for (const name of expression.match(/bruxless_ci_\w+/g) || []) assert.ok(metricNames.has(name), `Dashboard references unexported metric ${name}`);
     }
@@ -111,4 +112,23 @@ it('provides a separate compact CI weather dashboard using existing metrics and 
     assert.ok(weather.links.some(l => l.url === '/d/bruxless-ci-overview'));
     const table = weather.panels.find(p => p.type === 'table');
     assert.deepEqual(table.fieldConfig.overrides, dashboard.panels.find(p => p.id === table.id).fieldConfig.overrides);
+});
+
+it('uses sample sums (not counter increases) for estimated costs, with a configurable rate', () => {
+    const costs = JSON.parse(readFileSync(new URL('../../grafana/bruxless-ci-costs.json', import.meta.url), 'utf8'));
+    assert.equal(costs.uid, 'bruxless-ci-costs');
+    assert.equal(costs.templating.list.find(v => v.name === 'minute_rate').current.value, '0.01');
+    assert.equal(costs.templating.list[0].current.value, '$__all');
+    assert.equal(new Set(costs.panels.map(p => p.id)).size, costs.panels.length);
+    for (const [i, p] of costs.panels.entries()) {
+        assert.equal(p.datasource.uid, '${DS_PROMETHEUS}');
+        const a = p.gridPos;
+        assert.ok(a.x >= 0 && a.y >= 0 && a.w > 0 && a.h > 0 && a.x + a.w <= 24);
+        for (const q of costs.panels.slice(i + 1)) {
+            const b = q.gridPos;
+            assert.ok(a.x+a.w <= b.x || b.x+b.w <= a.x || a.y+a.h <= b.y || b.y+b.h <= a.y);
+        }
+        for (const t of p.targets) assert.doesNotMatch(t.expr, /increase\(|rate\(/);
+        if (p.fieldConfig.defaults.unit === 'currencyUSD') assert.match(p.targets[0].expr, /\/ 60 \* \$\{minute_rate:raw\}/);
+    }
 });

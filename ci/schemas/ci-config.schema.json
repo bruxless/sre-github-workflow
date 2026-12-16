@@ -600,6 +600,33 @@
       "required": [
         "enabled"
       ]
+    },
+    "release": {
+      "type": "object",
+      "properties": {
+        "evidence": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "retention_days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90
+            }
+          },
+          "required": [
+            "enabled",
+            "retention_days"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "evidence"
+      ],
+      "additionalProperties": false
     }
   },
   "additionalProperties": false,
@@ -612,6 +639,7 @@
     "security",
     "docker",
     "helm",
-    "badges"
+    "badges",
+    "release"
   ]
 }
