@@ -33,7 +33,9 @@ export async function collectSonar(env, request = fetch, pause = delay) {
     const { analysisId } = task;
     const scope = { project: env.SONAR_PROJECT, branch: env.GITHUB_REF_NAME, ps: '1' };
     const gate = await api('/api/qualitygates/project_status', { analysisId });
-    const result = { analysisId, qualityGate: gate.projectStatus?.status ?? null };
+    const dashboard = new URL('/dashboard', host);
+    dashboard.search = new URLSearchParams({ id: env.SONAR_PROJECT, branch: env.GITHUB_REF_NAME });
+    const result = { analysisId, qualityGate: gate.projectStatus?.status ?? null, dashboardUrl: dashboard.href };
     // The measures API returns the latest analysis of a branch, not an arbitrary analysis ID.
     // Check both sides of the request so concurrent scans cannot silently supply older/newer data.
     try {

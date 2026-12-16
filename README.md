@@ -4,7 +4,7 @@ Reusable GitHub Actions workflows for Java/Maven and JavaScript/npm projects. Sh
 
 ## Detailed documentation
 
-- [Private CI badges](docs/badges.md): optional SVG badges, metrics and README integration.
+- [Private CI badges](docs/badges.md): optional SVG badges, metrics, workflow run summary, compact Slack summary and README integration.
 - [Configuration and consumer reference](docs/configuration.md): every supported setting, caller interface and project example.
 - [Build workflow reference](docs/workflows.md): job contracts, exact step order, commands, conditions and artifacts.
 - [Operations and maintenance](docs/operations.md): conventions, security, diagnostics, releases and extension guidance.

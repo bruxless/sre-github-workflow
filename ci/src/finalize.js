@@ -1,4 +1,4 @@
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { buildSlackMessage, jobLabel } from './slack.js';
@@ -29,6 +29,22 @@ function cleanArtifacts(env) {
     const endpoint = `repos/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}/artifacts`;
     const ids = execFileSync('gh', ['api', '--paginate', endpoint, '--jq', '.artifacts[] | select(.name | startswith("tmp-")) | .id'], { encoding: 'utf8', timeout: 30000 }).trim().split(/\s+/).filter(Boolean);
     for (const id of ids) execFileSync('gh', ['api', '--method', 'DELETE', `repos/${env.GITHUB_REPOSITORY}/actions/artifacts/${id}`], { timeout: 15000 });
+}
+
+/** Read only the current run's private badge snapshot, never a previous publication. */
+export function readBadgeSnapshot(env, read = readFileSync) {
+    if (env.CI_BADGES_ENABLED !== 'true' || !env.CI_BADGE_METRICS_FILE || !['main', 'develop'].includes(env.GITHUB_REF_NAME)) return null;
+    try {
+        const snapshot = JSON.parse(read(env.CI_BADGE_METRICS_FILE, 'utf8'));
+        const metrics = snapshot.metrics;
+        if (metrics?.schemaVersion !== 1 || metrics.repository !== env.GITHUB_REPOSITORY ||
+            metrics.branch !== env.GITHUB_REF_NAME || metrics.commit !== env.GITHUB_SHA ||
+            metrics.runId !== env.GITHUB_RUN_ID || metrics.runAttempt !== Number(env.GITHUB_RUN_ATTEMPT) ||
+            !metrics.badges || typeof metrics.badges !== 'object') return null;
+        return snapshot;
+    } catch {
+        return null;
+    }
 }
 
 /** Finalize the CI; Slack and temporary artifact cleanup are best effort. */
@@ -108,7 +124,10 @@ export async function finalize(env, {
             ...buildSlackMessage({ ...message, release: true })
         });
     }
-    const payload = { channel: env.CI_CHANNEL, ...buildSlackMessage(message) };
+    const snapshot = readBadgeSnapshot(env);
+    const badgesUrl = snapshot?.published === true
+        ? `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/tree/ci-badges/${env.GITHUB_REF_NAME}` : undefined;
+    const payload = { channel: env.CI_CHANNEL, ...buildSlackMessage({ ...message, badges: snapshot?.metrics.badges, badgesUrl, sonarUrl: snapshot?.metrics.sonar?.dashboardUrl }) };
     if (env.SLACK_TS) {
         await notifySafely('chat.update', { ...payload, ts: env.SLACK_TS });
     } else {

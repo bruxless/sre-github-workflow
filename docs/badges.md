@@ -67,6 +67,16 @@ The badge step runs before temporary artifact cleanup and the final Slack notifi
 
 GitHub's Git Data API replaces only the selected branch directory in a single non-force ref update. The source branch head, run number and rerun attempt are checked to avoid overwriting newer snapshots. Concurrent ref changes are retried; the other branch directory is preserved. If publishing fails, previously published badges remain visible; consult the native workflow badge and the snapshot's run link and timestamp to check freshness.
 
+## Workflow run summary
+
+Finalize writes a **CI Metrics & Badges** section to the GitHub Actions Job Summary for each eligible run. The table shows all applicable badge values with their status colors. When publication succeeds, it also embeds the private SVGs using the exact badge commit SHA and links to that commit's overview and `metrics.json`. Older run summaries therefore do not point to the moving `ci-badges` branch. The inline text remains useful if GitHub's image rendering cannot access private SVGs; verify image rendering in an authenticated run. No signed URLs or secrets are embedded. If publication fails or is superseded, the summary retains the current run's values without image links. The existing CI result summary, Slack notifications, quality gates and configuration are unchanged.
+
+## Compact Slack notification
+
+When badges are enabled, the existing final CI message on `main` and `develop` includes a compact native Slack section with Tests, Quality and Security. The initial message, unsuccessful-job details, release-channel notification and final message update order are unchanged. Disabled or inapplicable indicators are omitted. Values and colors are reused from the current run's SVG badge data, including Trivy severity counts and unknown or failed checks. The existing run link is preserved; a SonarCloud link is added when the analysis metadata is available and a CI Badges link is added after successful publication. No image upload, new secret, Slack scope, API call for metrics or runtime dependency is needed.
+
+Finalize reads a local, run-specific snapshot of the badge metrics before publishing its existing Slack message. If remote badge publication fails, the current metrics are still shown without the badge branch link. If the snapshot is missing or invalid, the original notification is sent unchanged. The feature remains best effort and never reuses a previous run's metrics. Use only Slack channels authorized to receive private CI metrics.
+
 ## Validation and rollout
 
 Start with WebConsole on `develop`, verify the badge branch, inspect `metrics.json` and confirm authenticated README rendering. Then validate a Maven project, a failed test or scan, and the independent `main` directory. The cross-repository dashboard is intentionally deferred. The JSON snapshot provides its input without needing to redesign the pipeline.

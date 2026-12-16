@@ -47,6 +47,7 @@ jobs:
         timeout-minutes: 3
         env:
           CI_CANCELLED: ${{ inputs.cancelled || job.status == 'cancelled' }}
+          CI_BADGE_METRICS_FILE: ${{ runner.temp }}/ci-badges-${{ github.run_id }}-${{ github.run_attempt }}.json
           RESULTS: ${{ inputs.results }}
           PROJECT_VERSION: ${{ inputs.project_version }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -58,7 +59,9 @@ jobs:
         timeout-minutes: 5
         env:
           CI_CANCELLED: ${{ inputs.cancelled || job.status == 'cancelled' }}
+          CI_BADGE_METRICS_FILE: ${{ runner.temp }}/ci-badges-${{ github.run_id }}-${{ github.run_attempt }}.json
           RESULTS: ${{ inputs.results }}
+          CI_BADGES_ENABLED: ${{ inputs.badges_enabled }}
           SLACK_TS: ${{ inputs.slack_message_ts }}
           RELEASE_ENABLED: ${{ inputs.release_enabled }}
           PROJECT_VERSION: ${{ inputs.project_version }}

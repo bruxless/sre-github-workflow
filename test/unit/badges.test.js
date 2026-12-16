@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { collectBadges, renderBadge, testBadge, scanBadge, renderFiles, isNewer, publishBadges } from '../../ci/src/badges.js';
+import { collectBadges, renderBadge, testBadge, scanBadge, renderFiles, renderBadgeSummary, isNewer, publishBadges } from '../../ci/src/badges.js';
 import { collectSonar } from '../../ci/src/badge-sonar.js';
 
+const badgeCommit = 'a'.repeat(40);
 const policy = { enabled: true, severity: 'HIGH,CRITICAL', ignore_unfixed: true };
 const config = {
     builder: 'npm', badges: { enabled: true },
@@ -88,6 +89,36 @@ describe('Private CI badge metrics', () => {
     });
 });
 
+describe('CI badge job summary', () => {
+    it('uses immutable private SVG URLs and keeps the text values visible', () => {
+        const metrics = collectBadges(makeEnv(), '1.2.0');
+        const markdown = renderBadgeSummary(metrics, { status: 'published', commitSha: badgeCommit });
+        assert.match(markdown, /## 🏷️ CI Metrics & Badges/);
+        assert.match(markdown, /Run #10 · Attempt 1 · develop/);
+        assert.match(markdown, /\| Unit Tests \| 🟢 \*\*5\/5\*\*/);
+        assert.ok(markdown.includes(`https://github.com/bruxless/test/raw/${badgeCommit}/develop/unit-tests.svg`));
+        assert.ok(markdown.includes(`/blob/${badgeCommit}/develop/metrics.json`));
+        assert.doesNotMatch(markdown, /ci-badges\/develop|raw\/ci-badges|Trivy Helm/);
+    });
+    it('retains the current run results without images when publication fails or is superseded', () => {
+        const metrics = collectBadges(makeEnv({ 'npm-quality': { result: 'failure' } }));
+        for (const status of ['failed', 'superseded']) {
+            const markdown = renderBadgeSummary(metrics, { status });
+            assert.ok(markdown.includes(`Badge publication: ${status}`));
+            assert.ok(markdown.includes('| Build | 🔴 **FAILURE** |'));
+            assert.ok(markdown.includes('| Coverage | ⚪ **Unknown** |'));
+            assert.doesNotMatch(markdown, /!\[|\/raw\/|\| Badge \|/);
+        }
+    });
+    it('escapes Markdown and HTML values and never links a mutable ref', () => {
+        const metrics = collectBadges(makeEnv());
+        metrics.badges.version.value = 'a|b <script> *x* [y]\n# heading';
+        const markdown = renderBadgeSummary(metrics, { status: 'published', commitSha: 'ci-badges' });
+        assert.ok(markdown.includes('a&#124;b &lt;script&gt; &#42;x&#42; &#91;y&#93; # heading'));
+        assert.doesNotMatch(markdown, /<script>|\/raw\/|\n# heading/);
+    });
+});
+
 describe('Private branch publication', () => {
     function mockApi({ existing = false, previous = null, source = 'source', conflict = false } = {}) {
         const calls = [];
@@ -105,7 +136,7 @@ describe('Private branch publication', () => {
             }
             if (method === 'GET' && endpoint.includes('/git/commits/')) return { tree: { sha: 'base-tree' } };
             if (method === 'POST' && endpoint.endsWith('/git/trees')) return { sha: body.tree[0].type === 'blob' ? 'directory-tree' : 'root-tree' };
-            if (method === 'POST' && endpoint.endsWith('/git/commits')) return { sha: 'new-commit' };
+            if (method === 'POST' && endpoint.endsWith('/git/commits')) return { sha: badgeCommit };
             if ((method === 'POST' && endpoint.endsWith('/git/refs')) || method === 'PATCH') {
                 if (conflictPending) { conflictPending = false; existing = true; throw Object.assign(new Error('conflict'), { status: 422 }); }
                 return {};
@@ -116,20 +147,20 @@ describe('Private branch publication', () => {
     }
     it('creates a new branch with a root commit', async () => {
         const mock = mockApi();
-        assert.equal(await publishBadges(collectBadges(makeEnv()), mock.api), 'published');
+        assert.deepEqual(await publishBadges(collectBadges(makeEnv()), mock.api), { status: 'published', commitSha: badgeCommit });
         assert.deepEqual(mock.calls.find(call => call.method === 'POST' && call.endpoint.endsWith('/git/commits')).body.parents, []);
-        assert.deepEqual(mock.calls.at(-1).body, { ref: 'refs/heads/ci-badges', sha: 'new-commit' });
+        assert.deepEqual(mock.calls.at(-1).body, { ref: 'refs/heads/ci-badges', sha: badgeCommit });
     });
     it('preserves the other branch and updates without force', async () => {
         const mock = mockApi({ existing: true });
-        assert.equal(await publishBadges(collectBadges(makeEnv()), mock.api), 'published');
+        assert.deepEqual(await publishBadges(collectBadges(makeEnv()), mock.api), { status: 'published', commitSha: badgeCommit });
         const root = mock.calls.find(call => call.body?.base_tree);
         assert.deepEqual(root.body, { base_tree: 'base-tree', tree: [{ path: 'develop', mode: '040000', type: 'tree', sha: 'directory-tree' }] });
-        assert.deepEqual(mock.calls.at(-1).body, { sha: 'new-commit', force: false });
+        assert.deepEqual(mock.calls.at(-1).body, { sha: badgeCommit, force: false });
     });
     it('retries a concurrent branch creation using the newly available tree', async () => {
         const mock = mockApi({ conflict: true });
-        assert.equal(await publishBadges(collectBadges(makeEnv()), mock.api, async () => {}), 'published');
+        assert.deepEqual(await publishBadges(collectBadges(makeEnv()), mock.api, async () => {}), { status: 'published', commitSha: badgeCommit });
         assert.ok(mock.calls.some(call => call.body?.base_tree === 'base-tree'));
         assert.equal(mock.calls.at(-1).method, 'PATCH');
     });
@@ -137,7 +168,7 @@ describe('Private branch publication', () => {
         const metrics = collectBadges(makeEnv());
         for (const options of [{ source: 'new-source' }, { existing: true, previous: { ...metrics, runAttempt: 2 } }]) {
             const mock = mockApi(options);
-            assert.equal(await publishBadges(metrics, mock.api), 'superseded');
+            assert.deepEqual(await publishBadges(metrics, mock.api), { status: 'superseded' });
             assert.ok(mock.calls.every(call => call.method === 'GET'));
         }
     });

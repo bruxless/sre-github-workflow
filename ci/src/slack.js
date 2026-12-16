@@ -33,8 +33,40 @@ function escape(value) {
     return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
+const badgeIcons = { green: '🟢', orange: '🟠', red: '🔴', gray: '⚪', blue: '🔵' };
+const badgeGroups = [
+    ['🧪 Tests', [['unit-tests', 'Unit'], ['integration-tests', 'Integration']]],
+    ['📊 Quality', [['coverage', 'Coverage'], ['new-coverage', 'New'], ['quality-gate', 'Quality Gate'], ['eslint', 'ESLint']]],
+    ['🛡️ Security', [['trivy-dependencies', 'Dependencies'], ['trivy-docker', 'Docker'], ['trivy-helm', 'Helm'], ['hadolint', 'Hadolint']]]
+];
+
+/** Reuse the SVG badge values and colors in a compact native Slack section. */
+export function buildBadgeBlocks(badges, badgesUrl, sonarUrl) {
+    if (!badges) return [];
+    const groups = badgeGroups.flatMap(([heading, entries]) => {
+        const fields = entries.flatMap(([key, label]) => {
+            const badge = badges[key];
+            if (!badge || typeof badge.value !== 'string') return [];
+            return [`${badgeIcons[badge.color] ?? '⚪'} ${label}: *${escape(badge.value)}*`];
+        });
+        return fields.length ? [`*${heading}*\n${fields.join('  ·  ')}`] : [];
+    });
+    if (!groups.length) return [];
+    const blocks = [{ type: 'section', text: { type: 'mrkdwn', text: groups.join('\n\n') } }];
+    const links = [[sonarUrl, 'SonarCloud'], [badgesUrl, 'CI Badges']].flatMap(([value, label]) => {
+        if (!value) return [];
+        try {
+            const url = new URL(value);
+            if (url.protocol === 'https:' && !url.username && !url.password) return [`<${escape(url.href.replaceAll('|', '%7C'))}|${label}>`];
+        } catch { /* An invalid optional URL must not break notifications. */ }
+        return [];
+    });
+    if (links.length) blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: links.join('  ·  ') }] });
+    return blocks;
+}
+
 /** Build a compact Slack attachment with details only for unsuccessful jobs. */
-export function buildSlackMessage({ repository, branch, version, runNumber, url, status, results = [], release = false }) {
+export function buildSlackMessage({ repository, branch, version, runNumber, url, status, results = [], release = false, badges, badgesUrl, sonarUrl }) {
     const { icon, color, label } = styles[status];
     const title = `${icon} *${release ? 'Release' : 'Build'} ${label}* · ${escape(repository)}`;
     const details = [
@@ -53,6 +85,8 @@ export function buildSlackMessage({ repository, branch, version, runNumber, url,
         const text = problems.map(([name, result]) => `${styles[result].icon} ${escape(jobLabel(name))}`).join('  ·  ');
         blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text }] });
     }
+
+    if (!release) blocks.push(...buildBadgeBlocks(badges, badgesUrl, sonarUrl));
 
     return {
         text: `${release ? 'Release' : 'Build'} ${label} — ${repository} (${branch})`,

@@ -1,7 +1,8 @@
+import { appendFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { overallStatus } from './finalize.js';
-import { annotation, summary } from './reporting.js';
+import { annotation, clean } from './reporting.js';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const colors = { green: '#4c1', orange: '#fe7d37', red: '#e05d44', gray: '#9f9f9f', blue: '#007ec6' };
@@ -119,6 +120,43 @@ export function renderFiles(metrics) {
     ]);
 }
 
+const summaryIcons = { green: '🟢', orange: '🟠', red: '🔴', gray: '⚪', blue: '🔵' };
+const summaryText = value => xml(clean(value)).replace(/[|\\`*_\[\]]/g, char => `&#${char.charCodeAt(0)};`);
+
+/** Render the current run's metrics, with optional immutable links to its private SVGs. */
+export function renderBadgeSummary(metrics, publication) {
+    const sha = publication.commitSha;
+    const published = publication.status === 'published' && /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/i.test(sha ?? '');
+    const repository = `${new URL(metrics.runUrl).origin}/${metrics.repository}`;
+    const root = published ? `${repository}/raw/${sha}/${metrics.branch}` : null;
+    const lines = [
+        '## 🏷️ CI Metrics & Badges', '',
+        `Run #${metrics.runNumber} · Attempt ${metrics.runAttempt} · ${summaryText(metrics.branch)}`, '',
+        `Badge publication: ${summaryText(publication.status)}`, ''
+    ];
+    if (root) {
+        lines.push(`[CI Badges for this run](${repository}/tree/${sha}/${metrics.branch}) · [Metrics JSON](${repository}/blob/${sha}/${metrics.branch}/metrics.json)`, '');
+    }
+    lines.push(root ? '| Indicator | Result | Badge |' : '| Indicator | Result |',
+        root ? '| --- | --- | --- |' : '| --- | --- |');
+    for (const [name, { label, value, color }] of Object.entries(metrics.badges)) {
+        const text = `${summaryIcons[color] ?? '⚪'} **${summaryText(value)}**`;
+        const image = root && /^[a-z0-9-]+$/.test(name) ? `![${summaryText(label)}: ${summaryText(value)}](${root}/${name}.svg)` : '';
+        lines.push(`| ${summaryText(label)} | ${text} |${root ? ` ${image} |` : ''}`);
+    }
+    return `\n${lines.join('\n')}\n\n`;
+}
+
+/** Summary errors must not affect CI or prevent the final Slack notification. */
+function writeBadgeSummary(metrics, publication, file) {
+    if (!file) return;
+    try {
+        appendFileSync(file, renderBadgeSummary(metrics, publication));
+    } catch (error) {
+        annotation('warning', `Unable to write CI badge summary: ${error.message}`);
+    }
+}
+
 /** Use GitHub's Git Data API to atomically replace one branch directory, without force-pushing. */
 export function githubApi(method, endpoint, body) {
     const args = ['api', '--method', method, endpoint];
@@ -148,7 +186,7 @@ export async function publishBadges(metrics, api = githubApi, pause = delay) {
     }
     for (let attempt = 0; attempt < 4; attempt++) {
         const source = await optional(`${root}/git/ref/heads/${metrics.branch}`);
-        if (source?.object?.sha !== metrics.commit) return 'superseded';
+        if (source?.object?.sha !== metrics.commit) return { status: 'superseded' };
         const ref = await optional(`${root}/git/ref/heads/ci-badges`);
         const parent = ref?.object?.sha;
         let baseTree;
@@ -156,7 +194,7 @@ export async function publishBadges(metrics, api = githubApi, pause = delay) {
             const old = await optional(`${root}/contents/${metrics.branch}/metrics.json?ref=${parent}`);
             if (old?.content) {
                 const previous = JSON.parse(Buffer.from(old.content, 'base64').toString('utf8'));
-                if (isNewer(previous, metrics)) return 'superseded';
+                if (isNewer(previous, metrics)) return { status: 'superseded' };
             }
             baseTree = (await api('GET', `${root}/git/commits/${parent}`)).tree.sha;
         }
@@ -173,17 +211,27 @@ export async function publishBadges(metrics, api = githubApi, pause = delay) {
             tree: tree.sha, parents: parent ? [parent] : []
         });
         // Avoid publishing a stale commit if a new push happened during the API calls.
-        if ((await optional(`${root}/git/ref/heads/${metrics.branch}`))?.object?.sha !== metrics.commit) return 'superseded';
+        if ((await optional(`${root}/git/ref/heads/${metrics.branch}`))?.object?.sha !== metrics.commit) return { status: 'superseded' };
         try {
             if (parent) await api('PATCH', `${root}/git/refs/heads/ci-badges`, { sha: commit.sha, force: false });
             else await api('POST', `${root}/git/refs`, { ref: 'refs/heads/ci-badges', sha: commit.sha });
-            return 'published';
+            return { status: 'published', commitSha: commit.sha };
         } catch (error) {
             if (![409, 422].includes(error.status) || attempt === 3) throw error;
             await pause(1000 * (attempt + 1));
         }
     }
     throw new Error('Unable to publish badges after concurrent updates');
+}
+
+/** Share the local snapshot with Slack independently of GitHub publication. */
+function saveBadgeSnapshot(file, metrics, published) {
+    if (!file) return;
+    try {
+        writeFileSync(file, JSON.stringify({ metrics, published }), { mode: 0o600 });
+    } catch (error) {
+        annotation('warning', `Slack badge snapshot unavailable: ${error.message}`);
+    }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -199,10 +247,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
             catch (error) { if (error.status !== 404) console.warn('Latest release unavailable'); }
             const metrics = collectBadges(env, release);
             if (metrics) {
-                const result = await publishBadges(metrics);
-                console.log(`CI badges: ${result}`);
-                summary('CI badges', [`Publication: ${result}`,
-                    ...Object.values(metrics.badges).map(({ label, value }) => `${label}: ${value}`)]);
+                // Keep the current run's snapshot for Slack even when publication fails.
+                saveBadgeSnapshot(env.CI_BADGE_METRICS_FILE, metrics, false);
+                let publication = { status: 'failed' };
+                try {
+                    publication = await publishBadges(metrics);
+                    if (publication.status === 'published') saveBadgeSnapshot(env.CI_BADGE_METRICS_FILE, metrics, true);
+                    console.log(`CI badges: ${publication.status}`);
+                } finally {
+                    // Report this run even when publication fails or a newer run supersedes it.
+                    writeBadgeSummary(metrics, publication, env.GITHUB_STEP_SUMMARY);
+                }
             }
         }
     } catch (error) {
