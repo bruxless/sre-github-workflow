@@ -33,6 +33,27 @@ function scanner(status, results) {
 }
 
 describe('Trivy reporting', () => {
+    it('passes the existing ignore file explicitly without changing its contents', () => {
+        const t = target();
+        t.ignoreFile = join(dirs.at(-1), 'trivyignore.txt');
+        const content = 'CVE-example exp:2027-01-01\n';
+        writeFileSync(t.ignoreFile, content);
+        const result = scanTarget(t, (command, args) => {
+            expect(args[args.indexOf('--ignorefile') + 1]).toBe(t.ignoreFile);
+            expect(readFileSync(t.ignoreFile, 'utf8')).toBe(content);
+            return scanner(0, [])(command, args);
+        });
+        expect(result.status).toBe('passed');
+    });
+    it('does not require an optional ignore file', () => {
+        const t = target();
+        t.ignoreFile = join(dirs.at(-1), 'missing');
+        const result = scanTarget(t, (command, args) => {
+            expect(args).not.toContain('--ignorefile');
+            return scanner(0, [])(command, args);
+        });
+        expect(result.status).toBe('passed');
+    });
     it('distinguishes blocking vulnerabilities from scanner errors', () => {
         const result = scanTarget(target(), scanner(10, [finding]));
         expect(result.status).toBe('blocked');

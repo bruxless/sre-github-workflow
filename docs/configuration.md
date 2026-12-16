@@ -535,3 +535,7 @@ jobs:
       BRUXLESS_GH_APP_KEY: ${{ secrets.BRUXLESS_GH_APP_KEY }}
 ```
 
+
+## Project-specific Trivy exclusions
+
+An optional `.trivyignore` at the repository root is used by Maven/NPM, Docker and Helm Trivy scans. The runtime explicitly passes `--ignorefile` when the file exists and logs its presence or absence. Docker and Helm build jobs copy the file unchanged as `trivyignore.txt` into their existing temporary distribution artifacts, so quality jobs do not need a repository checkout. Trivy itself evaluates exclusion syntax and expiration dates. No additional configuration is required. After upgrading from a version that did not transfer this file, start a new full CI run rather than retrying only a quality job with an older transfer artifact.

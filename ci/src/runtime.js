@@ -1,7 +1,7 @@
 import { annotation, clean, lintLines, operation, reportLint, summary } from './reporting.js';
 import { scanTargets } from './trivy.js';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, statSync, realpathSync } from 'node:fs';
+import { mkdirSync, copyFileSync, rmSync, writeFileSync, readFileSync, readdirSync, existsSync, statSync, realpathSync } from 'node:fs';
 import { resolve, relative, isAbsolute, basename } from 'node:path';
 // All commands share the normalized configuration and the version produced by the build job.
 const env = process.env;
@@ -52,6 +52,15 @@ function chartArchive(dir) {
     const archives = readdirSync(dir).filter(f => f.endsWith('.tgz'));
     if (archives.length !== 1) throw new Error(`Expected one chart archive in ${dir}`);
     return resolve(dir, archives[0]);
+}
+
+// Transfer the project's optional ignore file with existing distribution artifacts.
+// A non-hidden name avoids upload-artifact's default exclusion of dotfiles.
+function exportTrivyIgnore() {
+    const source = resolve(env.GITHUB_WORKSPACE || process.cwd(), '.trivyignore');
+    const destination = resolve(transfer, 'trivyignore.txt');
+    if (existsSync(source)) copyFileSync(source, destination);
+    else rmSync(destination, { force: true });
 }
 
 /** Intermediate images are built and linted but not exported or published. */
@@ -238,12 +247,14 @@ const commands = {
     'docker-scan': () => {
         const policy = config.security.trivy.docker;
         if (policy.enabled) scanTargets('Docker vulnerability scan', publishableImages().map(image =>
-            vulnerabilityTarget('image', imageReference(image), report(`trivy-docker-${image.name}.sarif`), policy)
+            ({ ...vulnerabilityTarget('image', imageReference(image), report(`trivy-docker-${image.name}.sarif`), policy),
+                ignoreFile: resolve(transfer, 'docker/trivyignore.txt') })
         ));
     },
 
     // Export one archive to preserve shared layers and avoid an uncompressed TAR on disk.
     'docker-export': () => {
+        exportTrivyIgnore();
         const images = publishableImages().map(image => ({
             name: image.name,
             local_ref: imageReference(image),
@@ -270,6 +281,7 @@ const commands = {
         summary('Docker import', publishableImages().map(image => `✅ ${imageReference(image)} — identity verified`));
     },
     'helm-build': () => {
+        exportTrivyIgnore();
         const lines = [];
         try {
             for (const chart of config.helm.charts) {
@@ -314,7 +326,8 @@ const commands = {
             target: chart.name,
             file: report(`trivy-helm-${chart.name}.sarif`),
             args: ['config', '--severity', policy.severity, '--timeout', policy.timeout, resolve(transfer, 'helm', chart.name)],
-            blocking: policy.fail_on_misconfiguration
+            blocking: policy.fail_on_misconfiguration,
+            ignoreFile: resolve(transfer, 'helm/trivyignore.txt')
         })));
     },
 

@@ -699,7 +699,7 @@ node "$CI_RUNTIME/src/runtime.js" docker-export
 
 ## `docker-quality.yml`
 
-Load the exported images, verify local image identities, generate CycloneDX SBOMs and run Trivy on the final images. No rebuilding.
+Load the exported images, verify local image identities, generate CycloneDX SBOMs and run Trivy on the final images. No rebuilding. The optional project `.trivyignore` is transferred unchanged as `trivyignore.txt` in `tmp-docker-images` and explicitly passed to Trivy.
 
 | Input | Type | Required | Default |
 | --- | --- | --- | --- |
@@ -795,7 +795,7 @@ node "$CI_RUNTIME/src/runtime.js" helm-build
 
 ## `helm-quality.yml`
 
-Download packaged charts, lint and scan for misconfigurations. Helm lint fails fast; Trivy reports all configured scan targets if reached.
+Download packaged charts, lint and scan for misconfigurations. Helm lint fails fast; Trivy reports all configured scan targets if reached. The optional project `.trivyignore` is transferred unchanged as `trivyignore.txt` in `tmp-helm-charts` and explicitly passed to Trivy.
 
 | Input | Type | Required | Default |
 | --- | --- | --- | --- |

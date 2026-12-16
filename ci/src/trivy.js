@@ -1,7 +1,7 @@
 import { annotation } from './reporting.js';
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, readFileSync, rmSync } from 'node:fs';
-import { basename } from 'node:path';
+import { appendFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
 
 // Keep policy findings distinct from Trivy's normal execution error (exit 1).
 const FINDINGS_EXIT_CODE = 10;
@@ -36,11 +36,13 @@ export function readFindings(file) {
 }
 
 /** Scan once, retain the original SARIF, and classify the native exit status. */
-export function scanTarget({ target, file, args, blocking }, execute = spawnSync) {
+export function scanTarget({ target, file, args, blocking, ignoreFile = resolve(process.env.GITHUB_WORKSPACE || process.cwd(), '.trivyignore') }, execute = spawnSync) {
     const outcome = { target, file, findings: [], status: 'error' };
     try {
         rmSync(file, { force: true });
-        const command = [...args.slice(0, -1), '--exit-code', blocking ? String(FINDINGS_EXIT_CODE) : '0', '--format', 'sarif', '--output', file, args.at(-1)];
+        const ignoreArgs = existsSync(ignoreFile) ? ['--ignorefile', ignoreFile] : [];
+        console.log(ignoreArgs.length ? `Trivy ignore file: ${ignoreFile} (found)` : 'Trivy ignore file: not found — no project-specific exclusions applied');
+        const command = [...args.slice(0, -1), ...ignoreArgs, '--exit-code', blocking ? String(FINDINGS_EXIT_CODE) : '0', '--format', 'sarif', '--output', file, args.at(-1)];
         console.log(`> trivy ${command.join(' ')}`);
         const result = execute('trivy', command, { stdio: 'inherit' });
         if (result.error || result.signal || ![0, FINDINGS_EXIT_CODE].includes(result.status)) {
