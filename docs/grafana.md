@@ -64,3 +64,9 @@ count by (__name__) (last_over_time({__name__=~"bruxless_ci_.+"}[24h]))
 ```
 
 The JSON defines no credentials and uses the data-source mapping chosen during import. It requires the built-in Grafana Stat, Table, Time series and Bar gauge panels only.
+
+## CI/CD Weather dashboard
+
+Import `grafana/bruxless-ci-weather.json` as a separate dashboard (UID `bruxless-ci-weather`), using the same Prometheus data source. It is designed as a compact health view, with four large KPI cards, per-pipeline status tiles, build activity, security indicators, coverage and elapsed-duration comparisons, and a single drill-down table. The status tiles link to repository Actions history; the Pipeline column links to the latest identifiable build or falls back to history. The header link opens the detailed dashboard with the current filters and time range. No additional metrics or plugins are necessary.
+
+Healthy pipelines is the proportion of reporting pipelines whose latest observed build succeeded (100% green, 80–99.9% orange, below 80% red). Missing pipelines are not counted as healthy or unhealthy. Coverage is the mean of latest available repository/branch/builder values, not a weighted project-wide line coverage. Tests passed is the sum of last reported passed tests, not historical executions. Security metrics use the most recent available scan values; not every build necessarily produced each metric.

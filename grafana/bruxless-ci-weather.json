@@ -1,0 +1,1485 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_PROMETHEUS",
+      "label": "Grafana Cloud Prometheus",
+      "description": "Choose the existing metrics source containing bruxless_ci_* series.",
+      "type": "datasource",
+      "pluginId": "prometheus",
+      "pluginName": "Prometheus"
+    }
+  ],
+  "__requires": [
+    {
+      "type": "datasource",
+      "id": "prometheus",
+      "name": "Prometheus",
+      "version": "1.0.0"
+    },
+    {
+      "type": "panel",
+      "id": "stat",
+      "name": "Stat",
+      "version": ""
+    },
+    {
+      "type": "panel",
+      "id": "table",
+      "name": "Table",
+      "version": ""
+    },
+    {
+      "type": "panel",
+      "id": "timeseries",
+      "name": "Timeseries",
+      "version": ""
+    },
+    {
+      "type": "panel",
+      "id": "bargauge",
+      "name": "Bargauge",
+      "version": ""
+    }
+  ],
+  "annotations": {
+    "list": []
+  },
+  "description": "Compact CI/CD health overview. Latest values refer to the selected time range; historical build activity reflects received attempts only. Missing observations are unknown. Use the detailed dashboard for investigation. Timing is a Finalize snapshot, not billed runner minutes.",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [
+    {
+      "type": "link",
+      "title": "Detailed CI/CD overview",
+      "url": "/d/bruxless-ci-overview",
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "targetBlank": false,
+      "tooltip": "Open the full CI/CD dashboard with the same filters and time range"
+    }
+  ],
+  "panels": [
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "Healthy pipelines",
+      "description": "Share of reporting pipelines whose latest observed build was successful. Failed and cancelled pipelines count in the denominator. Pipelines with no sample in the selected range are excluded.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "100 * sum(max by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))) / count(max by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])))",
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "N/A",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "green",
+                "value": 100
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "valueSize": 48
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Mean code coverage",
+      "description": "Unweighted mean of latest available coverage values; missing coverage excluded.",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "avg(max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_coverage{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])))",
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "N/A",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 60
+              },
+              {
+                "color": "green",
+                "value": 80
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "valueSize": 48
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Tests passed",
+      "description": "Sum of last reported passed tests across available unit and integration test suites, not a cumulative number of historical test executions.",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(bruxless_ci_tests_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))",
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "noValue": "N/A",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "valueSize": 48
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "Mean build duration",
+      "description": "Attempt-weighted mean elapsed duration among received timing samples; snapshot taken during Finalize.",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time(bruxless_ci_build_elapsed_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) / sum(count_over_time(bruxless_ci_build_elapsed_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))",
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 0,
+          "noValue": "N/A",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "valueSize": 48
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Build weather · latest status",
+      "description": "One tile per reporting pipeline. Green: success; red: failed; orange: cancelled. Click a tile to open the corresponding repository Actions history. Missing pipelines are not shown; use the repository filter to investigate. The Pipeline column below links to the latest identifiable build.",
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "label_replace(label_replace(((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) - max by (repository, branch, builder) (last_over_time(bruxless_ci_build_cancelled{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])))), \"service\", \"$1\", \"repository\", \"[^/]+/(.*)\"), \"service\", \"$2\", \"service\", \"(backend-java-|backend-js-|qa-java-)(.*)\")",
+          "legendFormat": "{{service}} · {{branch}}",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "noValue": "N/A",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "orange",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "CANCELLED",
+                  "color": "orange",
+                  "index": 0
+                },
+                "0": {
+                  "text": "FAILED",
+                  "color": "red",
+                  "index": 1
+                },
+                "1": {
+                  "text": "SUCCESS",
+                  "color": "green",
+                  "index": 2
+                }
+              }
+            }
+          ],
+          "links": [
+            {
+              "title": "Open GitHub Actions history",
+              "url": "https://github.com/${__field.labels.repository}/actions",
+              "targetBlank": true
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value_and_name",
+        "wideLayout": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Build activity",
+      "description": "Received status samples per display bucket. No rate() or increase() on per-build values. Gaps indicate no reported attempts.",
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 16,
+        "h": 12
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__interval]))",
+          "legendFormat": "Successful",
+          "format": "time_series",
+          "instant": false,
+          "range": true,
+          "exemplar": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time(bruxless_ci_build_failure{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__interval]))",
+          "legendFormat": "Failed",
+          "format": "time_series",
+          "instant": false,
+          "range": true,
+          "exemplar": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time(bruxless_ci_build_cancelled{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__interval]))",
+          "legendFormat": "Cancelled",
+          "format": "time_series",
+          "instant": false,
+          "range": true,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "N/A",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "min": 0,
+          "custom": {
+            "axisPlacement": "auto",
+            "drawStyle": "bars",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 65,
+            "showPoints": "never",
+            "pointSize": 4,
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "scaleDistribution": {
+              "type": "linear"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Successful"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Failed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cancelled"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": true
+        }
+      },
+      "interval": "1m",
+      "maxDataPoints": 600
+    },
+    {
+      "id": 21,
+      "type": "stat",
+      "title": "Failed quality gates",
+      "description": "Latest reported failing gates. Missing gate measurements are excluded.",
+      "gridPos": {
+        "x": 16,
+        "y": 15,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "count(max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_quality_gate_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) == 0) or (0 * count(max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_quality_gate_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))))",
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "N/A",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "valueSize": 36
+        }
+      }
+    },
+    {
+      "id": 22,
+      "type": "stat",
+      "title": "HIGH findings",
+      "description": "Sum of latest reported HIGH findings per pipeline and scan target, with scan policy and possible duplicates across targets.",
+      "gridPos": {
+        "x": 16,
+        "y": 19,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(bruxless_ci_trivy_high{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))",
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "N/A",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "valueSize": 36
+        }
+      }
+    },
+    {
+      "id": 23,
+      "type": "stat",
+      "title": "CRITICAL findings",
+      "description": "Sum of latest reported CRITICAL findings. A missing scan is not counted as clean.",
+      "gridPos": {
+        "x": 16,
+        "y": 23,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(bruxless_ci_trivy_critical{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))",
+          "legendFormat": "",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "N/A",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "valueSize": 36
+        }
+      }
+    },
+    {
+      "id": 16,
+      "type": "bargauge",
+      "title": "Coverage by microservice",
+      "description": "Latest available coverage per pipeline. Click a repository series to open its GitHub Actions history.",
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 12,
+        "h": 11
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "sort(label_replace(label_replace((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_coverage{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"service\", \"$1\", \"repository\", \"[^/]+/(.*)\"), \"service\", \"$2\", \"service\", \"(backend-java-|backend-js-|qa-java-)(.*)\"))",
+          "legendFormat": "{{service}} · {{branch}}",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "N/A",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 60
+              },
+              {
+                "color": "green",
+                "value": 80
+              }
+            ]
+          },
+          "mappings": [],
+          "min": 0,
+          "max": 100,
+          "links": [
+            {
+              "title": "Open repository Actions",
+              "url": "https://github.com/${__field.labels.repository}/actions",
+              "targetBlank": true
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "auto",
+        "minVizWidth": 10,
+        "minVizHeight": 15,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 28,
+      "type": "bargauge",
+      "title": "Latest build duration",
+      "description": "Latest reported elapsed seconds per pipeline; no assumption about acceptable duration. Click a repository series to open its GitHub Actions history.",
+      "gridPos": {
+        "x": 12,
+        "y": 27,
+        "w": 12,
+        "h": 11
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "label_replace(label_replace((sort_desc(max by (repository, branch, builder) (last_over_time(bruxless_ci_build_elapsed_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])))), \"service\", \"$1\", \"repository\", \"[^/]+/(.*)\"), \"service\", \"$2\", \"service\", \"(backend-java-|backend-js-|qa-java-)(.*)\")",
+          "legendFormat": "{{service}} · {{branch}}",
+          "format": "time_series",
+          "instant": true,
+          "range": false,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 0,
+          "noValue": "N/A",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "min": 0,
+          "links": [
+            {
+              "title": "Open repository Actions",
+              "url": "https://github.com/${__field.labels.repository}/actions",
+              "targetBlank": true
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "auto",
+        "minVizWidth": 10,
+        "minVizHeight": 15,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Pipeline details · open GitHub build",
+      "description": "Selected time range; each repository / branch / builder is one pipeline. Latest available observations may originate from different runs if a check was not executed in the most recent run. Missing observations are never replaced with zero. Click Pipeline to open the latest linkable run in the selected range, or the GitHub Actions history if no run ID is available. The link may refer to a different run than individual metric values.",
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 24,
+        "h": 12
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "label_join(((( label_replace(label_join(((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) - max by (repository, branch, builder) (last_over_time(bruxless_ci_build_cancelled{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Build\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_coverage{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Coverage\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_tests_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\",type=\"unit\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Unit passed\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_tests_total{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\",type=\"unit\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Unit total\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_tests_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\",type=\"integration\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"IT passed\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_tests_total{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\",type=\"integration\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"IT total\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_quality_gate_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Quality gate\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_elapsed_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Elapsed\", \"repository\", \".*\") ) or (label_replace((group by (repository, branch, builder, pipeline) (label_replace(label_join(((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) - max by (repository, branch, builder) (last_over_time(bruxless_ci_build_cancelled{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Build\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_coverage{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Coverage\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_tests_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\",type=\"unit\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Unit passed\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_tests_total{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\",type=\"unit\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Unit total\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_tests_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\",type=\"integration\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"IT passed\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_tests_total{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\",type=\"integration\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"IT total\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_quality_gate_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Quality gate\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_elapsed_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Elapsed\", \"repository\", \".*\"))) * on (repository, branch, builder) group_left() ((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0) or on (repository, branch, builder) (0 * group by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])))), \"indicator\", \"_github_run_id\", \"repository\", \".*\"))) * on (repository, branch, builder) group_left(github_route) (label_replace(group by (repository, branch, builder) ((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0)), \"github_route\", \"actions/runs/\", \"repository\", \".*\") or label_replace((group by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) unless on (repository, branch, builder) (max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0)), \"github_route\", \"actions#\", \"repository\", \".*\"))), \"pipeline\", \" | \", \"pipeline\", \"github_route\")",
+          "legendFormat": "",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "exemplar": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "N/A",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false,
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pipeline"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 355
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open GitHub Actions (latest linkable run or history)",
+                    "url": "https://github.com/${__data.fields[\"_github_repository\"]}/${__data.fields[\"_github_route\"]}${__data.fields[\"_github_run_id\"]}",
+                    "targetBlank": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Build"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "SUCCESS",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "FAILED",
+                        "color": "red",
+                        "index": 1
+                      },
+                      "-1": {
+                        "text": "CANCELLED",
+                        "color": "orange",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Coverage"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 60
+                    },
+                    {
+                      "color": "green",
+                      "value": 80
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Quality gate"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "PASSED",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "FAILED",
+                        "color": "red",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Elapsed"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_pipeline"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_repository"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_route"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_run_id"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "Build",
+            "desc": false
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "groupingToMatrix",
+          "options": {
+            "columnField": "indicator",
+            "rowField": "pipeline",
+            "valueField": "Value"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "pipeline\\indicator": 0,
+              "pipeline": 0,
+              "Build": 1,
+              "Coverage": 2,
+              "Unit passed": 3,
+              "Unit total": 4,
+              "IT passed": 5,
+              "IT total": 6,
+              "Quality gate": 7,
+              "Elapsed": 8
+            },
+            "renameByName": {
+              "pipeline": "_github_pipeline",
+              "pipeline\\indicator": "_github_pipeline"
+            }
+          }
+        },
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "_github_pipeline",
+            "format": "regexp",
+            "regExp": "/^(?<Pipeline>(?<_github_repository>[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+) \\/ .+?) \\| (?<_github_route>actions\\/runs\\/|actions#)$/",
+            "replace": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "Pipeline": 0,
+              "Build": 1,
+              "Coverage": 2,
+              "Unit passed": 3,
+              "Unit total": 4,
+              "IT passed": 5,
+              "IT total": 6,
+              "Quality gate": 7,
+              "Elapsed": 8,
+              "_github_pipeline": 9,
+              "_github_repository": 10,
+              "_github_route": 11,
+              "_github_run_id": 12
+            },
+            "renameByName": {}
+          }
+        }
+      ]
+    }
+  ],
+  "refresh": "5m",
+  "schemaVersion": 41,
+  "tags": [
+    "bruxless",
+    "ci-cd",
+    "github-actions",
+    "sonarcloud",
+    "trivy",
+    "weather"
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "query",
+        "name": "branch",
+        "label": "Branch",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "definition": "label_values(bruxless_ci_build_success, branch)",
+        "query": {
+          "query": "label_values(bruxless_ci_build_success, branch)",
+          "refId": "variable-branch"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "develop",
+          "value": "develop"
+        },
+        "options": [],
+        "regex": ""
+      },
+      {
+        "type": "query",
+        "name": "builder",
+        "label": "Builder",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "definition": "label_values(bruxless_ci_build_success{branch=~\"${branch:regex}\"}, builder)",
+        "query": {
+          "query": "label_values(bruxless_ci_build_success{branch=~\"${branch:regex}\"}, builder)",
+          "refId": "variable-builder"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "regex": ""
+      },
+      {
+        "type": "query",
+        "name": "repository",
+        "label": "Repository",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "definition": "label_values(bruxless_ci_build_success{branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}, repository)",
+        "query": {
+          "query": "label_values(bruxless_ci_build_success{branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}, repository)",
+          "refId": "variable-repository"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "regex": ""
+      }
+    ]
+  },
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "1m",
+      "5m",
+      "15m",
+      "30m",
+      "1h"
+    ]
+  },
+  "timezone": "browser",
+  "title": "Bruxless — CI/CD Weather",
+  "uid": "bruxless-ci-weather",
+  "version": 1,
+  "weekStart": "monday"
+}

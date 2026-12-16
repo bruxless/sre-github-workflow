@@ -82,3 +82,33 @@ it('links all Pipeline columns to the exact run or repository history', () => {
         assert.ok(other.fieldConfig.defaults.links.some(link => link.url.includes('${__field.labels.repository}')));
     }
 });
+
+it('provides a separate compact CI weather dashboard using existing metrics and filters', () => {
+    const weather = JSON.parse(readFileSync(new URL('../../grafana/bruxless-ci-weather.json', import.meta.url), 'utf8'));
+    assert.notEqual(weather.uid, dashboard.uid);
+    assert.deepEqual(weather.templating, dashboard.templating);
+    assert.ok(weather.panels.length < dashboard.panels.length / 2);
+    assert.equal(weather.panels.filter(p => p.type === 'table').length, 1);
+    const knownMetrics = new Set(dashboard.panels.flatMap(p => (p.targets || []).flatMap(t => t.expr.match(/bruxless_ci_\w+/g) || [])));
+    assert.equal(new Set(weather.panels.map(p => p.id)).size, weather.panels.length);
+    for (const [i, p] of weather.panels.entries()) {
+        assert.equal(p.datasource.uid, '${DS_PROMETHEUS}');
+        const a = p.gridPos;
+        assert.ok(a.x >= 0 && a.y >= 0 && a.w > 0 && a.h > 0 && a.x + a.w <= 24);
+        for (const q of weather.panels.slice(i + 1)) {
+            const b = q.gridPos;
+            assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
+        }
+        for (const t of p.targets) {
+            for (const metric of t.expr.match(/bruxless_ci_\w+/g) || []) assert.ok(knownMetrics.has(metric), metric);
+        }
+    }
+    const tiles = weather.panels.find(p => p.title.startsWith('Build weather'));
+    assert.deepEqual(Object.fromEntries(Object.entries(tiles.fieldConfig.defaults.mappings[0].options).map(([k, v]) => [k, v.text])), {'-1': 'CANCELLED', '0': 'FAILED', '1': 'SUCCESS'});
+    assert.match(tiles.targets[0].expr, /bruxless_ci_build_success/);
+    assert.match(tiles.targets[0].expr, /bruxless_ci_build_cancelled/);
+    assert.ok(tiles.fieldConfig.defaults.links[0].url.includes('${__field.labels.repository}'));
+    assert.ok(weather.links.some(l => l.url === '/d/bruxless-ci-overview'));
+    const table = weather.panels.find(p => p.type === 'table');
+    assert.deepEqual(table.fieldConfig.overrides, dashboard.panels.find(p => p.id === table.id).fieldConfig.overrides);
+});
