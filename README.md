@@ -229,3 +229,29 @@ Transfers now include SHA-256 manifests checked before use. Publication records 
 - Confirmed registry digests are shown in the final summary and the private badge `metrics.json` publication object. The existing `release-publication` artifact remains the detailed provenance record. Missing or stale records are marked unknown; partial pushes are not rolled back.
 - Central CI validation includes Python collector regression tests and an isolated local Git release test in addition to the existing Vitest and workflow checks.
 - See [CI versioning and promotion](docs/versioning.md) for the version baseline and dry-run release script. No release or remote reference is changed by installing this archive.
+
+## Optional Grafana Cloud CI metrics
+
+Set in `.github/ci-config.yaml` (disabled by default):
+
+```yaml
+metrics:
+  influxdb:
+    enabled: true
+    branches: [main, develop]
+    timeout: 5s
+```
+
+Branch names are exact matches; the timeout accepts 1–30 seconds. Set the organization or repository Actions variables `INFLUXDB_URL` (HTTPS metrics endpoint, ideally including `/api/v1/push/influx/write`) and `INFLUXDB_INSTANCE_ID` (numeric Metrics instance ID). Add the Actions secret `INFLUXDB_TOKEN` with a Grafana Cloud access policy token scoped to metrics write on the intended stack. Pass these as follows in the reusable workflow caller:
+
+```yaml
+with:
+  influxdb_url: ${{ vars.INFLUXDB_URL }}
+  influxdb_instance_id: ${{ vars.INFLUXDB_INSTANCE_ID }}
+secrets:
+  INFLUXDB_TOKEN: ${{ secrets.INFLUXDB_TOKEN }}
+```
+
+Merge these keys into the existing `with` and `secrets` mappings, not separate mappings. The workflow sends one authenticated line-protocol POST during Finalize, with no retry and no redirection. Missing credentials or an export failure produce a warning, not a build failure. No token is written to badges or summaries. The export is independent of badge publishing. Metrics cover CI status, current run number, available timing, test totals, Sonar metrics and successful Trivy scans; missing observations are omitted. `bruxless_ci_build_success`, `bruxless_ci_sonar_coverage` and `bruxless_ci_tests_passed` are example Prometheus series. Labels are limited to repository, branch, builder and bounded job/test/scan labels; commit SHA, version and run ID are not labels. Timing is sampled during Finalize, not the final billed duration. The endpoint must be trusted by the organization administrator.
+
+Deploy the central workflow on `v2` before updating callers. Pushes to the central repository do not themselves trigger builds in consuming repositories. To troubleshoot triggering, add `workflow_dispatch:` alongside `push:` in the caller on its default branch and run the workflow manually on the intended branch.

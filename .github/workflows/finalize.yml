@@ -28,9 +28,17 @@ on:
       slack_channel_id_ci_release:
         type: string
         required: true
+      influxdb_url:
+        type: string
+        required: false
+      influxdb_instance_id:
+        type: string
+        required: false
     secrets:
       SLACK_BOT_TOKEN:
         required: true
+      INFLUXDB_TOKEN:
+        required: false
 jobs:
   run:
     name: "Clean & notify"
@@ -59,6 +67,7 @@ jobs:
         timeout-minutes: 2
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CI_PERFORMANCE_FILE: ${{ runner.temp }}/ci-performance-${{ github.run_id }}-${{ github.run_attempt }}.json
         run: node "$CI_RUNTIME/src/performance.js"
 
       # Clean up and write the summary before sending the final Slack notification.
@@ -80,3 +89,17 @@ jobs:
         shell: bash
         run: |
           node "$CI_RUNTIME/src/finalize.js"
+
+      - name: 📈 Export CI metrics
+        if: ${{ always() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          RESULTS: ${{ inputs.results }}
+          CI_CANCELLED: ${{ inputs.cancelled || job.status == 'cancelled' }}
+          CI_FINALIZE_STATUS: ${{ job.status }}
+          CI_PERFORMANCE_FILE: ${{ runner.temp }}/ci-performance-${{ github.run_id }}-${{ github.run_attempt }}.json
+          INFLUXDB_URL: ${{ inputs.influxdb_url }}
+          INFLUXDB_INSTANCE_ID: ${{ inputs.influxdb_instance_id }}
+          INFLUXDB_TOKEN: ${{ secrets.INFLUXDB_TOKEN }}
+        run: node "$CI_RUNTIME/src/metrics.js"

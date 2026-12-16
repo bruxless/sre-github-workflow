@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { clean, annotation } from './reporting.js';
 
@@ -51,7 +51,9 @@ export function collectPerformance(env, api = endpoint => execFileSync('gh', ['a
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     try {
-        appendFileSync(process.env.GITHUB_STEP_SUMMARY, renderPerformance(collectPerformance(process.env)));
+        const performance = collectPerformance(process.env);
+        if (process.env.CI_PERFORMANCE_FILE) writeFileSync(process.env.CI_PERFORMANCE_FILE, JSON.stringify(performance), { mode: 0o600 });
+        appendFileSync(process.env.GITHUB_STEP_SUMMARY, renderPerformance(performance));
     } catch (error) {
         annotation('warning', `Performance reporting unavailable: ${error.message}`);
     }

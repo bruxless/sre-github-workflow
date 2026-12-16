@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Accept optional InfluxDB inputs and token in Maven/NPM CI callers; export numeric metrics in Finalize without affecting CI success.
+
 ## 2.0.0
 
 Initial documented V2 release baseline (not yet tagged by this archive).

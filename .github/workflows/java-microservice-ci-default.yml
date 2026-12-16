@@ -34,6 +34,14 @@ on:
         description: "Optional AWS KMS URI for private Docker image signing"
         type: string
         required: false
+      influxdb_url:
+        description: "Optional Influx line protocol write endpoint"
+        type: string
+        required: false
+      influxdb_instance_id:
+        description: "Optional Grafana Cloud Metrics instance ID"
+        type: string
+        required: false
     outputs:
       registry_published:
         description: "Registry publication completed successfully"
@@ -46,6 +54,8 @@ on:
       AWS_ACCESS_KEY_ID:
         required: false
       AWS_SECRET_ACCESS_KEY:
+        required: false
+      INFLUXDB_TOKEN:
         required: false
 concurrency:
   # Protected branch families have distinct groups, including queued runs.
@@ -199,5 +209,8 @@ jobs:
       project_version: ${{ needs.maven-build.outputs.project_version }}
       slack_channel_id_ci: ${{ inputs.slack_channel_id_ci || vars.SLACK_CHANNEL_ID_CI }}
       slack_channel_id_ci_release: ${{ inputs.slack_channel_id_ci_release || vars.SLACK_CHANNEL_ID_CI_RELEASE }}
+      influxdb_url: ${{ inputs.influxdb_url }}
+      influxdb_instance_id: ${{ inputs.influxdb_instance_id }}
     secrets:
       SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+      INFLUXDB_TOKEN: ${{ secrets.INFLUXDB_TOKEN }}

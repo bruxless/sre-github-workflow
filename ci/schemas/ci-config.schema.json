@@ -4,6 +4,33 @@
     "version": {
       "const": 1
     },
+    "metrics": {
+      "type": "object",
+      "properties": {
+        "influxdb": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "branches": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            },
+            "timeout": {
+              "type": "string",
+              "pattern": "^(?:[1-9]|[12][0-9]|30)s$"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "security": {
       "type": "object",
       "properties": {

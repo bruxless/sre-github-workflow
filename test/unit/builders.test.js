@@ -33,6 +33,13 @@ describe('Builder configuration', () => {
         expect(config.cleanup.quality).toBe(true);
         expect(config.security.trivy.build.enabled).toBe(false);
     });
+    it('supports opt-in metrics for both builders with strict timeout validation', () => {
+        for (const builder of ['maven', 'npm']) {
+            expect(builderConfiguration(builder, {}).metrics.influxdb.enabled).toBe(false);
+            expect(builderConfiguration(builder, { metrics: { influxdb: { enabled: true } } }).metrics.influxdb).toEqual({ enabled: true, branches: ['main', 'develop'], timeout: '5s' });
+            expect(() => builderConfiguration(builder, { metrics: { influxdb: { timeout: '60s' } } })).toThrow();
+        }
+    });
     it('rejects obsolete keys and inactive builder settings', () => {
         for (const override of [
             { project_type: 'npm' }, { maven: { java_version: 17 } },
