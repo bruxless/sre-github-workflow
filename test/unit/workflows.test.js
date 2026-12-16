@@ -156,6 +156,18 @@ describe('Workflow validation', () => {
             }
         }
     });
+    it('keeps AWS and Sonar optional and protects publishing branch families from cancellation', () => {
+        for (const [, workflow] of ciEntryPoints) {
+            const call = workflow.on.workflow_call;
+            for (const key of ['SONAR_TOKEN', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY']) expect(call.secrets[key].required).toBe(false);
+            for (const key of ['sonar_organization', 'sonar_project_key', 'ecr_url']) expect(call.inputs[key].required).toBe(false);
+            expect(workflow.concurrency.group).toContain('github.run_id');
+            for (const branch of ['main', 'develop', 'release']) {
+                expect(workflow.concurrency['cancel-in-progress']).toContain(`github.ref_name != '${branch}'`);
+                expect(workflow.concurrency['cancel-in-progress']).toContain(`!startsWith(github.ref_name, '${branch}/')`);
+            }
+        }
+    });
     it('validates the example caller interfaces', () => {
         for (const project of ['patientmanager', 'webconsole']) for (const name of ['build.yml', 'release.yml']) {
             const example = parse(readFileSync(resolve(root, `examples/${project}/.github/workflows`, name), 'utf8'));

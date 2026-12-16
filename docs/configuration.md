@@ -2,7 +2,7 @@
 
 [Back to README](../README.md) · [Workflow reference](workflows.md) · [Operations](operations.md)
 
-**Scope:** the `sre-github-workflow-readable.zip` revision, branch reference `v2`, configuration schema version 1. This is a source-derived reference, not a certification of a live GitHub run.
+**Scope:** the integrity and validation revision, branch reference `v2`, configuration schema version 1. This is a source-derived reference, not a certification of a live GitHub run.
 
 ## 1. Consumer setup
 
@@ -14,20 +14,21 @@ The project owns its caller workflows, CI configuration, POM or npm scripts, Doc
 | --- | --- | --- | --- |
 | `project_name` | string | true | — |
 | `config_file` | string | true | — |
-| `slack_channel_id_ci` | string | true | — |
-| `slack_channel_id_ci_release` | string | true | — |
-| `sonar_organization` | string | true | — |
-| `sonar_host_url` | string | false | https://sonarcloud.io |
-| `sonar_project_key` | string | true | — |
-| `aws_region` | string | false | eu-west-1 |
-| `ecr_url` | string | true | — |
+| `slack_channel_id_ci` | string | false | — |
+| `slack_channel_id_ci_release` | string | false | — |
+| `sonar_organization` | string | false | — |
+| `sonar_host_url` | string | false | — |
+| `sonar_project_key` | string | false | — |
+| `aws_region` | string | false | — |
+| `ecr_url` | string | false | — |
+| `cosign_kms_key` | string | false | — |
 
 | Secret | Required |
 | --- | --- |
 | `SLACK_BOT_TOKEN` | true |
-| `SONAR_TOKEN` | true |
-| `AWS_ACCESS_KEY_ID` | true |
-| `AWS_SECRET_ACCESS_KEY` | true |
+| `SONAR_TOKEN` | false |
+| `AWS_ACCESS_KEY_ID` | false |
+| `AWS_SECRET_ACCESS_KEY` | false |
 
 ### npm caller: `js-web-ci-default.yml`
 
@@ -35,22 +36,31 @@ The project owns its caller workflows, CI configuration, POM or npm scripts, Doc
 | --- | --- | --- | --- |
 | `project_name` | string | true | — |
 | `config_file` | string | true | — |
-| `slack_channel_id_ci` | string | true | — |
-| `slack_channel_id_ci_release` | string | true | — |
-| `sonar_organization` | string | true | — |
-| `sonar_host_url` | string | false | https://sonarcloud.io |
-| `sonar_project_key` | string | true | — |
-| `aws_region` | string | false | eu-west-1 |
-| `ecr_url` | string | true | — |
+| `slack_channel_id_ci` | string | false | — |
+| `slack_channel_id_ci_release` | string | false | — |
+| `sonar_organization` | string | false | — |
+| `sonar_host_url` | string | false | — |
+| `sonar_project_key` | string | false | — |
+| `aws_region` | string | false | — |
+| `ecr_url` | string | false | — |
+| `cosign_kms_key` | string | false | — |
 
 | Secret | Required |
 | --- | --- |
 | `SLACK_BOT_TOKEN` | true |
-| `SONAR_TOKEN` | true |
-| `AWS_ACCESS_KEY_ID` | true |
-| `AWS_SECRET_ACCESS_KEY` | true |
+| `SONAR_TOKEN` | false |
+| `AWS_ACCESS_KEY_ID` | false |
+| `AWS_SECRET_ACCESS_KEY` | false |
 
-`project_name` is a caller interface field; the effective artifact metadata comes from the actual POM or package.json, not this label. All four secrets are declared required even if a particular branch will not publish or Sonar is disabled. Pass them explicitly at the caller boundary; nested workflows receive only the secrets they need. The caller grants `contents: write` and `actions: write`; jobs restrict these where applicable. Do not put credentials in the YAML configuration.
+`project_name` is a caller interface field; the effective artifact metadata comes from the actual POM or package.json, not this label. Only the Slack token is required by the caller interface. Sonar and AWS parameters/secrets are checked when the relevant operation is requested. Nested workflows receive only the secrets they need. The caller grants `contents: write` and `actions: write`; jobs restrict these where applicable. Do not put credentials in the YAML configuration.
+
+### Organization variables and optional credentials
+
+Explicit nonempty caller inputs override organization/repository variables. Configure `SLACK_CHANNEL_ID_CI`, `SLACK_CHANNEL_ID_CI_RELEASE`, `SONAR_ORGANIZATION`, `SONAR_HOST_URL`, `AWS_REGION` and `AWS_ECR_URL` in GitHub Settings → Secrets and variables → Actions → Variables. Allow each consumer repository to access the relevant organization variables. Sonar host falls back to `https://sonarcloud.io`; AWS region falls back to `eu-west-1`. Keep `sonar_project_key` project-specific. Existing explicit callers remain compatible.
+
+`SONAR_TOKEN`, organization and project key are required at scan time only when Sonar is enabled. AWS credentials and ECR URL are required only when Publish runs with at least one publishable image or chart. A Maven-only project can create a GitHub release without AWS. Existing Slack notification behavior remains best effort.
+
+The optional `cosign_kms_key` input accepts an `awskms://` URI. Leave it empty for ordinary publication. See [Operations](operations.md#integrity-provenance-and-optional-signing) for prerequisites and the optional separate attestation job.
 
 ## 2. Merge and validation rules
 
@@ -539,3 +549,14 @@ jobs:
 ## Project-specific Trivy exclusions
 
 An optional `.trivyignore` at the repository root is used by Maven/NPM, Docker and Helm Trivy scans. The runtime explicitly passes `--ignorefile` when the file exists and logs its presence or absence. Docker and Helm build jobs copy the file unchanged as `trivyignore.txt` into their existing temporary distribution artifacts, so quality jobs do not need a repository checkout. Trivy itself evaluates exclusion syntax and expiration dates. No additional configuration is required. After upgrading from a version that did not transfer this file, start a new full CI run rather than retrying only a quality job with an older transfer artifact.
+
+
+### Exception convention
+
+Document the reason, tracking issue and expiration for each exception. Trivy itself interprets the file; the framework does not parse or extend expiration dates.
+
+```text
+# GraphQL Java embeds an older Guava version.
+# Track removal in the project issue tracker.
+CVE-2026-102554 exp:2027-01-01
+```

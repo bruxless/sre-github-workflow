@@ -1,7 +1,7 @@
 import { annotation, clean, lintLines, operation, reportLint, summary } from './reporting.js';
 import { scanTargets } from './trivy.js';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, copyFileSync, rmSync, writeFileSync, readFileSync, readdirSync, existsSync, statSync, realpathSync } from 'node:fs';
+import { mkdirSync, copyFileSync, rmSync, writeFileSync, readFileSync, readdirSync, existsSync, statSync, realpathSync, appendFileSync } from 'node:fs';
 import { resolve, relative, isAbsolute, basename } from 'node:path';
 // All commands share the normalized configuration and the version produced by the build job.
 const env = process.env;
@@ -41,6 +41,30 @@ function imageReference(image) {
 
 function imageId(reference) {
     return capture('docker', ['image', 'inspect', '--format', '{{.Id}}', reference]);
+}
+
+function sha256(file) {
+    return capture('sha256sum', [file]).split(/\s+/)[0];
+}
+
+// A publication record links the locally verified image, its SBOM and the actual
+// registry digest returned by push. Never resolve a potentially mutable tag later.
+const publicationDirectory = resolve(reports, 'publication');
+const publicationFile = resolve(publicationDirectory, 'publication.json');
+function savePublication(record) {
+    mkdirSync(publicationDirectory, { recursive: true });
+    writeFileSync(publicationFile, JSON.stringify(record, null, 2) + '\n');
+}
+function readPublication() {
+    return JSON.parse(readFileSync(publicationFile, 'utf8'));
+}
+function pushWithDigest(command, args) {
+    const log = resolve(env.RUNNER_TEMP, 'ci-push.log');
+    run('bash', ['-o', 'pipefail', '-c', '"$@" 2>&1 | tee "$PUSH_LOG"', 'push', command, ...args], { env: { ...env, PUSH_LOG: log } });
+    const output = readFileSync(log, 'utf8');
+    const digest = [...output.matchAll(/\bdigest:\s*(sha256:[0-9a-f]{64})\b/gi)].at(-1)?.[1]?.toLowerCase();
+    if (!digest) throw new Error('Push completed but no registry digest was reported; an artifact may already have been published');
+    return { digest, output };
 }
 
 function report(name) {
@@ -87,6 +111,7 @@ function verifyDockerImages() {
         if (!entry || imageId(entry.local_ref) !== entry.image_id) throw new Error(`Image identity mismatch: ${imageReference(image)}`);
         console.log(`✅ Image identity verified: ${imageReference(image)}`);
     }
+    return manifest.images;
 }
 
 // Preserve fail-fast publication and record confirmed pushes before an error.
@@ -112,6 +137,21 @@ function publishItems(title, items, label, push) {
 
 // Each command corresponds to a named step in a reusable workflow.
 const commands = {
+    'registry-config': () => {
+        const docker = publishableImages().length > 0;
+        const helm = config.helm.charts.some(chart => chart.publish);
+        appendFileSync(env.GITHUB_OUTPUT, `docker=${docker}\nhelm=${helm}\n`);
+        if (!docker && !helm) {
+            console.log('⏭️ No registry artifacts requested; AWS credentials are not required.');
+            return;
+        }
+        const missing = ['ECR_URL', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY'].filter(key => !env[key]?.trim());
+        if (missing.length) throw new Error(`Missing registry configuration: ${missing.join(', ')}`);
+        if (docker && env.COSIGN_KMS_KEY && !env.COSIGN_KMS_KEY.startsWith('awskms://')) throw new Error('cosign_kms_key must be an AWS KMS URI');
+        const metadata = JSON.parse(readFileSync(resolve(transfer, 'reports/build-metadata/build-metadata.json'), 'utf8'));
+        savePublication({ version, gitSha: metadata.gitSha, repository: env.GITHUB_REPOSITORY, runId: env.GITHUB_RUN_ID, runAttempt: env.GITHUB_RUN_ATTEMPT, images: [], charts: [] });
+        console.log(`Registry configured: ${clean(env.ECR_URL)} (Docker: ${docker}, Helm: ${helm})`);
+    },
     'eslint-summary': () => {
         const file = 'target/eslint_npm.sarif';
         if (existsSync(file)) reportLint(file);
@@ -218,11 +258,15 @@ const commands = {
     'docker-sbom': () => {
         if (!config.security.sbom.docker.enabled) return;
         const lines = [];
+        const identities = [];
         try {
             for (const image of publishableImages()) {
                 const file = report(`docker-sbom-${image.name}.json`);
                 operation(`Generate SBOM for ${imageReference(image)}`, () => {
+                    const id = imageId(imageReference(image));
                     run('syft', [`docker:${imageReference(image)}`, '-o', `cyclonedx-json=${file}`]);
+                    if (imageId(imageReference(image)) !== id) throw new Error(`Image changed during SBOM generation: ${image.name}`);
+                    identities.push({ name: image.name, image_id: id, file: basename(file), sha256: sha256(file) });
                     let count = 'component count unavailable';
                     try {
                         const components = JSON.parse(readFileSync(file, 'utf8')).components;
@@ -235,6 +279,7 @@ const commands = {
                     lines.push(message);
                 });
             }
+            writeFileSync(report('docker-sbom-identities.json'), JSON.stringify({ version, images: identities }, null, 2) + '\n');
         } catch (error) {
             lines.push(`❌ ${error.message}`);
             throw error;
@@ -333,20 +378,67 @@ const commands = {
 
     // Verify every imported image before publishing any of them.
     'publish-docker': () => {
-        verifyDockerImages();
+        const identities = verifyDockerImages();
         const expected = publishableImages();
-        publishItems('Docker publication', expected, image => `${env.ECR_URL}/${image.name}:${version}`, image => {
-            const remote = `${env.ECR_URL}/${image.name}:${version}`;
+        const record = readPublication();
+        const quality = resolve(env.RUNNER_TEMP, 'docker-quality');
+        const sboms = config.security.sbom.docker.enabled
+            ? JSON.parse(readFileSync(resolve(quality, 'docker-sbom-identities.json'), 'utf8')) : null;
+        if (sboms && (sboms.version !== version || sboms.images.length !== expected.length)) throw new Error('Unexpected Docker SBOM manifest');
+        // Validate every SBOM association before the first push.
+        const entries = expected.map(image => {
+            const identity = identities.find(item => item.name === image.name);
+            const sbom = sboms?.images.find(item => item.name === image.name);
+            if (sboms && (!sbom || sbom.image_id !== identity.image_id || sbom.file !== `docker-sbom-${image.name}.json` || sbom.sha256 !== sha256(resolve(quality, sbom.file)))) {
+                throw new Error(`SBOM identity/checksum mismatch: ${image.name}`);
+            }
+            return { image, identity, sbom };
+        });
+        publishItems('Docker publication', entries, ({ image }) => `${env.ECR_URL}/${image.name}:${version}`, ({ image, identity, sbom }) => {
+            const repository = `${env.ECR_URL}/${image.name}`;
+            const remote = `${repository}:${version}`;
             run('docker', ['tag', imageReference(image), remote]);
-            run('docker', ['push', remote]);
+            const { digest } = pushWithDigest('docker', ['push', remote]);
+            record.images.push({ name: image.name, repository, tag: remote, digest, image_id: identity.image_id,
+                sbom: sbom ? { file: sbom.file, sha256: sbom.sha256 } : null, signature: env.COSIGN_KMS_KEY ? 'not attempted' : 'not requested' });
+            savePublication(record);
+            console.log(`✅ Registry digest: ${repository}@${digest}`);
         });
     },
+    'sign-docker': () => {
+        const record = readPublication();
+        for (const image of record.images) {
+            const subject = `${image.repository}@${image.digest}`;
+            image.signature = 'not confirmed';
+            savePublication(record);
+            operation(`Sign ${subject}`, () => run('cosign', ['sign', '--yes', '--key', env.COSIGN_KMS_KEY, '--use-signing-config=false', '--tlog-upload=false', subject]));
+            image.signature = 'signed';
+            savePublication(record);
+        }
+    },
     'publish-helm': () => {
-        const files = config.helm.charts.filter(c => c.publish).map(chart => {
-            const dir = resolve(transfer, 'helm', chart.name);
-            return chartArchive(dir);
+        const record = readPublication();
+        const files = config.helm.charts.filter(c => c.publish).map(chart => ({ chart, file: chartArchive(resolve(transfer, 'helm', chart.name)) }));
+        publishItems('Helm publication', files, ({ file }) => basename(file), ({ chart, file }) => {
+            const checksum = sha256(file);
+            const { digest, output } = pushWithDigest('helm', ['push', file, `oci://${env.ECR_URL}`]);
+            const tag = output.match(/^Pushed:\s*([^\s]+)\s*$/m)?.[1];
+            if (!tag?.startsWith(`${env.ECR_URL}/`) || !tag.slice(env.ECR_URL.length + 1).includes(':')) throw new Error(`Cannot identify published Helm reference for ${chart.name}; chart may already be published`);
+            const repository = tag.slice(0, tag.lastIndexOf(':'));
+            record.charts.push({ name: chart.name, repository, tag, digest, file: basename(file), sha256: checksum });
+            savePublication(record);
+            console.log(`✅ Registry digest: ${repository}@${digest}`);
         });
-        publishItems('Helm publication', files, file => basename(file), file => run('helm', ['push', file, `oci://${env.ECR_URL}`]));
+    },
+    'publication-checksums': () => {
+        if (!existsSync(publicationFile)) return;
+        const record = readPublication();
+        const subjects = [...record.images, ...record.charts];
+        const lines = subjects.map(item => `${item.digest.slice(7)}  ${item.repository}`);
+        // Also bind the publication record (including SBOM hashes) to the attestation.
+        lines.push(`${sha256(publicationFile)}  publication.json`);
+        writeFileSync(resolve(publicationDirectory, 'subjects.sha256'), lines.join('\n') + '\n');
+        summary('Publication provenance', subjects.map(item => `${item.repository}@${item.digest}`));
     },
 
     // Reuse an existing GitHub release on retries, replacing its report assets.

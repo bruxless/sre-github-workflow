@@ -2,6 +2,7 @@
 set -euo pipefail
 
 # Use the same version validation as the CI build.
+# shellcheck source=maven-version.sh
 source "$(dirname "${BASH_SOURCE[0]}")/maven-version.sh"
 
 set_version() {

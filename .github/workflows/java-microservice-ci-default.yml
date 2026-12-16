@@ -11,36 +11,55 @@ on:
         required: true
       slack_channel_id_ci:
         type: string
-        required: true
+        required: false
       slack_channel_id_ci_release:
         type: string
-        required: true
+        required: false
       sonar_organization:
         type: string
-        required: true
+        required: false
       sonar_host_url:
         type: string
         required: false
-        default: "https://sonarcloud.io"
       sonar_project_key:
         type: string
-        required: true
+        required: false
       aws_region:
         type: string
         required: false
-        default: "eu-west-1"
       ecr_url:
         type: string
-        required: true
+        required: false
+      cosign_kms_key:
+        description: "Optional AWS KMS URI for private Docker image signing"
+        type: string
+        required: false
+    outputs:
+      registry_published:
+        description: "Registry publication completed successfully"
+        value: ${{ jobs.publish.outputs.registry_published }}
     secrets:
       SLACK_BOT_TOKEN:
         required: true
       SONAR_TOKEN:
-        required: true
+        required: false
       AWS_ACCESS_KEY_ID:
-        required: true
+        required: false
       AWS_SECRET_ACCESS_KEY:
-        required: true
+        required: false
+concurrency:
+  # Protected branch families have distinct groups, including queued runs.
+  group: >-
+    ${{ format('bruxless-ci-{0}-{1}', github.workflow,
+        (github.ref_type != 'branch' || github.ref_name == 'main' || startsWith(github.ref_name, 'main/') ||
+         github.ref_name == 'release' || startsWith(github.ref_name, 'release/') ||
+         github.ref_name == 'develop' || startsWith(github.ref_name, 'develop/')) &&
+        format('run-{0}', github.run_id) || github.ref) }}
+  cancel-in-progress: >-
+    ${{ github.ref_type == 'branch' && github.ref_name != 'main' && !startsWith(github.ref_name, 'main/') &&
+        github.ref_name != 'release' && !startsWith(github.ref_name, 'release/') &&
+        github.ref_name != 'develop' && !startsWith(github.ref_name, 'develop/') }}
+
 jobs:
 
   # Resolve the project configuration once and share it with all downstream jobs.
@@ -52,7 +71,7 @@ jobs:
     with:
       builder: maven
       config_file: ${{ inputs.config_file }}
-      slack_channel_id_ci: ${{ inputs.slack_channel_id_ci }}
+      slack_channel_id_ci: ${{ inputs.slack_channel_id_ci || vars.SLACK_CHANNEL_ID_CI }}
     secrets:
       SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
 
@@ -79,8 +98,8 @@ jobs:
       config: ${{ needs.initialize.outputs.config }}
       build_number: ${{ needs.initialize.outputs.build_number }}
       project_version: ${{ needs.maven-build.outputs.project_version }}
-      sonar_organization: ${{ inputs.sonar_organization }}
-      sonar_host_url: ${{ inputs.sonar_host_url }}
+      sonar_organization: ${{ inputs.sonar_organization || vars.SONAR_ORGANIZATION }}
+      sonar_host_url: ${{ inputs.sonar_host_url || vars.SONAR_HOST_URL || 'https://sonarcloud.io' }}
       sonar_project_key: ${{ inputs.sonar_project_key }}
       publish_enabled: ${{ needs.initialize.outputs.publish_enabled }}
     secrets:
@@ -155,8 +174,9 @@ jobs:
       docker_enabled: ${{ needs.initialize.outputs.docker_enabled }}
       helm_enabled: ${{ needs.initialize.outputs.helm_enabled }}
       release_enabled: ${{ needs.initialize.outputs.release_enabled }}
-      aws_region: ${{ inputs.aws_region }}
-      ecr_url: ${{ inputs.ecr_url }}
+      aws_region: ${{ inputs.aws_region || vars.AWS_REGION || 'eu-west-1' }}
+      ecr_url: ${{ inputs.ecr_url || vars.AWS_ECR_URL }}
+      cosign_kms_key: ${{ inputs.cosign_kms_key }}
     secrets:
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -176,7 +196,7 @@ jobs:
       slack_message_ts: ${{ needs.initialize.outputs.slack_message_ts }}
       release_enabled: ${{ needs.initialize.outputs.release_enabled }}
       project_version: ${{ needs.maven-build.outputs.project_version }}
-      slack_channel_id_ci: ${{ inputs.slack_channel_id_ci }}
-      slack_channel_id_ci_release: ${{ inputs.slack_channel_id_ci_release }}
+      slack_channel_id_ci: ${{ inputs.slack_channel_id_ci || vars.SLACK_CHANNEL_ID_CI }}
+      slack_channel_id_ci_release: ${{ inputs.slack_channel_id_ci_release || vars.SLACK_CHANNEL_ID_CI_RELEASE }}
     secrets:
       SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}

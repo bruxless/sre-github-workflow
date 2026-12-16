@@ -16,10 +16,45 @@ jobs:
     steps:
       - name: 📥 Checkout repository
         uses: actions/checkout@v7
+      - name: 📦 Install actionlint and ShellCheck
+        shell: bash
+        env:
+          ACTIONLINT_VERSION: '1.7.12'
+        run: |
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          cd "$work"
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          checksums="actionlint_${ACTIONLINT_VERSION}_checksums.txt"
+          base="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}"
+          curl --fail --location --silent --show-error --retry 3 -O "$base/$archive"
+          curl --fail --location --silent --show-error --retry 3 -O "$base/$checksums"
+          grep -F " $archive" "$checksums" | sha256sum --strict --check
+          mkdir -p "$RUNNER_TEMP/actionlint-bin"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/actionlint-bin" actionlint
+          echo "$RUNNER_TEMP/actionlint-bin" >> "$GITHUB_PATH"
+          if ! command -v shellcheck >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y shellcheck
+          fi
+      - name: 🔍 Validate workflows and shell scripts
+        run: bash lint-workflows.sh
       - name: 📦 Install runtime dependencies
-        run: npm install --prefix ../ci --omit=dev --ignore-scripts
+        run: |
+          if [[ -f ../ci/package-lock.json ]]; then
+            npm ci --prefix ../ci --omit=dev --ignore-scripts
+          else
+            echo '::warning::Missing ci/package-lock.json'
+            npm install --prefix ../ci --omit=dev --ignore-scripts
+          fi
       - name: 📦 Install test dependencies
-        run: npm install --ignore-scripts
+        run: |
+          if [[ -f package-lock.json ]]; then
+            npm ci --ignore-scripts
+          else
+            echo '::warning::Missing test/package-lock.json'
+            npm install --ignore-scripts
+          fi
       - name: 🔍 Validate Bash syntax
         shell: bash
         run: |

@@ -102,6 +102,9 @@ jobs:
           retention-days: 7
           overwrite: true
           if-no-files-found: error
+      - name: 🔍 Generate transfer checksums
+        shell: bash
+        run: bash "$CI_RUNTIME/src/transfer-checksums.sh" write "$RUNNER_TEMP/build"
       - name: 📤 Upload tmp-build
         uses: actions/upload-artifact@v7
         with:

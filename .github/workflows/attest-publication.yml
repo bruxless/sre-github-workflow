@@ -1,0 +1,35 @@
+name: Attest publication
+on:
+  workflow_call:
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+  attestations: write
+jobs:
+  attest:
+    name: "🔏 Attest published artifacts"
+    runs-on: ubuntu-26.04
+    steps:
+      - name: 📥 Download publication record
+        uses: actions/download-artifact@v8
+        with:
+          name: release-publication
+          path: ${{ runner.temp }}/publication
+      - name: 🔍 Verify publication record
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/publication"
+          test -s subjects.sha256
+          test -s publication.json
+          # The record itself must be covered by the subject list.
+          jq -e '(.images | length) + (.charts | length) > 0' publication.json >/dev/null
+          {
+            jq -r '.images[], .charts[] | "\(.digest | sub("^sha256:"; ""))  \(.repository)"' publication.json
+            sha256sum publication.json
+          } | cmp - subjects.sha256
+      - name: 🔏 Generate build provenance attestation
+        uses: actions/attest@v4.2.2
+        with:
+          subject-checksums: ${{ runner.temp }}/publication/subjects.sha256
+          push-to-registry: false

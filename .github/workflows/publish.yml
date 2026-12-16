@@ -22,16 +22,25 @@ on:
         required: true
       ecr_url:
         type: string
-        required: true
+        required: false
+      cosign_kms_key:
+        type: string
+        required: false
+    outputs:
+      registry_published:
+        description: "Registry artifacts were requested and the publication job succeeded"
+        value: ${{ jobs.run.outputs.registry_published }}
     secrets:
       AWS_ACCESS_KEY_ID:
-        required: true
+        required: false
       AWS_SECRET_ACCESS_KEY:
-        required: true
+        required: false
 jobs:
   run:
     name: "Push & release"
     runs-on: ${{ fromJSON(inputs.config).runners.publish }}
+    outputs:
+      registry_published: ${{ steps.registry.outputs.docker == 'true' || steps.registry.outputs.helm == 'true' }}
     env:
       CI_CONFIG: ${{ inputs.config }}
       PROJECT_VERSION: ${{ inputs.project_version }}
@@ -63,6 +72,10 @@ jobs:
         with:
           name: tmp-docker-images
           path: ${{ runner.temp }}/ci-transfer/docker
+      - name: 🔍 Verify Docker transfer checksums
+        if: ${{ inputs.docker_enabled == 'true' }}
+        shell: bash
+        run: bash "$CI_RUNTIME/src/transfer-checksums.sh" verify "$RUNNER_TEMP/ci-transfer/docker"
       - name: 📥 Import Docker images
         if: ${{ inputs.docker_enabled == 'true' }}
         shell: bash
@@ -74,23 +87,49 @@ jobs:
         with:
           name: tmp-helm-charts
           path: ${{ runner.temp }}/ci-transfer/helm
+      - name: 🔍 Verify Helm transfer checksums
+        if: ${{ inputs.helm_enabled == 'true' }}
+        shell: bash
+        run: bash "$CI_RUNTIME/src/transfer-checksums.sh" verify "$RUNNER_TEMP/ci-transfer/helm"
       - name: ⚙️ Setup Helm
         uses: azure/setup-helm@v5
         if: inputs.helm_enabled == 'true'
         with:
           version: v3.22.1
 
+      - name: 🔍 Validate registry configuration
+        id: registry
+        env:
+          ECR_URL: ${{ inputs.ecr_url }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          COSIGN_KMS_KEY: ${{ inputs.cosign_kms_key }}
+        shell: bash
+        run: node "$CI_RUNTIME/src/runtime.js" registry-config
+
+      - name: 📥 Download Docker SBOM reports
+        if: ${{ steps.registry.outputs.docker == 'true' && fromJSON(inputs.config).security.sbom.docker.enabled }}
+        uses: actions/download-artifact@v8
+        with:
+          name: release-docker-quality
+          path: ${{ runner.temp }}/docker-quality
+      - name: 📦 Install Cosign
+        if: ${{ steps.registry.outputs.docker == 'true' && inputs.cosign_kms_key != '' }}
+        uses: sigstore/cosign-installer@v4.1.2
+        with:
+          cosign-release: 'v3.1.4'
+
       # Registry credentials are restricted to this publication job.
       - name: 🔐 Configure AWS credentials
         id: aws_auth
         uses: aws-actions/configure-aws-credentials@v6.3.0
-        if: ${{ inputs.docker_enabled == 'true' || inputs.helm_enabled == 'true' }}
+        if: ${{ steps.registry.outputs.docker == 'true' || steps.registry.outputs.helm == 'true' }}
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ inputs.aws_region }}
       - name: 🔐 Log in to Docker registry
-        if: ${{ inputs.docker_enabled == 'true' }}
+        if: ${{ steps.registry.outputs.docker == 'true' }}
         env:
           ECR_URL: ${{ inputs.ecr_url }}
         shell: bash
@@ -100,14 +139,22 @@ jobs:
       # Verify every local image ID before tagging and pushing any image.
       - name: 🚀 Publish Docker images
         id: docker_push
-        if: ${{ inputs.docker_enabled == 'true' }}
+        if: ${{ steps.registry.outputs.docker == 'true' }}
         env:
           ECR_URL: ${{ inputs.ecr_url }}
+          COSIGN_KMS_KEY: ${{ inputs.cosign_kms_key }}
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" publish-docker
+      - name: 🔐 Sign published Docker digests
+        id: docker_sign
+        if: ${{ steps.registry.outputs.docker == 'true' && inputs.cosign_kms_key != '' }}
+        env:
+          COSIGN_KMS_KEY: ${{ inputs.cosign_kms_key }}
+        shell: bash
+        run: node "$CI_RUNTIME/src/runtime.js" sign-docker
       - name: 🔐 Log in to Helm registry
-        if: ${{ inputs.helm_enabled == 'true' }}
+        if: ${{ steps.registry.outputs.helm == 'true' }}
         env:
           ECR_URL: ${{ inputs.ecr_url }}
         shell: bash
@@ -117,12 +164,25 @@ jobs:
       # Publish the already packaged charts.
       - name: 🚀 Publish Helm charts
         id: helm_push
-        if: ${{ inputs.helm_enabled == 'true' }}
+        if: ${{ steps.registry.outputs.helm == 'true' }}
         env:
           ECR_URL: ${{ inputs.ecr_url }}
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" publish-helm
+      - name: 📋 Generate publication provenance record
+        if: ${{ always() && (steps.registry.outputs.docker == 'true' || steps.registry.outputs.helm == 'true') }}
+        shell: bash
+        run: node "$CI_RUNTIME/src/runtime.js" publication-checksums
+      - name: 📤 Upload release-publication
+        if: ${{ always() && (steps.registry.outputs.docker == 'true' || steps.registry.outputs.helm == 'true') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-publication
+          path: ${{ runner.temp }}/ci-reports/publication
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: ignore
       - name: 📥 Download release reports
         uses: actions/download-artifact@v8
         if: ${{ inputs.release_enabled == 'true' }}
@@ -145,10 +205,12 @@ jobs:
         env:
           AWS_RESULT: ${{ steps.aws_auth.outcome }}
           DOCKER_RESULT: ${{ steps.docker_push.outcome }}
+          SIGN_RESULT: ${{ steps.docker_sign.outcome }}
+          SIGN_ENABLED: ${{ steps.registry.outputs.docker == 'true' && inputs.cosign_kms_key != '' }}
           HELM_RESULT: ${{ steps.helm_push.outcome }}
           RELEASE_RESULT: ${{ steps.github_release.outcome }}
-          DOCKER_ENABLED: ${{ inputs.docker_enabled }}
-          HELM_ENABLED: ${{ inputs.helm_enabled }}
+          DOCKER_ENABLED: ${{ steps.registry.outputs.docker }}
+          HELM_ENABLED: ${{ steps.registry.outputs.helm }}
           RELEASE_ENABLED: ${{ inputs.release_enabled }}
         shell: bash
         run: |
@@ -158,9 +220,10 @@ jobs:
           {
             printf '## Publication\n\n- AWS authentication: %s\n' "${AWS_RESULT:-not reached}"
             printf -- '- Docker: %s\n' "$(describe "$DOCKER_ENABLED" "$DOCKER_RESULT")"
+            printf -- '- Docker signatures: %s\n' "$(describe "$SIGN_ENABLED" "$SIGN_RESULT")"
             printf -- '- Helm: %s\n' "$(describe "$HELM_ENABLED" "$HELM_RESULT")"
             printf -- '- GitHub release: %s\n' "$(describe "$RELEASE_ENABLED" "$RELEASE_RESULT")"
-            if [[ "$DOCKER_RESULT" == failure || "$HELM_RESULT" == failure || "$RELEASE_RESULT" == failure ]]; then
+            if [[ "$DOCKER_RESULT" == failure || "$SIGN_RESULT" == failure || "$HELM_RESULT" == failure || "$RELEASE_RESULT" == failure ]]; then
               echo '⚠️ Publication may be partial. Confirmed pushes are listed in the individual step summaries; published artifacts are not rolled back.'
             fi
           } | tee -a "$GITHUB_STEP_SUMMARY"

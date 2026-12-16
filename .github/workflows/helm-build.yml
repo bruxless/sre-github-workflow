@@ -47,6 +47,9 @@ jobs:
         shell: bash
         run: |
           node "$CI_RUNTIME/src/runtime.js" helm-build
+      - name: 🔍 Generate transfer checksums
+        shell: bash
+        run: bash "$CI_RUNTIME/src/transfer-checksums.sh" write "$RUNNER_TEMP/ci-transfer"
       - name: 📤 Upload tmp-helm-charts
         uses: actions/upload-artifact@v7
         with:

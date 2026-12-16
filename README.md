@@ -12,7 +12,7 @@ Reusable GitHub Actions workflows for Java/Maven and JavaScript/npm projects. Sh
 
 1. Enable access to this repository's reusable workflows and actions from the consuming repository. The `$/` references keep shared actions and workflows at the same revision.
 2. Copy `examples/patientmanager/.github/` (Maven) or `examples/webconsole/.github/` (npm) into the project's `.github/` directory. Adapt the configuration, image names, chart paths and Dependabot directories to the project.
-3. Set the Slack, SonarCloud and AWS secrets and variables required by the example caller. Grant `contents: write` and `actions: write` to the calling CI workflow. Use `BRUXLESS_GH_APP_ID` and `BRUXLESS_GH_APP_KEY` for release preparation.
+3. Configure the common organization variables and the Slack token. Configure SonarCloud only when enabled and AWS only for publishable Docker/Helm artifacts. Grant `contents: write` and `actions: write` to the calling CI workflow. Use `BRUXLESS_GH_APP_ID` and `BRUXLESS_GH_APP_KEY` for release preparation.
 4. Run a feature-branch build first, then a publishing development build. Test the release workflow with `dry_run: true` before pushing release refs.
 
 The examples reference the `v2` branch. Change the reference when deploying the framework to another branch. The required `config_file` must resolve to a file inside the checked-out project. Start a new run after a framework upgrade; artifacts from earlier runs may use a different contract.
@@ -118,9 +118,10 @@ security:
 
 | Artifact | Retention | Content |
 | --- | --- | --- |
-| `tmp-build` | 1 day | `workspace.tar`, `build-metadata.json`, optional builder-specific files such as `reactor.tar`. |
-| `tmp-docker-images` | 1 day | Compressed final images and image identity manifest. |
-| `tmp-helm-charts` | 1 day | Packaged charts. |
+| `tmp-build` | 1 day | `SHA256SUMS`, `workspace.tar`, `build-metadata.json`, optional builder-specific files such as `reactor.tar`. |
+| `tmp-docker-images` | 1 day | Compressed final images, image identity manifest, SHA256SUMS and optional ignore file. |
+| `tmp-helm-charts` | 1 day | Packaged charts, SHA256SUMS and optional ignore file. |
+| `release-publication` | 7 days | Confirmed registry digests, SBOM hashes and publication subjects. |
 | `build-metadata` | 7 days | Retained source and project identity. |
 | `build-test-reports`, `build-test-logs` | 7 days | Available test reports and logs. |
 | `release-build-sbom`, `release-build-quality`, `release-docker-lint`, `release-docker-quality`, `release-helm-quality` | 7 days | Available SBOMs and quality reports, also attached to GitHub releases. |
@@ -172,7 +173,7 @@ npm install --prefix test --ignore-scripts
 npm test --prefix test
 ```
 
-`test/unit/` contains Vitest tests for configuration, builders, metadata, templates, release, Slack, finalization and workflow structure. The test workflow also validates Bash syntax. Structural checks cover job graphs, action/workflow interfaces, common action versions, example callers, unused inputs and prohibited status functions in reusable workflow inputs. These checks do not replace GitHub's server-side validation or live builds. Commit dependency lockfiles and switch to `npm ci` once lockfiles are available. Review external action/tool versions before rollout.
+`test/unit/` contains Vitest tests for configuration, builders, metadata, templates, release, Slack, finalization and workflow structure. The test workflow also runs actionlint, ShellCheck and Bash syntax checks. Structural checks cover job graphs, action/workflow interfaces, common action versions, example callers, unused inputs and prohibited status functions in reusable workflow inputs. These checks do not replace GitHub's server-side validation or live builds. Commit dependency lockfiles and switch to `npm ci` once lockfiles are available. Review external action/tool versions before rollout.
 
 ## Troubleshooting
 
@@ -211,3 +212,8 @@ Surefire/Failsafe reports (or custom `test-reports/TEST-*.xml`), and npm's
 `target/tests/**/junit*.xml`. Missing or unreadable reports are not interpreted as
 successful tests, and reporting does not replace the exit status of the tools.
 Release summaries distinguish a dry run from confirmed remote pushes.
+
+
+## Integrity and workflow validation
+
+Transfers now include SHA-256 manifests checked before use. Publication records link actual registry digests to the verified image IDs and SBOM hashes. Optional KMS signing and GitHub attestations are documented in [Operations](docs/operations.md#integrity-provenance-and-optional-signing); ordinary deployments do not change. Superseded runs are cancelled only on non-publishing branches. The framework test workflow includes actionlint and ShellCheck. A separate disposable validation repository is provided for end-to-end testing. Runtime/test lockfile generation remains necessary: npm registry access was unavailable while preparing this revision. Install steps use `npm ci` automatically once the lockfiles are committed.

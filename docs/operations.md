@@ -58,12 +58,13 @@ Local Docker reference: `<namespace>/<name>:<project_version>`; remote reference
 | `release-docker-quality` | Docker Quality | GitHub release | 7 days |
 | `tmp-helm-charts` | Helm Build | Helm Quality, Publish | 1 day |
 | `release-helm-quality` | Helm Quality | GitHub release | 7 days |
+| `release-publication` | Publish | GitHub release, optional attestation | 7 days |
 
 Report artifacts are conditional on file availability and settings. A failed job may leave only partial reports. Required transfers use `if-no-files-found: error`; optional report uploads ignore missing files. Uploads overwrite names on retry. Actual retention is subject to repository/platform limits.
 
 `tmp-build` contains `workspace.tar` and `build-metadata.json`; Maven additionally transfers `reactor.tar`. The Maven workspace tar includes all POMs and target directories found outside `.git`; npm includes package manifests, dist, optional target/tests and coverage. Metadata contains `builder`, full `gitSha`, and `project` with `artifactId`, `name`, `version`, `description`. Downstream verification compares builder, version and actual checkout SHA. It is an identity check, not a signed attestation.
 
-Docker uses a single `docker save | gzip -1` archive for publishable images, with upload compression level zero. Its manifest records `version`, `images[]` containing `name`, `local_ref`, `image_id`. Quality and Publish load and verify the image IDs before use, then delete the imported compressed archive from their own runner. Export avoids an uncompressed intermediate tar. Helm transfers packaged `.tgz` files in per-chart directories; one archive per chart is required. There is no equivalent cryptographic Helm digest verification in the current runtime.
+Docker uses a single `docker save | gzip -1` archive for publishable images, with upload compression level zero. Its manifest records `version`, `images[]` containing `name`, `local_ref`, `image_id`. Quality and Publish load and verify the image IDs before use, then delete the imported compressed archive from their own runner. Export avoids an uncompressed intermediate tar. Helm transfers packaged `.tgz` files in per-chart directories; one archive per chart is required. SHA256SUMS protects the chart transfer; registry digest and archive checksum are recorded after a confirmed push.
 
 Finalize deletes temporary transfer artifacts after overall success. On failure or cancellation, it retains them if present for failed-job reruns until expiration. If artifacts have expired or a previous successful run removed them, rerun the entire pipeline. Do not mix artifacts from different framework revisions. Registry pushes are not atomic; a failure can leave some artifacts published. Check the actual remote registry before retrying. GitHub release retries update notes and clobber report assets with matching names; duplicate asset basenames are rejected.
 
@@ -84,7 +85,7 @@ Trivy runs once per target and produces SARIF. Native code 10 is reserved for bl
 
 SonarCloud preflight checks nonempty `SONAR_TOKEN`, organization, host and project key. It does not validate remote authorization. The Maven scanner plugin version is not pinned in the invocation; effective resolution may depend on the POM/repositories. Quality gate reads `target/sonar/report-task.txt` (Maven) or `.scannerwork/report-task.txt` (npm). The npm lint script controls its own output; `target/eslint_npm.sarif` is used if available. Build SBOM summaries use `target/bom.json`; report upload accepts `target/bom.*`. A missing optional summary does not establish that checks passed or that an SBOM exists.
 
-Slack token is passed to Initialize and Finalize. Sonar token is passed to Builder Quality. AWS access key and secret are passed only to Publish; the AWS setup step runs only when a distribution is enabled. GitHub's built-in token is used for authorized GitHub operations. Release preparation uses a separate GitHub App installation token, with app ID variable and private key secret. Never store secrets in project YAML, Docker build args or reports; commands may be logged. Keep self-hosted runners trusted and isolated, and never give untrusted dependency-update jobs publication credentials.
+Slack token is passed to Initialize and Finalize. Sonar token is passed to Builder Quality. AWS access key and secret are passed only to Publish; the AWS setup step runs only when a publishable registry artifact is requested. GitHub's built-in token is used for authorized GitHub operations. Release preparation uses a separate GitHub App installation token, with app ID variable and private key secret. Never store secrets in project YAML, Docker build args or reports; commands may be logged. Keep self-hosted runners trusted and isolated, and never give untrusted dependency-update jobs publication credentials.
 
 ## 6. Runner and cache operations
 
@@ -161,4 +162,33 @@ npm install --prefix test --ignore-scripts
 npm test --prefix test
 ```
 
-The framework test workflow runs Bash syntax checks and Vitest. The archive has no committed npm lockfiles for the runtime/test packages; lockfile generation and migration to npm ci remain a maintenance task. Before rollout, validate the GitHub workflow interfaces, action/tool availability, one feature-branch build and one publishing build, and a dry-run release. Keep version changes separate from documentation or observability changes. The legacy `js-qa-ci-default.yml` remains outside the refactored build contract.
+The framework test workflow runs actionlint (with ShellCheck for inline scripts), standalone ShellCheck, Bash syntax checks and Vitest. The runtime and test installation steps prefer `npm ci` when a committed lockfile exists. Registry access was unavailable when preparing this revision, so the two framework lockfiles still need to be generated and committed. Until then the install steps explicitly warn and fall back to `npm install`. Before rollout, validate the GitHub workflow interfaces, action/tool availability, one feature-branch build and one publishing build, and a dry-run release. Keep version changes separate from documentation or observability changes. The legacy `js-qa-ci-default.yml` remains outside the refactored build contract.
+
+
+## Integrity, provenance and optional signing
+
+All temporary build, Docker and Helm transfers contain `SHA256SUMS`. Verification rejects changed, extra or missing files before extraction, loading or publishing. Start a fresh full build after upgrading from an older revision; previously retained transfer artifacts lack this manifest. Checksums protect against accidental corruption, not an attacker who can replace both payload and checksum.
+
+`release-publication` contains `publication.json` and `subjects.sha256`. The record associates the project Git SHA, version, run, local image ID, actual registry digest reported by push, and Docker SBOM SHA-256 (when enabled). Helm records include the chart archive checksum and OCI digest. The file is retained for seven days and attached to releases. Partial publication records contain only confirmed pushes; registry publication is not atomic. No deployment tags or chart contents are changed.
+
+Optional signing: supply `cosign_kms_key: awskms:///alias/ci-signing` (or an approved AWS KMS key URI). Provision an asymmetric signing key and appropriate KMS signing/public-key and ECR signature storage permissions first. Cosign signs the pushed image by digest with the AWS KMS key, without public transparency log upload. Signing failures fail Publish; an image may already exist in ECR. Test on a dedicated registry before enabling. No Kubernetes signature enforcement is introduced.
+
+Optional GitHub attestation: enable the commented `attest` job in the consumer example; it runs only after successful registry publication. Grant `id-token: write` and `attestations: write` to that job. Private repositories require a supported GitHub plan (GitHub Enterprise Cloud); confirm availability first. It attests the registry digests and publication record through GitHub, without a second registry push. This optional job has its own outcome after the core CI finalizer; it is not included in the core Slack result. Do not equate an unsigned record with a verified signed attestation.
+
+## Concurrency and validation repository
+
+Non-publishing branches cancel superseded runs in the same workflow/branch. `develop`, `main`, `release` and their slash descendants are excluded and use run-specific concurrency groups. They are not serialized by this feature. Publishing can still overlap; do not reuse mutable release versions.
+
+The separate validation repository archive contains small Maven and npm fixtures, ordered Docker builds, Helm charts, a failing test and Trivy exclusion scenarios. Import it into `bruxless/sre-github-workflow-validation`, configure its dedicated Slack channel, and run on `validation/**` branches only. These fixtures deliberately never publish or deploy. Real publication/signature/attestation checks require isolated ECR and suitable permissions.
+
+Generate the missing framework lockfiles on a machine with npm registry access:
+
+```bash
+npm install --prefix ci --package-lock-only --ignore-scripts
+npm install --prefix test --package-lock-only --ignore-scripts
+npm ci --prefix ci --omit=dev --ignore-scripts
+npm ci --prefix test --ignore-scripts
+npm test --prefix test
+```
+
+Commit both lockfiles; then remove the transitional install fallbacks. Run `bash test/lint-workflows.sh` with actionlint and ShellCheck installed. The linter normalizes the GitHub `$/` references only in a disposable copy because actionlint does not yet accept that notation. The legacy QA workflow remains out of scope.

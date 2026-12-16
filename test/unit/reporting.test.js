@@ -51,15 +51,18 @@ describe('Readable CI diagnostics', () => {
         const images = ['first', 'second', 'third'].map(name => ({ name, namespace: 'bruxless', publish: true }));
         mkdirSync(join(root, 'ci-transfer/docker'), { recursive: true });
         writeFileSync(join(root, 'ci-transfer/docker/manifest.json'), JSON.stringify({ version: '1.0.0', images: images.map(image => ({ name: image.name, local_ref: `bruxless/${image.name}:1.0.0`, image_id: 'sha256:example' })) }));
-        writeFileSync(join(root, 'docker'), '#!/bin/bash\nif [[ "$1" == image ]]; then echo sha256:example; fi\nif [[ "$1" == push && "$2" == */second:* ]]; then exit 1; fi\n', { mode: 0o755 });
-        const env = { ...process.env, PATH: `${root}:${process.env.PATH}`, RUNNER_TEMP: root, PROJECT_VERSION: '1.0.0', ECR_URL: 'example.com', GITHUB_STEP_SUMMARY: join(root, 'summary.md'), CI_CONFIG: JSON.stringify({ docker: { images } }) };
+        mkdirSync(join(root, 'ci-reports/publication'), { recursive: true });
+        writeFileSync(join(root, 'ci-reports/publication/publication.json'), JSON.stringify({ images: [], charts: [] }));
+        writeFileSync(join(root, 'docker'), `#!/bin/bash\nif [[ "$1" == image ]]; then echo sha256:example; fi\nif [[ "$1" == push && "$2" == */second:* ]]; then exit 1; fi\nif [[ "$1" == push ]]; then echo 'digest: sha256:${'a'.repeat(64)} size: 123'; fi\n`, { mode: 0o755 });
+        const env = { ...process.env, PATH: `${root}:${process.env.PATH}`, RUNNER_TEMP: root, PROJECT_VERSION: '1.0.0', ECR_URL: 'example.com', GITHUB_STEP_SUMMARY: join(root, 'summary.md'), CI_CONFIG: JSON.stringify({ docker: { images }, security: { sbom: { docker: { enabled: false } } } }) };
         const result = spawnSync(process.execPath, [runtime, 'publish-docker'], { cwd: root, env, encoding: 'utf8' });
         const report = readFileSync(join(root, 'summary.md'), 'utf8');
         expect(result.status).toBe(1);
         expect(report).toContain('Published: example.com/first:1.0.0');
         expect(report).toContain('Publication not confirmed: example.com/second:1.0.0');
         expect(report).toContain('Not attempted: example.com/third:1.0.0');
-        expect(result.stdout).not.toContain('> docker push example.com/third');
+        expect(result.stdout).not.toContain('docker push example.com/third');
+        expect(JSON.parse(readFileSync(join(root, 'ci-reports/publication/publication.json'), 'utf8')).images).toHaveLength(1);
     }));
     it('counts JUnit test cases once, including nested Cypress suites', () => temporaryDirectory(root => {
         const dir = join(root, 'target/tests/cypress');

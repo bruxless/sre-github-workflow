@@ -12,6 +12,9 @@ runs:
       with:
         name: tmp-build
         path: ${{ runner.temp }}/build
+    - name: 🔍 Verify transfer checksums
+      shell: bash
+      run: bash "$CI_RUNTIME/src/transfer-checksums.sh" verify "$RUNNER_TEMP/build"
     - name: 🔍 Verify build metadata
       shell: bash
       run: |

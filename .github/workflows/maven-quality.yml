@@ -13,19 +13,19 @@ on:
         required: true
       sonar_organization:
         type: string
-        required: true
+        required: false
       sonar_host_url:
         type: string
         required: true
       sonar_project_key:
         type: string
-        required: true
+        required: false
       publish_enabled:
         type: string
         required: true
     secrets:
       SONAR_TOKEN:
-        required: true
+        required: false
 jobs:
   run:
     name: "Analyze & scan"
@@ -68,6 +68,9 @@ jobs:
           path: ${{ runner.temp }}/build
 
       # SonarCloud needs compiled classes and the original build reports.
+      - name: 🔍 Verify transfer checksums
+        shell: bash
+        run: bash "$CI_RUNTIME/src/transfer-checksums.sh" verify "$RUNNER_TEMP/build"
       - name: 📥 Restore Maven build
         shell: bash
         run: |
