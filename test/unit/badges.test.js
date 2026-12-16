@@ -68,6 +68,18 @@ describe('Private CI badge metrics', () => {
         assert.ok(renderFiles(metrics)['metrics.json']);
         assert.ok(renderFiles(metrics)['README.md'].includes('unit-tests.svg'));
     });
+    it('distinguishes no coverable new lines from missing coverage and preserves measured percentages', () => {
+        for (const [sonar, value, color] of [
+            [{ new_lines_to_cover: 0, new_uncovered_lines: 0 }, 'N/A', 'gray'],
+            [{}, 'Unknown', 'gray'],
+            [{ new_lines_to_cover: 10 }, 'Unknown', 'gray'],
+            [{ new_coverage: 0, new_lines_to_cover: 10 }, '0.0%', 'red'],
+            [{ new_coverage: 95, new_lines_to_cover: 10 }, '95.0%', 'green']
+        ]) {
+            const metrics = collectBadges(makeEnv({ 'npm-quality': { result: 'success', outputs: { sonar_metrics: JSON.stringify(sonar) } } }));
+            assert.deepEqual(metrics.badges['new-coverage'], { label: 'New Coverage', value, color });
+        }
+    });
     it('ignores disabled or uninitialized configurations', () => {
         assert.equal(collectBadges(makeEnv({ initialize: { result: 'failure', outputs: {} } })), null);
         assert.equal(collectBadges(makeEnv({ initialize: { outputs: { config: JSON.stringify({ ...config, badges: { enabled: false } }) } } })), null);
@@ -193,6 +205,76 @@ describe('JUnit badge collection', () => {
             assert.equal(data.integration.failed, 1);
         } finally { rmSync(root, { recursive: true, force: true }); }
     });
+    it('finds shared Maven reports despite a native Failsafe summary directory and deduplicates per module', () => {
+        const root = mkdtempSync(join(tmpdir(), 'ci-junit-shared-'));
+        const script = fileURLToPath(new URL('../../ci/src/test-summary.py', import.meta.url));
+        try {
+            function report(module, directory, name, total, skipped = 0) {
+                const target = join(root, module, 'target', directory);
+                mkdirSync(target, { recursive: true });
+                const cases = Array.from({ length: total }, (_, index) => `<testcase name="case${index}">${index < skipped ? '<skipped/>' : ''}</testcase>`).join('');
+                writeFileSync(join(target, `TEST-com.example.${name}.xml`), `<testsuite>${cases}</testsuite>`);
+            }
+            for (const name of ['FirstTest', 'SecondTest', 'ThirdTest']) report('api', 'test-reports', name, 5);
+            report('service', 'test-reports', 'FirstTest', 9);
+            report('service', 'test-reports', 'DetectorTest', 5);
+            report('service', 'test-reports', 'ControllerTest', 11);
+            report('service', 'test-reports', 'ManualTest', 1, 1);
+            report('service', 'test-reports', 'SenderTest', 1);
+            report('service', 'test-reports', 'DetectorIT', 9);
+            const failsafe = join(root, 'service/target/failsafe-reports');
+            mkdirSync(failsafe, { recursive: true });
+            writeFileSync(join(failsafe, 'failsafe-summary.xml'), '<failsafe-summary/>');
+            const output = join(root, 'output');
+            const env = { ...process.env, GITHUB_OUTPUT: output, UNIT_OUTCOME: 'success', INTEGRATION_OUTCOME: 'success' };
+            const collect = () => {
+                writeFileSync(output, '');
+                execFileSync('python3', [script, 'maven', '--badge-metrics'], { cwd: root, env });
+                return JSON.parse(readFileSync(output, 'utf8').trim().slice('test_metrics='.length));
+            };
+            const expected = {
+                unit: { total: 42, passed: 41, failed: 0, errors: 0, skipped: 1, reports: 8, unreadable: 0, outcome: 'success' },
+                integration: { total: 9, passed: 9, failed: 0, errors: 0, skipped: 0, reports: 1, unreadable: 0, outcome: 'success' }
+            };
+            assert.deepEqual(collect(), expected);
+            // A native report overrides only its own copy, not other shared reports.
+            report('service', 'surefire-reports', 'FirstTest', 9);
+            report('service', 'failsafe-reports', 'DetectorIT', 9);
+            assert.deepEqual(collect(), expected);
+            const summary = execFileSync('python3', [script, 'maven'], { cwd: root, env: { ...env, GITHUB_STEP_SUMMARY: join(root, 'summary.md') }, encoding: 'utf8' });
+            assert.match(summary, /Total: 51 tests, 0 failures, 0 errors, 1 skipped/);
+        } finally { rmSync(root, { recursive: true, force: true }); }
+    });
+    it('merges stage snapshots without rereading deleted reports or counting repeated unit tests', () => {
+        const root = mkdtempSync(join(tmpdir(), 'ci-junit-snapshots-'));
+        const script = fileURLToPath(new URL('../../ci/src/test-summary.py', import.meta.url));
+        try {
+            const output = join(root, 'output');
+            const target = join(root, 'service/target/test-reports');
+            mkdirSync(target, { recursive: true });
+            const run = (flag, env) => {
+                writeFileSync(output, '');
+                execFileSync('python3', [script, 'maven', flag], { cwd: root, env: { ...process.env, GITHUB_OUTPUT: output, ...env } });
+                return readFileSync(output, 'utf8').trim().slice('test_metrics='.length);
+            };
+            writeFileSync(join(target, 'TEST-com.example.UnitTest.xml'), '<testsuite><testcase name="a"/><testcase name="b"><skipped/></testcase></testsuite>');
+            const unit = run('--badge-metrics', { UNIT_OUTCOME: 'success' });
+            // The integration lifecycle reruns unit tests and adds its own report.
+            writeFileSync(join(target, 'TEST-com.example.UnitTest.xml'), '<testsuite><testcase name="a"/><testcase name="b"/></testsuite>');
+            writeFileSync(join(target, 'TEST-com.example.ServiceIT.xml'), '<testsuite><testcase name="c"><failure/></testcase></testsuite>');
+            const integration = run('--badge-metrics', { INTEGRATION_OUTCOME: 'failure' });
+            rmSync(target, { recursive: true, force: true });
+            const merged = JSON.parse(run('--merge-badge-metrics', { UNIT_METRICS: unit, INTEGRATION_METRICS: integration, UNIT_OUTCOME: 'success', INTEGRATION_OUTCOME: 'failure' }));
+            assert.deepEqual(merged.unit, { total: 2, passed: 1, failed: 0, errors: 0, skipped: 1, reports: 1, unreadable: 0, outcome: 'success' });
+            assert.deepEqual(merged.integration, { total: 1, passed: 0, failed: 1, errors: 0, skipped: 0, reports: 1, unreadable: 0, outcome: 'failure' });
+            const skipped = JSON.parse(run('--merge-badge-metrics', { UNIT_METRICS: unit, INTEGRATION_METRICS: '', UNIT_OUTCOME: 'failure', INTEGRATION_OUTCOME: 'skipped' }));
+            assert.equal(testBadge('Unit Tests', skipped.unit).color, 'red');
+            assert.equal(testBadge('Integration Tests', skipped.integration).value, 'Not run');
+            const missing = JSON.parse(run('--merge-badge-metrics', { UNIT_METRICS: '', INTEGRATION_METRICS: '', UNIT_OUTCOME: 'success', INTEGRATION_OUTCOME: 'cancelled' }));
+            assert.equal(testBadge('Unit Tests', missing.unit).value, 'Unknown');
+            assert.equal(testBadge('Integration Tests', missing.integration).value, 'Cancelled');
+        } finally { rmSync(root, { recursive: true, force: true }); }
+    });
     it('separates npm unit and Cypress reports and flags invalid XML', () => {
         const root = mkdtempSync(join(tmpdir(), 'ci-junit-'));
         const script = fileURLToPath(new URL('../../ci/src/test-summary.py', import.meta.url));
@@ -224,10 +306,15 @@ describe('Sonar metrics', () => {
                 const request = async (url, options) => {
                     assert.equal(url.host, 'sonarcloud.io');
                     assert.equal(options.headers.Authorization, 'Bearer test-token');
+                    if (url.pathname === '/api/measures/component') {
+                        const keys = url.searchParams.get('metricKeys').split(',');
+                        assert.ok(keys.includes('new_lines_to_cover'));
+                        assert.ok(keys.includes('new_uncovered_lines'));
+                    }
                     const data = {
                         '/api/ce/task': { task: { status: 'SUCCESS', analysisId: 'analysis' } },
                         '/api/qualitygates/project_status': { projectStatus: { status: 'OK' } },
-                        '/api/measures/component': { component: { measures: [{ metric: 'coverage', value: '85.5' }, { metric: 'new_coverage', period: { value: '90' } }] } }
+                        '/api/measures/component': { component: { measures: [{ metric: 'coverage', value: '85.5' }, { metric: 'new_coverage', period: { value: '90' } }, { metric: 'new_lines_to_cover', periods: [{ index: 1, value: '10' }] }, { metric: 'new_uncovered_lines', periods: [{ index: 1, value: '1' }] }] } }
                     };
                     if (url.pathname === '/api/project_analyses/search') data[url.pathname] = { analyses: [{ key: superseded && ++latestCalls === 2 ? 'new-analysis' : 'analysis', revision: 'source' }] };
                     return { ok: true, json: async () => data[url.pathname] };
@@ -236,6 +323,8 @@ describe('Sonar metrics', () => {
                 assert.equal(metrics.qualityGate, 'OK');
                 assert.equal(metrics.coverage, superseded ? undefined : 85.5);
                 assert.equal(metrics.new_coverage, superseded ? undefined : 90);
+                assert.equal(metrics.new_lines_to_cover, superseded ? undefined : 10);
+                assert.equal(metrics.new_uncovered_lines, superseded ? undefined : 1);
             }
         } finally { rmSync(root, { recursive: true, force: true }); }
     });

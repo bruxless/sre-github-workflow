@@ -25,9 +25,31 @@ def report_paths(builder):
             directories[path.parent].append(path)
             dirs[:] = []
     for paths in directories.values():
-        native = [path for path in paths if path.name != 'test-reports']
-        for path in native or paths:
-            yield from sorted(path.glob('TEST-*.xml'))
+        # Prefer native reports per file, not per directory: Failsafe may
+        # create an otherwise empty directory containing only its summary.
+        native_names = set()
+        for path in sorted(paths, key=lambda path: path.name == 'test-reports'):
+            for report in sorted(path.glob('TEST-*.xml')):
+                if path.name == 'test-reports' and report.name in native_names:
+                    continue
+                if path.name != 'test-reports':
+                    native_names.add(report.name)
+                yield report
+
+
+def classify_maven_report(path):
+    directory = path.parent.name
+    if directory == 'surefire-reports':
+        return 'unit'
+    if directory == 'failsafe-reports':
+        return 'integration'
+    if directory == 'test-reports':
+        name = path.stem.removeprefix('TEST-').rsplit('.', 1)[-1]
+        if name.endswith(('IT', 'ITCase')) or name.startswith('IT'):
+            return 'integration'
+        if name.endswith(('Test', 'Tests', 'TestCase')) or name.startswith('Test'):
+            return 'unit'
+    return None
 
 
 def summarize(builder):
@@ -75,13 +97,16 @@ def summarize(builder):
     return [clean(line) for line in lines]
 
 
+def empty_metrics():
+    return dict(total=0, passed=0, failed=0, errors=0, skipped=0, reports=0, unreadable=0)
+
+
 def badge_metrics(builder):
-    groups = {name: dict(total=0, passed=0, failed=0, errors=0, skipped=0, reports=0, unreadable=0)
-              for name in ('unit', 'integration')}
+    groups = {name: empty_metrics() for name in ('unit', 'integration')}
     seen = set()
     for path in report_paths(builder):
         if builder == 'maven':
-            category = {'surefire-reports': 'unit', 'failsafe-reports': 'integration'}.get(path.parent.name)
+            category = classify_maven_report(path)
         else:
             category = 'unit' if 'unit' in path.parts else 'integration' if 'cypress' in path.parts else None
         if not category or path.resolve() in seen:
@@ -106,10 +131,34 @@ def badge_metrics(builder):
     return groups
 
 
+def merge_badge_metrics():
+    groups = {}
+    for name in ('unit', 'integration'):
+        snapshot = os.environ.get(f'{name.upper()}_METRICS', '')
+        outcome = os.environ.get(f'{name.upper()}_OUTCOME', '')
+        counts = empty_metrics()
+        if snapshot and outcome in ('success', 'failure'):
+            try:
+                data = json.loads(snapshot)[name]
+                if not isinstance(data, dict):
+                    raise ValueError('Invalid metrics snapshot')
+                counts = data
+            except (ValueError, KeyError, TypeError):
+                print(f'Invalid {name} test metrics snapshot; metrics unavailable')
+        counts['outcome'] = outcome
+        groups[name] = counts
+    return groups
+
+
 if __name__ == '__main__':
-    if '--badge-metrics' in sys.argv:
+    if '--badge-metrics' in sys.argv or '--merge-badge-metrics' in sys.argv:
+        metrics = merge_badge_metrics() if '--merge-badge-metrics' in sys.argv else badge_metrics(sys.argv[1])
+        for category, counts in metrics.items():
+            print(f"  {category}: {counts['total']} tests, {counts['passed']} passed, "
+                  f"{counts['failed']} failed, {counts['errors']} errors, {counts['skipped']} skipped, "
+                  f"{counts['reports']} reports, {counts['unreadable']} unreadable ({counts['outcome'] or 'not recorded'})")
         with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
-            output.write('test_metrics=' + json.dumps(badge_metrics(sys.argv[1]), separators=(',', ':')) + '\n')
+            output.write('test_metrics=' + json.dumps(metrics, separators=(',', ':')) + '\n')
         sys.exit(0)
     lines = summarize(sys.argv[1])
     for line in lines:

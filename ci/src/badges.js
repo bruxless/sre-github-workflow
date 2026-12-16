@@ -88,7 +88,8 @@ export function collectBadges(env, release = null) {
         const gate = sonar.qualityGate || quality?.outputs?.gate_status;
         Object.assign(badges, {
             coverage: coverage('Coverage', sonar.coverage),
-            'new-coverage': coverage('New Coverage', sonar.new_coverage),
+            'new-coverage': sonar.new_coverage == null && sonar.new_lines_to_cover === 0
+                ? badge('New Coverage', 'N/A') : coverage('New Coverage', sonar.new_coverage),
             'quality-gate': ['OK', 'PASSED'].includes(gate) ? badge('Quality Gate', 'Passed', 'green') : ['ERROR', 'FAILED'].includes(gate) ? badge('Quality Gate', 'Failed', 'red') : ['WARN', 'WARNING'].includes(gate) ? badge('Quality Gate', 'Warning', 'orange') : unknown('Quality Gate'),
             'security-rating': rating('Security', sonar.security_rating),
             reliability: rating('Reliability', sonar.reliability_rating),

@@ -97,6 +97,14 @@ jobs:
         shell: bash
         run: |
           mvn -B test -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
+      - name: 📊 Collect unit test metrics
+        id: unit_metrics
+        if: ${{ always() && fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop') && (steps.unit_tests.outcome == 'success' || steps.unit_tests.outcome == 'failure') }}
+        continue-on-error: true
+        env:
+          UNIT_OUTCOME: ${{ steps.unit_tests.outcome }}
+        shell: bash
+        run: python3 "$CI_RUNTIME/src/test-summary.py" maven --badge-metrics
       - name: 📦 Maven package
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
@@ -110,6 +118,14 @@ jobs:
         shell: bash
         run: |
           mvn -B integration-test verify -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
+      - name: 📊 Collect integration test metrics
+        id: integration_metrics
+        if: ${{ always() && fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop') && (steps.integration_tests.outcome == 'success' || steps.integration_tests.outcome == 'failure') }}
+        continue-on-error: true
+        env:
+          INTEGRATION_OUTCOME: ${{ steps.integration_tests.outcome }}
+        shell: bash
+        run: python3 "$CI_RUNTIME/src/test-summary.py" maven --badge-metrics
       - name: 📦 Maven install
         env:
           POM_FILE: ${{ fromJSON(inputs.config).maven.pom_file }}
@@ -118,15 +134,17 @@ jobs:
           mvn -B install -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
 
       # Keep diagnostic reports even when the build fails.
-      - name: 📊 Collect badge test metrics
+      - name: 📊 Merge badge test metrics
         id: badge_tests
         if: ${{ always() && fromJSON(inputs.config).badges.enabled && (github.ref_name == 'main' || github.ref_name == 'develop') && github.ref_type == 'branch' }}
         continue-on-error: true
         env:
           UNIT_OUTCOME: ${{ steps.unit_tests.outcome }}
           INTEGRATION_OUTCOME: ${{ steps.integration_tests.outcome }}
+          UNIT_METRICS: ${{ steps.unit_metrics.outputs.test_metrics }}
+          INTEGRATION_METRICS: ${{ steps.integration_metrics.outputs.test_metrics }}
         shell: bash
-        run: python3 "$CI_RUNTIME/src/test-summary.py" maven --badge-metrics
+        run: python3 "$CI_RUNTIME/src/test-summary.py" maven --merge-badge-metrics
       - name: 📊 Summarize available test reports
         if: ${{ always() }}
         continue-on-error: true

@@ -2,7 +2,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
-const metricKeys = ['coverage', 'new_coverage', 'security_rating', 'reliability_rating',
+const metricKeys = ['coverage', 'new_coverage', 'new_lines_to_cover', 'new_uncovered_lines', 'security_rating', 'reliability_rating',
     'sqale_rating', 'duplicated_lines_density', 'sqale_index'];
 
 /** Read only the analysis produced by this run; never substitute an older analysis. */
@@ -51,7 +51,7 @@ export async function collectSonar(env, request = fetch, pause = delay) {
         for (const measure of data.component?.measures ?? []) {
             if (!metricKeys.includes(measure.metric)) continue;
             const value = measure.value ?? measure.period?.value ?? measure.periods?.[0]?.value;
-            if (value !== undefined && value !== '' && Number.isFinite(Number(value))) result[measure.metric] = Number(value);
+            if (value != null && String(value).trim() !== '' && Number.isFinite(Number(value))) result[measure.metric] = Number(value);
         }
     } catch (error) {
         console.warn(`Sonar measures unavailable: ${error.message}`);

@@ -210,7 +210,11 @@ it does not transport detailed findings between jobs.
 Optional summaries read existing SARIF, CycloneDX JSON and JUnit XML reports.
 The JUnit reader uses Python 3's standard library when available: Maven's
 Surefire/Failsafe reports (or custom `test-reports/TEST-*.xml`), and npm's
-`target/tests/**/junit*.xml`. Missing or unreadable reports are not interpreted as
+`target/tests/**/junit*.xml`. Maven badge metrics snapshot each test phase before
+subsequent lifecycle commands can alter reports. Shared Maven report directories
+use class-name conventions (`*Test` / `*IT`) and native reports take precedence
+per file. New coverage is `N/A` only when Sonar explicitly reports no coverable
+new lines and no new coverage value. Missing or unreadable reports are not interpreted as
 successful tests, and reporting does not replace the exit status of the tools.
 Release summaries distinguish a dry run from confirmed remote pushes.
 
