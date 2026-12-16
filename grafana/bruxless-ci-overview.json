@@ -505,7 +505,7 @@
       "id": 9,
       "type": "table",
       "title": "Microservices status",
-      "description": "Selected time range; each repository / branch / builder is one pipeline. Latest available observations may originate from different runs if a check was not executed in the most recent run. Missing observations are never replaced with zero.",
+      "description": "Selected time range; each repository / branch / builder is one pipeline. Latest available observations may originate from different runs if a check was not executed in the most recent run. Missing observations are never replaced with zero. Click Pipeline to open the latest linkable run in the selected range, or the GitHub Actions history if no run ID is available. The link may refer to a different run than individual metric values.",
       "gridPos": {
         "x": 0,
         "y": 6,
@@ -524,7 +524,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_join(((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) - max by (repository, branch, builder) (last_over_time(bruxless_ci_build_cancelled{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Build\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_coverage{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Coverage\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_tests_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\",type=\"unit\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Unit passed\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_tests_total{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\",type=\"unit\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Unit total\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_tests_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\",type=\"integration\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"IT passed\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_tests_total{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\",type=\"integration\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"IT total\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_quality_gate_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Quality gate\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_elapsed_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Elapsed\", \"repository\", \".*\")",
+          "expr": "label_join(((( label_replace(label_join(((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) - max by (repository, branch, builder) (last_over_time(bruxless_ci_build_cancelled{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Build\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_coverage{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Coverage\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_tests_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\",type=\"unit\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Unit passed\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_tests_total{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\",type=\"unit\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Unit total\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_tests_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\",type=\"integration\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"IT passed\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_tests_total{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\",type=\"integration\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"IT total\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_quality_gate_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Quality gate\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_elapsed_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Elapsed\", \"repository\", \".*\") ) or (label_replace((group by (repository, branch, builder, pipeline) (label_replace(label_join(((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) - max by (repository, branch, builder) (last_over_time(bruxless_ci_build_cancelled{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Build\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_coverage{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Coverage\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_tests_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\",type=\"unit\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Unit passed\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_tests_total{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\",type=\"unit\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Unit total\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_tests_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\",type=\"integration\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"IT passed\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_tests_total{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\",type=\"integration\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"IT total\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_quality_gate_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Quality gate\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_elapsed_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Elapsed\", \"repository\", \".*\"))) * on (repository, branch, builder) group_left() ((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0) or on (repository, branch, builder) (0 * group by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])))), \"indicator\", \"_github_run_id\", \"repository\", \".*\"))) * on (repository, branch, builder) group_left(github_route) (label_replace(group by (repository, branch, builder) ((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0)), \"github_route\", \"actions/runs/\", \"repository\", \".*\") or label_replace((group by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) unless on (repository, branch, builder) (max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0)), \"github_route\", \"actions#\", \"repository\", \".*\"))), \"pipeline\", \" | \", \"pipeline\", \"github_route\")",
           "legendFormat": "",
           "format": "table",
           "instant": true,
@@ -563,17 +563,23 @@
         "overrides": [
           {
             "matcher": {
-              "id": "byRegexp",
-              "options": "/^pipeline(?:\\\\indicator)?$/"
+              "id": "byName",
+              "options": "Pipeline"
             },
             "properties": [
               {
-                "id": "displayName",
-                "value": "Pipeline"
-              },
-              {
                 "id": "custom.width",
                 "value": 355
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open GitHub Actions (latest linkable run or history)",
+                    "url": "https://github.com/${__data.fields[\"_github_repository\"]}/${__data.fields[\"_github_route\"]}${__data.fields[\"_github_run_id\"]}",
+                    "targetBlank": true
+                  }
+                ]
               }
             ]
           },
@@ -713,6 +719,62 @@
                 "value": 0
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_pipeline"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_repository"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_route"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_run_id"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
           }
         ]
       },
@@ -748,6 +810,40 @@
               "IT total": 6,
               "Quality gate": 7,
               "Elapsed": 8
+            },
+            "renameByName": {
+              "pipeline": "_github_pipeline",
+              "pipeline\\indicator": "_github_pipeline"
+            }
+          }
+        },
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "_github_pipeline",
+            "format": "regexp",
+            "regExp": "/^(?<Pipeline>(?<_github_repository>[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+) \\/ .+?) \\| (?<_github_route>actions\\/runs\\/|actions#)$/",
+            "replace": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "Pipeline": 0,
+              "Build": 1,
+              "Coverage": 2,
+              "Unit passed": 3,
+              "Unit total": 4,
+              "IT passed": 5,
+              "IT total": 6,
+              "Quality gate": 7,
+              "Elapsed": 8,
+              "_github_pipeline": 9,
+              "_github_repository": 10,
+              "_github_route": 11,
+              "_github_run_id": 12
             },
             "renameByName": {}
           }
@@ -1143,7 +1239,7 @@
       "id": 15,
       "type": "timeseries",
       "title": "Coverage history",
-      "description": "Latest reported coverage in each display bucket. Gaps indicate no coverage sample.",
+      "description": "Latest reported coverage in each display bucket. Gaps indicate no coverage sample. Click a repository series to open its GitHub Actions history.",
       "gridPos": {
         "x": 0,
         "y": 31,
@@ -1206,7 +1302,14 @@
             "scaleDistribution": {
               "type": "linear"
             }
-          }
+          },
+          "links": [
+            {
+              "title": "Open repository Actions",
+              "url": "https://github.com/${__field.labels.repository}/actions",
+              "targetBlank": true
+            }
+          ]
         },
         "overrides": []
       },
@@ -1230,7 +1333,7 @@
       "id": 16,
       "type": "bargauge",
       "title": "Latest coverage",
-      "description": "Latest available coverage per pipeline.",
+      "description": "Latest available coverage per pipeline. Click a repository series to open its GitHub Actions history.",
       "gridPos": {
         "x": 12,
         "y": 31,
@@ -1284,7 +1387,14 @@
           },
           "mappings": [],
           "min": 0,
-          "max": 100
+          "max": 100,
+          "links": [
+            {
+              "title": "Open repository Actions",
+              "url": "https://github.com/${__field.labels.repository}/actions",
+              "targetBlank": true
+            }
+          ]
         },
         "overrides": []
       },
@@ -1310,7 +1420,7 @@
       "id": 17,
       "type": "table",
       "title": "Latest test results",
-      "description": "One row per pipeline and test type (unit / integration). Totals are last reported in the range, not cumulative.",
+      "description": "One row per pipeline and test type (unit / integration). Totals are last reported in the range, not cumulative. Click Pipeline to open the latest linkable run in the selected range, or the GitHub Actions history if no run ID is available. The link may refer to a different run than individual metric values.",
       "gridPos": {
         "x": 0,
         "y": 39,
@@ -1329,7 +1439,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_join((max by (repository, branch, builder, type) (last_over_time(bruxless_ci_tests_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"type\"), \"indicator\", \"Passed\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, type) (last_over_time(bruxless_ci_tests_total{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"type\"), \"indicator\", \"Total\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, type) (last_over_time(bruxless_ci_tests_failed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"type\"), \"indicator\", \"Failed\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, type) (last_over_time(bruxless_ci_tests_errors{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"type\"), \"indicator\", \"Errors\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, type) (last_over_time(bruxless_ci_tests_skipped{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"type\"), \"indicator\", \"Skipped\", \"repository\", \".*\")",
+          "expr": "label_join(((( label_replace(label_join((max by (repository, branch, builder, type) (last_over_time(bruxless_ci_tests_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"type\"), \"indicator\", \"Passed\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, type) (last_over_time(bruxless_ci_tests_total{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"type\"), \"indicator\", \"Total\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, type) (last_over_time(bruxless_ci_tests_failed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"type\"), \"indicator\", \"Failed\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, type) (last_over_time(bruxless_ci_tests_errors{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"type\"), \"indicator\", \"Errors\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, type) (last_over_time(bruxless_ci_tests_skipped{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"type\"), \"indicator\", \"Skipped\", \"repository\", \".*\") ) or (label_replace((group by (repository, branch, builder, pipeline) (label_replace(label_join((max by (repository, branch, builder, type) (last_over_time(bruxless_ci_tests_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"type\"), \"indicator\", \"Passed\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, type) (last_over_time(bruxless_ci_tests_total{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"type\"), \"indicator\", \"Total\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, type) (last_over_time(bruxless_ci_tests_failed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"type\"), \"indicator\", \"Failed\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, type) (last_over_time(bruxless_ci_tests_errors{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"type\"), \"indicator\", \"Errors\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, type) (last_over_time(bruxless_ci_tests_skipped{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"type\"), \"indicator\", \"Skipped\", \"repository\", \".*\"))) * on (repository, branch, builder) group_left() ((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0) or on (repository, branch, builder) (0 * group by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])))), \"indicator\", \"_github_run_id\", \"repository\", \".*\"))) * on (repository, branch, builder) group_left(github_route) (label_replace(group by (repository, branch, builder) ((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0)), \"github_route\", \"actions/runs/\", \"repository\", \".*\") or label_replace((group by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) unless on (repository, branch, builder) (max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0)), \"github_route\", \"actions#\", \"repository\", \".*\"))), \"pipeline\", \" | \", \"pipeline\", \"github_route\")",
           "legendFormat": "",
           "format": "table",
           "instant": true,
@@ -1368,17 +1478,23 @@
         "overrides": [
           {
             "matcher": {
-              "id": "byRegexp",
-              "options": "/^pipeline(?:\\\\indicator)?$/"
+              "id": "byName",
+              "options": "Pipeline"
             },
             "properties": [
               {
-                "id": "displayName",
-                "value": "Pipeline"
-              },
-              {
                 "id": "custom.width",
                 "value": 355
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open GitHub Actions (latest linkable run or history)",
+                    "url": "https://github.com/${__data.fields[\"_github_repository\"]}/${__data.fields[\"_github_route\"]}${__data.fields[\"_github_run_id\"]}",
+                    "targetBlank": true
+                  }
+                ]
               }
             ]
           },
@@ -1489,6 +1605,62 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_pipeline"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_repository"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_route"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_run_id"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
           }
         ]
       },
@@ -1522,6 +1694,37 @@
               "Errors": 4,
               "Skipped": 5
             },
+            "renameByName": {
+              "pipeline": "_github_pipeline",
+              "pipeline\\indicator": "_github_pipeline"
+            }
+          }
+        },
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "_github_pipeline",
+            "format": "regexp",
+            "regExp": "/^(?<Pipeline>(?<_github_repository>[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+) \\/ .+?) \\| (?<_github_route>actions\\/runs\\/|actions#)$/",
+            "replace": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "Pipeline": 0,
+              "Passed": 1,
+              "Total": 2,
+              "Failed": 3,
+              "Errors": 4,
+              "Skipped": 5,
+              "_github_pipeline": 6,
+              "_github_repository": 7,
+              "_github_route": 8,
+              "_github_run_id": 9
+            },
             "renameByName": {}
           }
         }
@@ -1531,7 +1734,7 @@
       "id": 18,
       "type": "timeseries",
       "title": "New code coverage",
-      "description": "Only reported when SonarCloud provides a new-code coverage value. No data is expected when there are no new coverable lines.",
+      "description": "Only reported when SonarCloud provides a new-code coverage value. No data is expected when there are no new coverable lines. Click a repository series to open its GitHub Actions history.",
       "gridPos": {
         "x": 0,
         "y": 55,
@@ -1594,7 +1797,14 @@
             "scaleDistribution": {
               "type": "linear"
             }
-          }
+          },
+          "links": [
+            {
+              "title": "Open repository Actions",
+              "url": "https://github.com/${__field.labels.repository}/actions",
+              "targetBlank": true
+            }
+          ]
         },
         "overrides": []
       },
@@ -1618,7 +1828,7 @@
       "id": 19,
       "type": "table",
       "title": "Latest SonarCloud quality metrics",
-      "description": "Last reported SonarCloud measures; debt converted from minutes into seconds for display.",
+      "description": "Last reported SonarCloud measures; debt converted from minutes into seconds for display. Click Pipeline to open the latest linkable run in the selected range, or the GitHub Actions history if no run ID is available. The link may refer to a different run than individual metric values.",
       "gridPos": {
         "x": 0,
         "y": 62,
@@ -1637,7 +1847,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_new_lines_to_cover{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"New lines\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_new_uncovered_lines{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Uncovered new lines\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_duplicated_lines_density{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Duplications\", \"repository\", \".*\") or\nlabel_replace(label_join((60 * max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_sqale_index{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Debt\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_sqale_rating{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Maintainability\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_reliability_rating{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Reliability\", \"repository\", \".*\")",
+          "expr": "label_join(((( label_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_new_lines_to_cover{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"New lines\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_new_uncovered_lines{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Uncovered new lines\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_duplicated_lines_density{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Duplications\", \"repository\", \".*\") or\nlabel_replace(label_join((60 * max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_sqale_index{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Debt\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_sqale_rating{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Maintainability\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_reliability_rating{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Reliability\", \"repository\", \".*\") ) or (label_replace((group by (repository, branch, builder, pipeline) (label_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_new_lines_to_cover{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"New lines\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_new_uncovered_lines{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Uncovered new lines\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_duplicated_lines_density{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Duplications\", \"repository\", \".*\") or\nlabel_replace(label_join((60 * max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_sqale_index{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Debt\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_sqale_rating{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Maintainability\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_reliability_rating{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Reliability\", \"repository\", \".*\"))) * on (repository, branch, builder) group_left() ((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0) or on (repository, branch, builder) (0 * group by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])))), \"indicator\", \"_github_run_id\", \"repository\", \".*\"))) * on (repository, branch, builder) group_left(github_route) (label_replace(group by (repository, branch, builder) ((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0)), \"github_route\", \"actions/runs/\", \"repository\", \".*\") or label_replace((group by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) unless on (repository, branch, builder) (max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0)), \"github_route\", \"actions#\", \"repository\", \".*\"))), \"pipeline\", \" | \", \"pipeline\", \"github_route\")",
           "legendFormat": "",
           "format": "table",
           "instant": true,
@@ -1676,17 +1886,23 @@
         "overrides": [
           {
             "matcher": {
-              "id": "byRegexp",
-              "options": "/^pipeline(?:\\\\indicator)?$/"
+              "id": "byName",
+              "options": "Pipeline"
             },
             "properties": [
               {
-                "id": "displayName",
-                "value": "Pipeline"
-              },
-              {
                 "id": "custom.width",
                 "value": 355
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open GitHub Actions (latest linkable run or history)",
+                    "url": "https://github.com/${__data.fields[\"_github_repository\"]}/${__data.fields[\"_github_route\"]}${__data.fields[\"_github_run_id\"]}",
+                    "targetBlank": true
+                  }
+                ]
               }
             ]
           },
@@ -1819,6 +2035,62 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_pipeline"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_repository"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_route"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_run_id"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
           }
         ]
       },
@@ -1852,6 +2124,38 @@
               "Debt": 4,
               "Maintainability": 5,
               "Reliability": 6
+            },
+            "renameByName": {
+              "pipeline": "_github_pipeline",
+              "pipeline\\indicator": "_github_pipeline"
+            }
+          }
+        },
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "_github_pipeline",
+            "format": "regexp",
+            "regExp": "/^(?<Pipeline>(?<_github_repository>[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+) \\/ .+?) \\| (?<_github_route>actions\\/runs\\/|actions#)$/",
+            "replace": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "Pipeline": 0,
+              "New lines": 1,
+              "Uncovered new lines": 2,
+              "Duplications": 3,
+              "Debt": 4,
+              "Maintainability": 5,
+              "Reliability": 6,
+              "_github_pipeline": 7,
+              "_github_repository": 8,
+              "_github_route": 9,
+              "_github_run_id": 10
             },
             "renameByName": {}
           }
@@ -2091,7 +2395,7 @@
       "id": 24,
       "type": "table",
       "title": "Sonar security & quality gate",
-      "description": "Selected time range; each repository / branch / builder is one pipeline. Latest available observations may originate from different runs if a check was not executed in the most recent run. Missing observations are never replaced with zero.",
+      "description": "Selected time range; each repository / branch / builder is one pipeline. Latest available observations may originate from different runs if a check was not executed in the most recent run. Missing observations are never replaced with zero. Click Pipeline to open the latest linkable run in the selected range, or the GitHub Actions history if no run ID is available. The link may refer to a different run than individual metric values.",
       "gridPos": {
         "x": 0,
         "y": 79,
@@ -2110,7 +2414,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_quality_gate_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Quality gate\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_security_rating{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Security rating\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_reliability_rating{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Reliability rating\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_sqale_rating{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Maintainability rating\", \"repository\", \".*\")",
+          "expr": "label_join(((( label_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_quality_gate_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Quality gate\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_security_rating{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Security rating\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_reliability_rating{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Reliability rating\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_sqale_rating{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Maintainability rating\", \"repository\", \".*\") ) or (label_replace((group by (repository, branch, builder, pipeline) (label_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_quality_gate_passed{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Quality gate\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_security_rating{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Security rating\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_reliability_rating{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Reliability rating\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder) (last_over_time(bruxless_ci_sonar_sqale_rating{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\"), \"indicator\", \"Maintainability rating\", \"repository\", \".*\"))) * on (repository, branch, builder) group_left() ((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0) or on (repository, branch, builder) (0 * group by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])))), \"indicator\", \"_github_run_id\", \"repository\", \".*\"))) * on (repository, branch, builder) group_left(github_route) (label_replace(group by (repository, branch, builder) ((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0)), \"github_route\", \"actions/runs/\", \"repository\", \".*\") or label_replace((group by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) unless on (repository, branch, builder) (max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0)), \"github_route\", \"actions#\", \"repository\", \".*\"))), \"pipeline\", \" | \", \"pipeline\", \"github_route\")",
           "legendFormat": "",
           "format": "table",
           "instant": true,
@@ -2149,17 +2453,23 @@
         "overrides": [
           {
             "matcher": {
-              "id": "byRegexp",
-              "options": "/^pipeline(?:\\\\indicator)?$/"
+              "id": "byName",
+              "options": "Pipeline"
             },
             "properties": [
               {
-                "id": "displayName",
-                "value": "Pipeline"
-              },
-              {
                 "id": "custom.width",
                 "value": 355
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open GitHub Actions (latest linkable run or history)",
+                    "url": "https://github.com/${__data.fields[\"_github_repository\"]}/${__data.fields[\"_github_route\"]}${__data.fields[\"_github_run_id\"]}",
+                    "targetBlank": true
+                  }
+                ]
               }
             ]
           },
@@ -2343,6 +2653,62 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_pipeline"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_repository"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_route"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_run_id"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
           }
         ]
       },
@@ -2375,6 +2741,36 @@
               "Reliability rating": 3,
               "Maintainability rating": 4
             },
+            "renameByName": {
+              "pipeline": "_github_pipeline",
+              "pipeline\\indicator": "_github_pipeline"
+            }
+          }
+        },
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "_github_pipeline",
+            "format": "regexp",
+            "regExp": "/^(?<Pipeline>(?<_github_repository>[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+) \\/ .+?) \\| (?<_github_route>actions\\/runs\\/|actions#)$/",
+            "replace": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "Pipeline": 0,
+              "Quality gate": 1,
+              "Security rating": 2,
+              "Reliability rating": 3,
+              "Maintainability rating": 4,
+              "_github_pipeline": 5,
+              "_github_repository": 6,
+              "_github_route": 7,
+              "_github_run_id": 8
+            },
             "renameByName": {}
           }
         }
@@ -2384,7 +2780,7 @@
       "id": 25,
       "type": "table",
       "title": "Latest Trivy findings by scan target",
-      "description": "Counts reflect the configured Trivy severity and ignore policy. Only scans that reported valid counts appear here; different scan targets may contain overlapping findings.",
+      "description": "Counts reflect the configured Trivy severity and ignore policy. Only scans that reported valid counts appear here; different scan targets may contain overlapping findings. Click Pipeline to open the latest linkable run in the selected range, or the GitHub Actions history if no run ID is available. The link may refer to a different run than individual metric values.",
       "gridPos": {
         "x": 0,
         "y": 87,
@@ -2403,7 +2799,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_join((max by (repository, branch, builder, target) (last_over_time(bruxless_ci_trivy_critical{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"target\"), \"indicator\", \"CRITICAL\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, target) (last_over_time(bruxless_ci_trivy_high{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"target\"), \"indicator\", \"HIGH\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, target) (last_over_time(bruxless_ci_trivy_medium{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"target\"), \"indicator\", \"MEDIUM\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, target) (last_over_time(bruxless_ci_trivy_low{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"target\"), \"indicator\", \"LOW\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, target) (last_over_time(bruxless_ci_trivy_unknown{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"target\"), \"indicator\", \"UNKNOWN\", \"repository\", \".*\")",
+          "expr": "label_join(((( label_replace(label_join((max by (repository, branch, builder, target) (last_over_time(bruxless_ci_trivy_critical{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"target\"), \"indicator\", \"CRITICAL\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, target) (last_over_time(bruxless_ci_trivy_high{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"target\"), \"indicator\", \"HIGH\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, target) (last_over_time(bruxless_ci_trivy_medium{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"target\"), \"indicator\", \"MEDIUM\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, target) (last_over_time(bruxless_ci_trivy_low{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"target\"), \"indicator\", \"LOW\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, target) (last_over_time(bruxless_ci_trivy_unknown{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"target\"), \"indicator\", \"UNKNOWN\", \"repository\", \".*\") ) or (label_replace((group by (repository, branch, builder, pipeline) (label_replace(label_join((max by (repository, branch, builder, target) (last_over_time(bruxless_ci_trivy_critical{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"target\"), \"indicator\", \"CRITICAL\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, target) (last_over_time(bruxless_ci_trivy_high{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"target\"), \"indicator\", \"HIGH\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, target) (last_over_time(bruxless_ci_trivy_medium{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"target\"), \"indicator\", \"MEDIUM\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, target) (last_over_time(bruxless_ci_trivy_low{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"target\"), \"indicator\", \"LOW\", \"repository\", \".*\") or\nlabel_replace(label_join((max by (repository, branch, builder, target) (last_over_time(bruxless_ci_trivy_unknown{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"target\"), \"indicator\", \"UNKNOWN\", \"repository\", \".*\"))) * on (repository, branch, builder) group_left() ((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0) or on (repository, branch, builder) (0 * group by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])))), \"indicator\", \"_github_run_id\", \"repository\", \".*\"))) * on (repository, branch, builder) group_left(github_route) (label_replace(group by (repository, branch, builder) ((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0)), \"github_route\", \"actions/runs/\", \"repository\", \".*\") or label_replace((group by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) unless on (repository, branch, builder) (max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0)), \"github_route\", \"actions#\", \"repository\", \".*\"))), \"pipeline\", \" | \", \"pipeline\", \"github_route\")",
           "legendFormat": "",
           "format": "table",
           "instant": true,
@@ -2442,17 +2838,23 @@
         "overrides": [
           {
             "matcher": {
-              "id": "byRegexp",
-              "options": "/^pipeline(?:\\\\indicator)?$/"
+              "id": "byName",
+              "options": "Pipeline"
             },
             "properties": [
               {
-                "id": "displayName",
-                "value": "Pipeline / scan target"
-              },
-              {
                 "id": "custom.width",
                 "value": 355
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open GitHub Actions (latest linkable run or history)",
+                    "url": "https://github.com/${__data.fields[\"_github_repository\"]}/${__data.fields[\"_github_route\"]}${__data.fields[\"_github_run_id\"]}",
+                    "targetBlank": true
+                  }
+                ]
               }
             ]
           },
@@ -2563,6 +2965,62 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_pipeline"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_repository"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_route"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_run_id"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
           }
         ]
       },
@@ -2596,6 +3054,37 @@
               "LOW": 4,
               "UNKNOWN": 5
             },
+            "renameByName": {
+              "pipeline": "_github_pipeline",
+              "pipeline\\indicator": "_github_pipeline"
+            }
+          }
+        },
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "_github_pipeline",
+            "format": "regexp",
+            "regExp": "/^(?<Pipeline>(?<_github_repository>[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+) \\/ .+?) \\| (?<_github_route>actions\\/runs\\/|actions#)$/",
+            "replace": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "Pipeline": 0,
+              "CRITICAL": 1,
+              "HIGH": 2,
+              "MEDIUM": 3,
+              "LOW": 4,
+              "UNKNOWN": 5,
+              "_github_pipeline": 6,
+              "_github_repository": 7,
+              "_github_route": 8,
+              "_github_run_id": 9
+            },
             "renameByName": {}
           }
         }
@@ -2618,7 +3107,7 @@
       "id": 27,
       "type": "timeseries",
       "title": "Build elapsed time history",
-      "description": "Observed elapsed time from first job start to performance snapshot during Finalize.",
+      "description": "Observed elapsed time from first job start to performance snapshot during Finalize. Click a repository series to open its GitHub Actions history.",
       "gridPos": {
         "x": 0,
         "y": 104,
@@ -2680,7 +3169,14 @@
             "scaleDistribution": {
               "type": "linear"
             }
-          }
+          },
+          "links": [
+            {
+              "title": "Open repository Actions",
+              "url": "https://github.com/${__field.labels.repository}/actions",
+              "targetBlank": true
+            }
+          ]
         },
         "overrides": []
       },
@@ -2704,7 +3200,7 @@
       "id": 28,
       "type": "bargauge",
       "title": "Latest elapsed time",
-      "description": "Latest reported elapsed seconds per pipeline; no assumption about acceptable duration.",
+      "description": "Latest reported elapsed seconds per pipeline; no assumption about acceptable duration. Click a repository series to open its GitHub Actions history.",
       "gridPos": {
         "x": 12,
         "y": 104,
@@ -2749,7 +3245,14 @@
             ]
           },
           "mappings": [],
-          "min": 0
+          "min": 0,
+          "links": [
+            {
+              "title": "Open repository Actions",
+              "url": "https://github.com/${__field.labels.repository}/actions",
+              "targetBlank": true
+            }
+          ]
         },
         "overrides": []
       },
@@ -2775,7 +3278,7 @@
       "id": 29,
       "type": "timeseries",
       "title": "Cumulative job time history",
-      "description": "Sum of observed job durations, including concurrent jobs and a partial Finalize snapshot. Not billed runner minutes.",
+      "description": "Sum of observed job durations, including concurrent jobs and a partial Finalize snapshot. Not billed runner minutes. Click a repository series to open its GitHub Actions history.",
       "gridPos": {
         "x": 0,
         "y": 112,
@@ -2837,7 +3340,14 @@
             "scaleDistribution": {
               "type": "linear"
             }
-          }
+          },
+          "links": [
+            {
+              "title": "Open repository Actions",
+              "url": "https://github.com/${__field.labels.repository}/actions",
+              "targetBlank": true
+            }
+          ]
         },
         "overrides": []
       },
@@ -2932,7 +3442,7 @@
       "id": 31,
       "type": "table",
       "title": "Latest job outcomes (workflow IDs)",
-      "description": "Status by reusable workflow job ID. A finalizer outcome is present only when explicitly reported; the status is from the last available sample.",
+      "description": "Status by reusable workflow job ID. A finalizer outcome is present only when explicitly reported; the status is from the last available sample. Click Pipeline to open the latest linkable run in the selected range, or the GitHub Actions history if no run ID is available. The link may refer to a different run than individual metric values.",
       "gridPos": {
         "x": 0,
         "y": 120,
@@ -2951,7 +3461,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_join(((max by (repository, branch, builder, job) (last_over_time(bruxless_ci_job_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) - max by (repository, branch, builder, job) (last_over_time(bruxless_ci_job_cancelled{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) - 2 * max by (repository, branch, builder, job) (last_over_time(bruxless_ci_job_skipped{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"job\"), \"indicator\", \"Status\", \"repository\", \".*\")",
+          "expr": "label_join(((( label_replace(label_join(((max by (repository, branch, builder, job) (last_over_time(bruxless_ci_job_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) - max by (repository, branch, builder, job) (last_over_time(bruxless_ci_job_cancelled{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) - 2 * max by (repository, branch, builder, job) (last_over_time(bruxless_ci_job_skipped{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"job\"), \"indicator\", \"Status\", \"repository\", \".*\") ) or (label_replace((group by (repository, branch, builder, pipeline) (label_replace(label_join(((max by (repository, branch, builder, job) (last_over_time(bruxless_ci_job_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) - max by (repository, branch, builder, job) (last_over_time(bruxless_ci_job_cancelled{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) - 2 * max by (repository, branch, builder, job) (last_over_time(bruxless_ci_job_skipped{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"job\"), \"indicator\", \"Status\", \"repository\", \".*\"))) * on (repository, branch, builder) group_left() ((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0) or on (repository, branch, builder) (0 * group by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])))), \"indicator\", \"_github_run_id\", \"repository\", \".*\"))) * on (repository, branch, builder) group_left(github_route) (label_replace(group by (repository, branch, builder) ((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0)), \"github_route\", \"actions/runs/\", \"repository\", \".*\") or label_replace((group by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) unless on (repository, branch, builder) (max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0)), \"github_route\", \"actions#\", \"repository\", \".*\"))), \"pipeline\", \" | \", \"pipeline\", \"github_route\")",
           "legendFormat": "",
           "format": "table",
           "instant": true,
@@ -2990,17 +3500,23 @@
         "overrides": [
           {
             "matcher": {
-              "id": "byRegexp",
-              "options": "/^pipeline(?:\\\\indicator)?$/"
+              "id": "byName",
+              "options": "Pipeline"
             },
             "properties": [
               {
-                "id": "displayName",
-                "value": "Pipeline"
-              },
-              {
                 "id": "custom.width",
                 "value": 355
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open GitHub Actions (latest linkable run or history)",
+                    "url": "https://github.com/${__data.fields[\"_github_repository\"]}/${__data.fields[\"_github_route\"]}${__data.fields[\"_github_run_id\"]}",
+                    "targetBlank": true
+                  }
+                ]
               }
             ]
           },
@@ -3047,6 +3563,62 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_pipeline"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_repository"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_route"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_run_id"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
           }
         ]
       },
@@ -3076,6 +3648,33 @@
               "pipeline": 0,
               "Status": 1
             },
+            "renameByName": {
+              "pipeline": "_github_pipeline",
+              "pipeline\\indicator": "_github_pipeline"
+            }
+          }
+        },
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "_github_pipeline",
+            "format": "regexp",
+            "regExp": "/^(?<Pipeline>(?<_github_repository>[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+) \\/ .+?) \\| (?<_github_route>actions\\/runs\\/|actions#)$/",
+            "replace": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "Pipeline": 0,
+              "Status": 1,
+              "_github_pipeline": 2,
+              "_github_repository": 3,
+              "_github_route": 4,
+              "_github_run_id": 5
+            },
             "renameByName": {}
           }
         }
@@ -3085,7 +3684,7 @@
       "id": 32,
       "type": "table",
       "title": "Latest completed job durations (GitHub display names)",
-      "description": "Durations use GitHub job display names and omit incomplete or skipped jobs; they cannot be directly joined with workflow job IDs.",
+      "description": "Durations use GitHub job display names and omit incomplete or skipped jobs; they cannot be directly joined with workflow job IDs. Click Pipeline to open the latest linkable run in the selected range, or the GitHub Actions history if no run ID is available. The link may refer to a different run than individual metric values.",
       "gridPos": {
         "x": 12,
         "y": 120,
@@ -3104,7 +3703,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "label_replace(label_join((max by (repository, branch, builder, job) (last_over_time(bruxless_ci_job_duration_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"job\"), \"indicator\", \"Duration\", \"repository\", \".*\")",
+          "expr": "label_join(((( label_replace(label_join((max by (repository, branch, builder, job) (last_over_time(bruxless_ci_job_duration_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"job\"), \"indicator\", \"Duration\", \"repository\", \".*\") ) or (label_replace((group by (repository, branch, builder, pipeline) (label_replace(label_join((max by (repository, branch, builder, job) (last_over_time(bruxless_ci_job_duration_seconds{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range]))), \"pipeline\", \" / \", \"repository\", \"branch\", \"builder\", \"job\"), \"indicator\", \"Duration\", \"repository\", \".*\"))) * on (repository, branch, builder) group_left() ((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0) or on (repository, branch, builder) (0 * group by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])))), \"indicator\", \"_github_run_id\", \"repository\", \".*\"))) * on (repository, branch, builder) group_left(github_route) (label_replace(group by (repository, branch, builder) ((max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0)), \"github_route\", \"actions/runs/\", \"repository\", \".*\") or label_replace((group by (repository, branch, builder) (last_over_time(bruxless_ci_build_success{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) unless on (repository, branch, builder) (max by (repository, branch, builder) (last_over_time(bruxless_ci_build_run_id{repository=~\"${repository:regex}\",branch=~\"${branch:regex}\",builder=~\"${builder:regex}\"}[$__range])) > 0)), \"github_route\", \"actions#\", \"repository\", \".*\"))), \"pipeline\", \" | \", \"pipeline\", \"github_route\")",
           "legendFormat": "",
           "format": "table",
           "instant": true,
@@ -3143,17 +3742,23 @@
         "overrides": [
           {
             "matcher": {
-              "id": "byRegexp",
-              "options": "/^pipeline(?:\\\\indicator)?$/"
+              "id": "byName",
+              "options": "Pipeline"
             },
             "properties": [
               {
-                "id": "displayName",
-                "value": "Pipeline"
-              },
-              {
                 "id": "custom.width",
                 "value": 355
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open GitHub Actions (latest linkable run or history)",
+                    "url": "https://github.com/${__data.fields[\"_github_repository\"]}/${__data.fields[\"_github_route\"]}${__data.fields[\"_github_run_id\"]}",
+                    "targetBlank": true
+                  }
+                ]
               }
             ]
           },
@@ -3166,6 +3771,62 @@
               {
                 "id": "unit",
                 "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_pipeline"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_repository"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_route"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_github_run_id"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              },
+              {
+                "id": "unit",
+                "value": "none"
               },
               {
                 "id": "decimals",
@@ -3200,6 +3861,33 @@
               "pipeline\\indicator": 0,
               "pipeline": 0,
               "Duration": 1
+            },
+            "renameByName": {
+              "pipeline": "_github_pipeline",
+              "pipeline\\indicator": "_github_pipeline"
+            }
+          }
+        },
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "_github_pipeline",
+            "format": "regexp",
+            "regExp": "/^(?<Pipeline>(?<_github_repository>[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+) \\/ .+?) \\| (?<_github_route>actions\\/runs\\/|actions#)$/",
+            "replace": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "Pipeline": 0,
+              "Duration": 1,
+              "_github_pipeline": 2,
+              "_github_repository": 3,
+              "_github_route": 4,
+              "_github_run_id": 5
             },
             "renameByName": {}
           }
@@ -3314,6 +4002,6 @@
   "timezone": "browser",
   "title": "Bruxless — CI/CD Overview",
   "uid": "bruxless-ci-overview",
-  "version": 1,
+  "version": 3,
   "weekStart": "monday"
 }

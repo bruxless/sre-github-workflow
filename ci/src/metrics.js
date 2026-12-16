@@ -21,8 +21,11 @@ export function collectMetrics(env, jobs, config, performance) {
     const jobResults = Object.entries(jobs).map(([name, job]) => [name, job.result]);
     if (env.CI_FINALIZE_STATUS === 'failure') jobResults.push(['finalize', 'failure']);
     const status = overallStatus(jobResults, env.CI_CANCELLED === 'true' || env.CI_FINALIZE_STATUS === 'cancelled');
+    // Run IDs are values, not labels. Reject unsafe integers to avoid rounded links.
+    const runId = /^\d+$/.test(env.GITHUB_RUN_ID || '') ? Number(env.GITHUB_RUN_ID) : NaN;
     add('build', {}, {
         success: Number(status === 'success'), failure: Number(status === 'failure'), cancelled: Number(status === 'cancelled'),
+        run_id: Number.isSafeInteger(runId) && runId > 0 ? runId : undefined,
         run_number: Number(env.GITHUB_RUN_NUMBER || NaN), run_attempt: Number(env.GITHUB_RUN_ATTEMPT || NaN),
         elapsed_seconds: performance?.elapsedSeconds, observed_job_seconds: performance?.observedJobSeconds
     });

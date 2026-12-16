@@ -8,7 +8,7 @@ const jobs = {
     'maven-build': { result: 'success', outputs: { test_metrics: JSON.stringify({ unit: { reports: 1, total: 42, passed: 41, skipped: 1, errors: 0, failed: 0 }, integration: { reports: 0, total: 0 } }) } },
     'maven-quality': { result: 'success', outputs: { sonar_metrics: JSON.stringify({ coverage: 83.5, new_lines_to_cover: 0, qualityGate: 'OK' }) } }
 };
-const env = { RESULTS: JSON.stringify(jobs), GITHUB_REF_TYPE: 'branch', GITHUB_REF_NAME: 'develop', GITHUB_REPOSITORY: 'bruxless/test', GITHUB_RUN_NUMBER: '42', GITHUB_RUN_ATTEMPT: '1', INFLUXDB_URL: 'https://metrics.example.com/api/v1/push/influx/write', INFLUXDB_INSTANCE_ID: '123', INFLUXDB_TOKEN: 'test-secret' };
+const env = { RESULTS: JSON.stringify(jobs), GITHUB_REF_TYPE: 'branch', GITHUB_REF_NAME: 'develop', GITHUB_REPOSITORY: 'bruxless/test', GITHUB_RUN_ID: '49884455168', GITHUB_RUN_NUMBER: '42', GITHUB_RUN_ATTEMPT: '1', INFLUXDB_URL: 'https://metrics.example.com/api/v1/push/influx/write', INFLUXDB_INSTANCE_ID: '123', INFLUXDB_TOKEN: 'test-secret' };
 
 it('writes low-cardinality numeric metrics, ignoring missing reports and coverage', () => {
     const body = collectMetrics(env, jobs, config);
@@ -50,4 +50,15 @@ it('does not expose credentials or fail the CI on export errors', async () => {
     assert.throws(() => writeEndpoint('http://metrics.example.com'));
     assert.throws(() => writeEndpoint('https://metrics.example.com/api?token=secret'));
     assert.equal(writeEndpoint('https://metrics.example.com/api/prom/push'), env.INFLUXDB_URL);
+});
+
+
+it('emits the exact GitHub run ID as a numeric field, never as a label', () => {
+    const body = collectMetrics(env, jobs, config);
+    assert.match(body, / run_id=49884455168|,run_id=49884455168/);
+    const tags = body.split('\n')[0].split(' ')[0];
+    assert.doesNotMatch(tags, /run_id|49884455168/);
+    for (const id of ['', '0', '-1', '123.5', 'not-an-id', '9007199254740993']) {
+        assert.doesNotMatch(collectMetrics({ ...env, GITHUB_RUN_ID: id }, jobs, config), /run_id=/);
+    }
 });

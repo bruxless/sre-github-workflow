@@ -6,7 +6,7 @@ import { collectMetrics } from '../../ci/src/metrics.js';
 const dashboard = JSON.parse(readFileSync(new URL('../../grafana/bruxless-ci-overview.json', import.meta.url), 'utf8'));
 
 it('references only metrics emitted by the CI exporter', () => {
-    const env = { GITHUB_REPOSITORY: 'bruxless/example', GITHUB_REF_NAME: 'develop', GITHUB_RUN_NUMBER: '42', GITHUB_RUN_ATTEMPT: '1' };
+    const env = { GITHUB_REPOSITORY: 'bruxless/example', GITHUB_REF_NAME: 'develop', GITHUB_RUN_ID: '49884455168', GITHUB_RUN_NUMBER: '42', GITHUB_RUN_ATTEMPT: '1' };
     const tests = { reports: 1, total: 3, passed: 1, failed: 1, errors: 0, skipped: 1 };
     const sonar = { coverage: 80, new_coverage: 90, new_lines_to_cover: 10, new_uncovered_lines: 1, security_rating: 1, reliability_rating: 1, sqale_rating: 1, sqale_index: 42, duplicated_lines_density: 2, qualityGate: 'OK' };
     const scan = { targets: 1, errors: 0, counts: { UNKNOWN: 0, LOW: 0, MEDIUM: 0, HIGH: 0, CRITICAL: 0 } };
@@ -41,4 +41,44 @@ it('uses unique panel IDs, valid grid bounds and portable Prometheus mapping', (
     }
     assert.ok(dashboard.__inputs.some(input => input.name === 'DS_PROMETHEUS' && input.pluginId === 'prometheus'));
     assert.deepEqual(dashboard.templating.list.map(variable => variable.name), ['branch', 'builder', 'repository']);
+});
+
+
+it('links all Pipeline columns to the exact run or repository history', () => {
+    const tables = dashboard.panels.filter(panel => panel.transformations?.some(t => t.id === 'groupingToMatrix'));
+    assert.equal(tables.length, 7);
+    assert.ok(!dashboard.panels.some(panel => panel.title === 'Latest linkable GitHub runs'));
+    for (const panel of tables) {
+        const expression = panel.targets[0].expr;
+        assert.match(expression, /bruxless_ci_build_run_id/);
+        assert.match(expression, /"actions\/runs\/"/);
+        assert.match(expression, /"actions#"/);
+        assert.match(expression, /"_github_run_id"/);
+        const overrides = panel.fieldConfig.overrides;
+        const pipeline = overrides.find(override => override.matcher.options === 'Pipeline');
+        const link = pipeline.properties.find(property => property.id === 'links').value[0];
+        assert.equal(link.targetBlank, true);
+        const extract = panel.transformations.find(t => t.id === 'extractFields');
+        assert.equal(extract.options.source, '_github_pipeline');
+        const regex = new RegExp(extract.options.regExp.slice(1, -1));
+        for (const [route, runId, expected] of [
+            ['actions/runs/', 49884455168, 'https://github.com/bruxless/example/actions/runs/49884455168'],
+            ['actions#', 0, 'https://github.com/bruxless/example/actions#0']
+        ]) {
+            for (const name of ['bruxless/example / develop / maven', 'bruxless/example / develop / maven / CI / Build 🧪']) {
+                const fields = regex.exec(name + ' | ' + route).groups;
+                assert.equal(fields.Pipeline, name);
+                fields._github_run_id = runId;
+                const actual = link.url.replace(/\$\{__data\.fields\["([^"]+)"\]\}/g, (_, field) => fields[field]);
+                assert.equal(actual, expected);
+            }
+        }
+        for (const name of ['_github_pipeline', '_github_repository', '_github_route', '_github_run_id']) {
+            const field = overrides.find(override => override.matcher.options === name);
+            assert.equal(field.properties.find(property => property.id === 'custom.hidden').value, true);
+        }
+    }
+    for (const other of dashboard.panels.filter(p => ['Coverage history', 'Latest coverage', 'Build elapsed time history', 'Latest elapsed time'].includes(p.title))) {
+        assert.ok(other.fieldConfig.defaults.links.some(link => link.url.includes('${__field.labels.repository}')));
+    }
 });

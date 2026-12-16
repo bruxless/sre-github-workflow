@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Export the GitHub run ID as a low-cardinality numeric metric and add direct run links plus repository Actions links to the Grafana dashboard.
+
 - Include the importable Bruxless CI/CD Grafana dashboard and documentation, with regression checks against the metrics exporter.
 
 - Accept optional InfluxDB inputs and token in Maven/NPM CI callers; export numeric metrics in Finalize without affecting CI success.

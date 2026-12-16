@@ -34,6 +34,10 @@ The exporter is disabled by default, matches branch names exactly, and accepts a
 
 Repository and builder filters are discovered from observed build metrics. Newly onboarded repositories appear after a successful metrics export in the chosen time range.
 
+## GitHub Actions links
+
+The **Pipeline** column is clickable in all seven matrix tables. It opens the latest linkable GitHub Actions run in the selected time range; when no numeric run ID is available, it opens the repository Actions history instead. Run IDs are exported as numeric values, not labels, adding only one stored series per pipeline. No historical IDs are fabricated. The hidden table fields are derived at query time and do not increase stored series cardinality. Reruns share the same run ID. Individual metrics may originate from different runs, and the latest linkable run may be older than a more recent status exported without an ID. Coverage and duration charts also link to repository Actions history. Private GitHub access remains required; no API token is stored in the dashboard. The Pipeline links use Grafana's RegExp Extract fields transformation (Grafana 11.5 or later).
+
 ## Metric interpretation
 
 | Section | Contents |
