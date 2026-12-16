@@ -1,6 +1,7 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { publicationMetrics, renderPublication } from './publication.js';
 import { buildSlackMessage, jobLabel } from './slack.js';
 
 /** Compute the overall result, ignoring optional skipped jobs. */
@@ -96,6 +97,12 @@ export async function finalize(env, {
         await writeSummary(`## ${icons[status]} CI result: ${status}\n\n${overview.join('\n')}\n\n| Job | Result |\n| --- | --- |\n${lines.join('\n')}\n\n${failedJobs.length ? `Failed jobs: ${failedJobs.join(', ')}. See their step logs and job summaries for details.\n` : ''}`);
     } catch (error) {
         recordFailure(error);
+    }
+
+    try {
+        await writeSummary(renderPublication(publicationMetrics(jobs.publish, env)));
+    } catch (error) {
+        warn(`Publication reporting unavailable: ${error.message}`);
     }
 
     const message = {

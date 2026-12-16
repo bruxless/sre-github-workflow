@@ -192,3 +192,9 @@ npm test --prefix test
 ```
 
 Commit both lockfiles; then remove the transitional install fallbacks. Run `bash test/lint-workflows.sh` with actionlint and ShellCheck installed. The linter normalizes the GitHub `$/` references only in a disposable copy because actionlint does not yet accept that notation. The legacy QA workflow remains out of scope.
+
+### Pipeline performance
+
+The Finalize job queries the current run attempt's jobs using the existing GitHub token (`actions: read` or greater). It reports elapsed time since the first observed non-skipped job started, cumulative observed job time, per-job status/duration and the ten slowest completed steps. Missing timestamps are shown as unavailable. Finalize and other unfinished jobs are partial; this is neither total queue time nor billing data. API or reporting errors are non-blocking. Reruns only show the jobs returned for the requested attempt, not a reconstruction of previous attempts.
+
+See [CI versioning](versioning.md) for the release promotion procedure.

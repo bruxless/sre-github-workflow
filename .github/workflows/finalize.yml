@@ -53,6 +53,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node "$CI_RUNTIME/src/badges.js"
 
+      - name: ⏱️ Pipeline performance
+        if: ${{ always() }}
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node "$CI_RUNTIME/src/performance.js"
+
       # Clean up and write the summary before sending the final Slack notification.
       - name: 💬 Finalize & notify Slack
         if: ${{ always() }}

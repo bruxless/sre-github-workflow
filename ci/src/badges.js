@@ -1,6 +1,7 @@
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { publicationMetrics } from './publication.js';
 import { overallStatus } from './finalize.js';
 import { annotation, clean } from './reporting.js';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -109,6 +110,7 @@ export function collectBadges(env, release = null) {
         runNumber: Number(env.GITHUB_RUN_NUMBER), runAttempt: Number(env.GITHUB_RUN_ATTEMPT),
         runUrl: `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}`,
         generatedAt: new Date().toISOString(), status, tests, sonar, scans, badges,
+        publication: publicationMetrics(jobs.publish, env),
         scanPolicy: security.trivy
     };
 }

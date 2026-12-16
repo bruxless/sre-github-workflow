@@ -1,0 +1,11 @@
+# Changelog
+
+## 2.0.0
+
+Initial documented V2 release baseline (not yet tagged by this archive).
+
+- Independent Maven/NPM, Docker, Helm, publication and finalization jobs.
+- Private CI badges, compact Slack reporting, and test/quality/security metrics.
+- Current-attempt job and step timing summary.
+- Registry publication digests in the CI summary and private metrics snapshot.
+- Regression checks for reporting, Python test collection and release tooling.

@@ -434,6 +434,7 @@ const commands = {
         if (!existsSync(publicationFile)) return;
         const record = readPublication();
         const subjects = [...record.images, ...record.charts];
+        if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `publication_metrics=${JSON.stringify(record)}\n`);
         const lines = subjects.map(item => `${item.digest.slice(7)}  ${item.repository}`);
         // Also bind the publication record (including SBOM hashes) to the attestation.
         lines.push(`${sha256(publicationFile)}  publication.json`);

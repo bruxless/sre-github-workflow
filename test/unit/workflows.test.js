@@ -180,3 +180,34 @@ describe('Workflow validation', () => {
         }
     });
 });
+
+// Exercise the actual publication condition for both builders with a small
+// context matching the expressions used in these workflows. This is not a
+// replacement for GitHub's expression engine or live workflow testing.
+describe('Publication gate regression scenarios', () => {
+    for (const [file, workflow] of ciEntryPoints) {
+        it(`${file}: permits only successful required jobs and explicitly disabled distribution jobs`, async () => {
+            const { runInNewContext } = await import('node:vm');
+            const builder = workflow.jobs.initialize.with.builder;
+            const expression = workflow.jobs.publish.if.trim().replace(/^\$\{\{\s*/, '').replace(/\s*\}\}$/, '');
+            const required = ['initialize', `${builder}-build`, `${builder}-quality`, 'docker-build', 'docker-quality', 'helm-build', 'helm-quality'];
+            const evaluate = (overrides = {}, flags = {}, cancelled = false) => {
+                const needs = Object.fromEntries(required.map(name => [name, { result: overrides[name] || 'success' }]));
+                // The GitHub expression uses dashed identifiers after needs.
+                const code = expression.replace(/needs\.([a-z]+-[a-z]+)/g, "needs['$1']");
+                needs.initialize.outputs = { docker_enabled: 'true', helm_enabled: 'true', publish_enabled: 'true', ...flags };
+                return runInNewContext(code, { needs, cancelled: () => cancelled }, { timeout: 100 });
+            };
+            expect(evaluate()).toBe(true);
+            for (const name of required) {
+                expect(evaluate({ [name]: 'failure' })).toBe(false);
+                expect(evaluate({ [name]: 'cancelled' })).toBe(false);
+                expect(evaluate({ [name]: 'skipped' })).toBe(false);
+            }
+            expect(evaluate({ 'docker-build': 'skipped', 'docker-quality': 'skipped' }, { docker_enabled: 'false' })).toBe(true);
+            expect(evaluate({ 'helm-build': 'skipped', 'helm-quality': 'skipped' }, { helm_enabled: 'false' })).toBe(true);
+            expect(evaluate({}, { publish_enabled: 'false' })).toBe(false);
+            expect(evaluate({}, {}, true)).toBe(false);
+        });
+    }
+});

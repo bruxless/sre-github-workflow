@@ -30,6 +30,9 @@ on:
       registry_published:
         description: "Registry artifacts were requested and the publication job succeeded"
         value: ${{ jobs.run.outputs.registry_published }}
+      publication_metrics:
+        description: "Confirmed registry pushes from this attempt"
+        value: ${{ jobs.run.outputs.publication_metrics }}
     secrets:
       AWS_ACCESS_KEY_ID:
         required: false
@@ -41,6 +44,7 @@ jobs:
     runs-on: ${{ fromJSON(inputs.config).runners.publish }}
     outputs:
       registry_published: ${{ steps.registry.outputs.docker == 'true' || steps.registry.outputs.helm == 'true' }}
+      publication_metrics: ${{ steps.provenance.outputs.publication_metrics }}
     env:
       CI_CONFIG: ${{ inputs.config }}
       PROJECT_VERSION: ${{ inputs.project_version }}
@@ -171,6 +175,7 @@ jobs:
         run: |
           node "$CI_RUNTIME/src/runtime.js" publish-helm
       - name: 📋 Generate publication provenance record
+        id: provenance
         if: ${{ always() && (steps.registry.outputs.docker == 'true' || steps.registry.outputs.helm == 'true') }}
         shell: bash
         run: node "$CI_RUNTIME/src/runtime.js" publication-checksums

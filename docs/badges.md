@@ -80,3 +80,7 @@ Finalize reads a local, run-specific snapshot of the badge metrics before publis
 ## Validation and rollout
 
 Start with WebConsole on `develop`, verify the badge branch, inspect `metrics.json` and confirm authenticated README rendering. Then validate a Maven project, a failed test or scan, and the independent `main` directory. The cross-repository dashboard is intentionally deferred. The JSON snapshot provides its input without needing to redesign the pipeline.
+
+### Publication traceability
+
+`metrics.json` includes a `publication` object containing confirmed Docker and Helm registry references and digests, including existing SBOM associations and signature status where present. It is populated from the publication job output, validated against the repository, commit, version, run ID and attempt. `unknown` means no valid record was received; `not run` means the publication job was skipped (including blocked builds); `possibly partial` means some confirmed pushes may exist despite a failed/cancelled publication. The detailed `release-publication` report remains authoritative. No registry query is performed in Finalize and no additional credentials are required.

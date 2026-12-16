@@ -222,3 +222,10 @@ Release summaries distinguish a dry run from confirmed remote pushes.
 ## Integrity and workflow validation
 
 Transfers now include SHA-256 manifests checked before use. Publication records link actual registry digests to the verified image IDs and SBOM hashes. Optional KMS signing and GitHub attestations are documented in [Operations](docs/operations.md#integrity-provenance-and-optional-signing); ordinary deployments do not change. Superseded runs are cancelled only on non-publishing branches. The framework test workflow includes actionlint and ShellCheck. A separate disposable validation repository is provided for end-to-end testing. Runtime/test lockfile generation remains necessary: npm registry access was unavailable while preparing this revision. Install steps use `npm ci` automatically once the lockfiles are committed.
+
+## CI performance, publication traceability and versioning
+
+- Finalize includes current-attempt job durations and the ten slowest completed steps. The snapshot is partial while Finalize is running, and is not a billing report.
+- Confirmed registry digests are shown in the final summary and the private badge `metrics.json` publication object. The existing `release-publication` artifact remains the detailed provenance record. Missing or stale records are marked unknown; partial pushes are not rolled back.
+- Central CI validation includes Python collector regression tests and an isolated local Git release test in addition to the existing Vitest and workflow checks.
+- See [CI versioning and promotion](docs/versioning.md) for the version baseline and dry-run release script. No release or remote reference is changed by installing this archive.

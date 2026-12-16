@@ -27,4 +27,4 @@ CONFIG
   actionlint -color -pyflakes='' -shellcheck=shellcheck .github/workflows/*.yml
 )
 # Check maintained standalone scripts as well (including this script).
-find "$root/ci" "$root/test" -name '*.sh' -type f -not -path '*/node_modules/*' -print0 | xargs -0 -r shellcheck --severity=warning
+find "$root/ci" "$root/test" "$root/scripts" -name '*.sh' -type f -not -path '*/node_modules/*' -print0 | xargs -0 -r shellcheck --severity=warning

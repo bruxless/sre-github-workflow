@@ -1,9 +1,9 @@
 name: CI tests
 on:
   push:
-    paths: ['ci/**', 'test/**', '.github/workflows/**', 'examples/**']
+    paths: ['ci/**', 'test/**', '.github/workflows/**', 'examples/**', 'scripts/**', 'VERSION', 'CHANGELOG.md']
   pull_request:
-    paths: ['ci/**', 'test/**', '.github/workflows/**', 'examples/**']
+    paths: ['ci/**', 'test/**', '.github/workflows/**', 'examples/**', 'scripts/**', 'VERSION', 'CHANGELOG.md']
 permissions:
   contents: read
 jobs:
@@ -60,6 +60,10 @@ jobs:
         run: |
           while IFS= read -r -d '' script; do
             bash -n "$script"
-          done < <(find ../ci -name '*.sh' -print0)
+          done < <(find ../ci ../scripts -name '*.sh' -print0)
       - name: 🧪 Run unit and workflow validation tests
         run: npm test
+      - name: 🧪 Run Python collector regression tests
+        run: python3 -m unittest discover -s . -p "*_test.py"
+      - name: 🧪 Verify CI release tooling
+        run: bash release-ci-test.sh
