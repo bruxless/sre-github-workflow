@@ -22,6 +22,8 @@ The project owns its caller workflows, CI configuration, POM or npm scripts, Doc
 | `aws_region` | string | false | — |
 | `ecr_url` | string | false | — |
 | `cosign_kms_key` | string | false | — |
+| `influxdb_url` | string | false | — |
+| `influxdb_instance_id` | string | false | — |
 
 | Secret | Required |
 | --- | --- |
@@ -29,6 +31,7 @@ The project owns its caller workflows, CI configuration, POM or npm scripts, Doc
 | `SONAR_TOKEN` | false |
 | `AWS_ACCESS_KEY_ID` | false |
 | `AWS_SECRET_ACCESS_KEY` | false |
+| `INFLUXDB_TOKEN` | false |
 
 ### npm caller: `js-web-ci-default.yml`
 
@@ -44,6 +47,8 @@ The project owns its caller workflows, CI configuration, POM or npm scripts, Doc
 | `aws_region` | string | false | — |
 | `ecr_url` | string | false | — |
 | `cosign_kms_key` | string | false | — |
+| `influxdb_url` | string | false | — |
+| `influxdb_instance_id` | string | false | — |
 
 | Secret | Required |
 | --- | --- |
@@ -51,6 +56,7 @@ The project owns its caller workflows, CI configuration, POM or npm scripts, Doc
 | `SONAR_TOKEN` | false |
 | `AWS_ACCESS_KEY_ID` | false |
 | `AWS_SECRET_ACCESS_KEY` | false |
+| `INFLUXDB_TOKEN` | false |
 
 `project_name` is a caller interface field; the effective artifact metadata comes from the actual POM or package.json, not this label. Only the Slack token is required by the caller interface. Sonar and AWS parameters/secrets are checked when the relevant operation is requested. Nested workflows receive only the secrets they need. The caller grants `contents: write` and `actions: write`; jobs restrict these where applicable. Do not put credentials in the YAML configuration.
 
@@ -71,6 +77,13 @@ Common defaults → selected builder defaults → project overrides → per-item
 ```yaml
 # Common CI defaults. Builder-specific toolchains are loaded separately.
 version: 1
+badges:
+  enabled: false
+metrics:
+  influxdb:
+    enabled: false
+    branches: [main, develop]
+    timeout: 5s
 runners:
   default: ubuntu-26.04
   docker_build: null
@@ -558,6 +571,10 @@ Document the reason, tracking issue and expiration for each exception. Trivy its
 # Track removal in the project issue tracker.
 CVE-2026-102554 exp:2027-01-01
 ```
+
+## Optional Grafana Cloud metrics
+
+`metrics.influxdb.enabled` defaults to `false`; `metrics.influxdb.branches` defaults to `[main, develop]` (exact branch names), and `metrics.influxdb.timeout` defaults to `5s` (1–30 seconds). Pass the optional `influxdb_url`, `influxdb_instance_id` and `INFLUXDB_TOKEN` through the caller. See [Grafana Cloud dashboard](grafana.md) for configuration, metrics and import instructions.
 
 ## Optional private badges
 

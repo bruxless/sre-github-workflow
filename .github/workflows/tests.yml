@@ -1,9 +1,9 @@
 name: CI tests
 on:
   push:
-    paths: ['ci/**', 'test/**', '.github/workflows/**', 'examples/**', 'scripts/**', 'VERSION', 'CHANGELOG.md']
+    paths: ['ci/**', 'test/**', '.github/workflows/**', 'examples/**', 'grafana/**', 'scripts/**', 'VERSION', 'CHANGELOG.md']
   pull_request:
-    paths: ['ci/**', 'test/**', '.github/workflows/**', 'examples/**', 'scripts/**', 'VERSION', 'CHANGELOG.md']
+    paths: ['ci/**', 'test/**', '.github/workflows/**', 'examples/**', 'grafana/**', 'scripts/**', 'VERSION', 'CHANGELOG.md']
 permissions:
   contents: read
 jobs:

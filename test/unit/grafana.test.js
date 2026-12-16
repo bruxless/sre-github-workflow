@@ -1,0 +1,44 @@
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { it } from 'vitest';
+import { collectMetrics } from '../../ci/src/metrics.js';
+
+const dashboard = JSON.parse(readFileSync(new URL('../../grafana/bruxless-ci-overview.json', import.meta.url), 'utf8'));
+
+it('references only metrics emitted by the CI exporter', () => {
+    const env = { GITHUB_REPOSITORY: 'bruxless/example', GITHUB_REF_NAME: 'develop', GITHUB_RUN_NUMBER: '42', GITHUB_RUN_ATTEMPT: '1' };
+    const tests = { reports: 1, total: 3, passed: 1, failed: 1, errors: 0, skipped: 1 };
+    const sonar = { coverage: 80, new_coverage: 90, new_lines_to_cover: 10, new_uncovered_lines: 1, security_rating: 1, reliability_rating: 1, sqale_rating: 1, sqale_index: 42, duplicated_lines_density: 2, qualityGate: 'OK' };
+    const scan = { targets: 1, errors: 0, counts: { UNKNOWN: 0, LOW: 0, MEDIUM: 0, HIGH: 0, CRITICAL: 0 } };
+    const jobs = {
+        'maven-build': { result: 'success', outputs: { test_metrics: JSON.stringify({ unit: tests, integration: tests }) } },
+        'maven-quality': { result: 'success', outputs: { sonar_metrics: JSON.stringify(sonar), scan_metrics: JSON.stringify(scan) } }
+    };
+    const performance = { elapsedSeconds: 100, observedJobSeconds: 110, jobs: [{ name: 'Build', seconds: 50, partial: false }] };
+    const payload = collectMetrics(env, jobs, { builder: 'maven' }, performance);
+    const metricNames = new Set(payload.trim().split('\n').flatMap(line => {
+        const [tags, fields] = line.split(' ');
+        return fields.split(',').map(field => `${tags.split(',')[0]}_${field.split('=')[0]}`);
+    }));
+    const expressions = dashboard.panels.flatMap(panel => (panel.targets || []).map(target => target.expr));
+    for (const expression of expressions) {
+        for (const name of expression.match(/bruxless_ci_\w+/g) || []) assert.ok(metricNames.has(name), `Dashboard references unexported metric ${name}`);
+    }
+    assert.ok(expressions.length > 0);
+});
+
+it('uses unique panel IDs, valid grid bounds and portable Prometheus mapping', () => {
+    const panels = dashboard.panels;
+    assert.equal(new Set(panels.map(panel => panel.id)).size, panels.length);
+    for (const [i, panel] of panels.entries()) {
+        const { x, y, w, h } = panel.gridPos;
+        assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= 24);
+        for (const other of panels.slice(i + 1)) {
+            const b = other.gridPos;
+            assert.ok(x + w <= b.x || b.x + b.w <= x || y + h <= b.y || b.y + b.h <= y, `${panel.title} overlaps ${other.title}`);
+        }
+        if (panel.type !== 'row') assert.equal(panel.datasource.uid, '${DS_PROMETHEUS}');
+    }
+    assert.ok(dashboard.__inputs.some(input => input.name === 'DS_PROMETHEUS' && input.pluginId === 'prometheus'));
+    assert.deepEqual(dashboard.templating.list.map(variable => variable.name), ['branch', 'builder', 'repository']);
+});

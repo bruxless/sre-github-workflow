@@ -4,6 +4,7 @@ Reusable GitHub Actions workflows for Java/Maven and JavaScript/npm projects. Sh
 
 ## Detailed documentation
 
+- [Grafana Cloud CI dashboard](docs/grafana.md): optional metrics export, dashboard import and metric interpretation.
 - [Private CI badges](docs/badges.md): optional SVG badges, metrics, workflow run summary, compact Slack summary and README integration.
 - [Configuration and consumer reference](docs/configuration.md): every supported setting, caller interface and project example.
 - [Build workflow reference](docs/workflows.md): job contracts, exact step order, commands, conditions and artifacts.
@@ -221,7 +222,7 @@ Release summaries distinguish a dry run from confirmed remote pushes.
 
 ## Integrity and workflow validation
 
-Transfers now include SHA-256 manifests checked before use. Publication records link actual registry digests to the verified image IDs and SBOM hashes. Optional KMS signing and GitHub attestations are documented in [Operations](docs/operations.md#integrity-provenance-and-optional-signing); ordinary deployments do not change. Superseded runs are cancelled only on non-publishing branches. The framework test workflow includes actionlint and ShellCheck. A separate disposable validation repository is provided for end-to-end testing. Runtime/test lockfile generation remains necessary: npm registry access was unavailable while preparing this revision. Install steps use `npm ci` automatically once the lockfiles are committed.
+Transfers now include SHA-256 manifests checked before use. Publication records link actual registry digests to the verified image IDs and SBOM hashes. Optional KMS signing and GitHub attestations are documented in [Operations](docs/operations.md#integrity-provenance-and-optional-signing); ordinary deployments do not change. Superseded runs are cancelled only on non-publishing branches. The framework test workflow includes actionlint and ShellCheck. A separate disposable validation repository is provided for end-to-end testing. Runtime and test lockfiles are committed; the test workflow uses `npm ci`.
 
 ## CI performance, publication traceability and versioning
 
@@ -231,6 +232,8 @@ Transfers now include SHA-256 manifests checked before use. Publication records 
 - See [CI versioning and promotion](docs/versioning.md) for the version baseline and dry-run release script. No release or remote reference is changed by installing this archive.
 
 ## Optional Grafana Cloud CI metrics
+
+Import the versioned [dashboard JSON](grafana/bruxless-ci-overview.json) into your existing Grafana Cloud Prometheus data source. See [Grafana Cloud dashboard](docs/grafana.md) for setup, usage and caveats.
 
 Set in `.github/ci-config.yaml` (disabled by default):
 

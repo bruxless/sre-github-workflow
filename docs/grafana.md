@@ -1,0 +1,62 @@
+# Grafana Cloud CI/CD dashboard
+
+The optional CI metrics exporter sends one Influx line-protocol HTTP request from Finalize to an existing Grafana Cloud Metrics instance. The dashboard reads the resulting Prometheus series; it does not require an InfluxDB database or a second data source.
+
+## Configure the export
+
+In the organization or consuming repository Actions settings:
+
+| Kind | Name | Value |
+| --- | --- | --- |
+| Variable | `INFLUXDB_URL` | Trusted HTTPS endpoint ending in `/api/v1/push/influx/write` |
+| Variable | `INFLUXDB_INSTANCE_ID` | Numeric Grafana Cloud Metrics instance ID (Prometheus username) |
+| Secret | `INFLUXDB_TOKEN` | Dedicated Cloud Access Policy token with metrics write permission on the intended stack |
+
+Grant the consuming repositories access to these variables and the secret. The caller must pass the variables through `with.influxdb_url` and `with.influxdb_instance_id`, and the secret through `secrets.INFLUXDB_TOKEN`. The provided Maven and npm example callers already do this. Configure `metrics.influxdb` in the project `.github/ci-config.yaml`:
+
+```yaml
+metrics:
+  influxdb:
+    enabled: true
+    branches: [main, develop]
+    timeout: 5s
+```
+
+The exporter is disabled by default, matches branch names exactly, and accepts a timeout of 1–30 seconds. Missing configuration and failed exports are non-blocking. Only trusted administrators should configure the endpoint. Do not write tokens into Git or dashboard JSON.
+
+## Import the dashboard
+
+1. Open **Dashboards → New → Import dashboard** in Grafana.
+2. Upload [bruxless-ci-overview.json](../grafana/bruxless-ci-overview.json).
+3. Select the existing Grafana Cloud **Prometheus** data source containing `bruxless_ci_*` metrics. No write token is required for the dashboard.
+4. Choose the destination folder and click **Import**. The stable dashboard UID is `bruxless-ci-overview`; choose a different UID if you want to keep a previous copy.
+5. The initial selection is `develop`, all builders, all repositories, the last seven days, and a five-minute refresh. Select `main` or adjust the time range as needed.
+
+Repository and builder filters are discovered from observed build metrics. Newly onboarded repositories appear after a successful metrics export in the chosen time range.
+
+## Metric interpretation
+
+| Section | Contents |
+| --- | --- |
+| Overview | Latest reported success/failure/cancellation, average available coverage and passed-test count |
+| Microservices status | One row per repository, branch and builder, received build attempts, success rate, elapsed time |
+| Quality & tests | Coverage history, latest unit/integration numbers, optional new coverage, debt, duplications and ratings |
+| Security | Quality gates, security rating, Trivy severity counts by target |
+| Performance | Elapsed and observed job-time history, ten slowest jobs by mean duration, latest job outcomes and durations |
+
+- CI data is event-driven. Latest-value panels use `last_over_time` across the selected range. Historical panels use per-display-bucket results instead of interpreting gauges as counters. Build-attempt counts reflect received samples and include reruns, not unique commits or all GitHub executions.
+- Missing reports or metrics are unknown, not zero. Latest quality/test/scan observations can be older than the most recent build result if that build did not complete the relevant checks. Coverage means are unweighted across available pipelines; tests are last reported totals, not a sum across historical runs.
+- `bruxless_ci_sonar_new_coverage` may be absent when SonarCloud has no new coverable lines. Trivy counts reflect the scan policy and may overlap across targets; a missing scan is not evidence of zero findings.
+- Elapsed and cumulative job times are sampled during Finalize, not full billed runner time. Individual steps are not exported. Job status labels use workflow job IDs; duration labels use GitHub display names, so the two detailed job tables remain separate.
+
+To verify ingestion in Explore:
+
+```promql
+last_over_time(bruxless_ci_build_success[24h])
+```
+
+```promql
+count by (__name__) (last_over_time({__name__=~"bruxless_ci_.+"}[24h]))
+```
+
+The JSON defines no credentials and uses the data-source mapping chosen during import. It requires the built-in Grafana Stat, Table, Time series and Bar gauge panels only.

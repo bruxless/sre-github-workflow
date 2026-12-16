@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Include the importable Bruxless CI/CD Grafana dashboard and documentation, with regression checks against the metrics exporter.
+
 - Accept optional InfluxDB inputs and token in Maven/NPM CI callers; export numeric metrics in Finalize without affecting CI success.
 
 ## 2.0.0
