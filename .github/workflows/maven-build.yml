@@ -2,6 +2,10 @@ name: Maven build
 on:
   workflow_call:
     inputs:
+      evidence_enabled:
+        type: string
+        required: false
+        default: "false"
       config:
         type: string
         required: true
@@ -99,7 +103,7 @@ jobs:
           mvn -B test -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
       - name: 📊 Collect unit test metrics
         id: unit_metrics
-        if: ${{ always() && ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop')) || (fromJSON(inputs.config).release.evidence.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || startsWith(github.ref_name, 'main/') || github.ref_name == 'release' || startsWith(github.ref_name, 'release/')))) && (steps.unit_tests.outcome == 'success' || steps.unit_tests.outcome == 'failure') }}
+        if: ${{ always() && ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop')) || inputs.evidence_enabled == 'true') && (steps.unit_tests.outcome == 'success' || steps.unit_tests.outcome == 'failure') }}
         continue-on-error: true
         env:
           UNIT_OUTCOME: ${{ steps.unit_tests.outcome }}
@@ -120,7 +124,7 @@ jobs:
           mvn -B integration-test verify -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
       - name: 📊 Collect integration test metrics
         id: integration_metrics
-        if: ${{ always() && ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop')) || (fromJSON(inputs.config).release.evidence.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || startsWith(github.ref_name, 'main/') || github.ref_name == 'release' || startsWith(github.ref_name, 'release/')))) && (steps.integration_tests.outcome == 'success' || steps.integration_tests.outcome == 'failure') }}
+        if: ${{ always() && ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop')) || inputs.evidence_enabled == 'true') && (steps.integration_tests.outcome == 'success' || steps.integration_tests.outcome == 'failure') }}
         continue-on-error: true
         env:
           INTEGRATION_OUTCOME: ${{ steps.integration_tests.outcome }}
@@ -136,7 +140,7 @@ jobs:
       # Keep diagnostic reports even when the build fails.
       - name: 📊 Merge badge test metrics
         id: badge_tests
-        if: ${{ always() && ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop')) || (fromJSON(inputs.config).release.evidence.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || startsWith(github.ref_name, 'main/') || github.ref_name == 'release' || startsWith(github.ref_name, 'release/')))) }}
+        if: ${{ always() && ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop')) || inputs.evidence_enabled == 'true') }}
         continue-on-error: true
         env:
           UNIT_OUTCOME: ${{ steps.unit_tests.outcome }}

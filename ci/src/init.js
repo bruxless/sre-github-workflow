@@ -1,6 +1,6 @@
 import { readFileSync, appendFileSync } from 'node:fs';
 import { parse } from 'yaml';
-import { branchRules, resolveConfigFile } from './config.js';
+import { branchRules, evidenceEnabled, resolveConfigFile } from './config.js';
 import { builderConfiguration } from './builders.js';
 import { annotation, clean } from './reporting.js';
 
@@ -30,6 +30,7 @@ const outputs = {
     helm_enabled: config.helm.charts.length > 0,
     publish_enabled: rules.publish,
     release_enabled: rules.release,
+    evidence_enabled: evidenceEnabled(config, process.env.GITHUB_REF_NAME, process.env.GITHUB_REF_TYPE),
     develop: rules.develop,
     build_number: `${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_NUMBER}`
 };
@@ -53,7 +54,7 @@ const overview = [
     ['Helm charts', `${config.helm.charts.length} (${config.helm.charts.filter(chart => chart.publish).length} publishable)`],
     ['Publication', enabled(rules.publish)],
     ['GitHub release', enabled(rules.release)],
-    ['Release evidence', enabled(rules.release && config.release.evidence.enabled)]
+    ['Release evidence', enabled(outputs.evidence_enabled)]
 ];
 const security = [
     ['SonarCloud', enabled(sonar.enabled)],

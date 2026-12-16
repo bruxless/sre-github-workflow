@@ -93,6 +93,7 @@ jobs:
       contents: read
     uses: $/.github/workflows/maven-build.yml
     with:
+      evidence_enabled: ${{ needs.initialize.outputs.evidence_enabled }}
       config: ${{ needs.initialize.outputs.config }}
       build_number: ${{ needs.initialize.outputs.build_number }}
       develop: ${{ needs.initialize.outputs.develop }}
@@ -105,6 +106,7 @@ jobs:
       contents: read
     uses: $/.github/workflows/maven-quality.yml
     with:
+      evidence_enabled: ${{ needs.initialize.outputs.evidence_enabled }}
       config: ${{ needs.initialize.outputs.config }}
       build_number: ${{ needs.initialize.outputs.build_number }}
       project_version: ${{ needs.maven-build.outputs.project_version }}
@@ -133,6 +135,7 @@ jobs:
       contents: read
     uses: $/.github/workflows/docker-quality.yml
     with:
+      evidence_enabled: ${{ needs.initialize.outputs.evidence_enabled }}
       config: ${{ needs.initialize.outputs.config }}
       project_version: ${{ needs.maven-build.outputs.project_version }}
   helm-build:
@@ -154,6 +157,7 @@ jobs:
       contents: read
     uses: $/.github/workflows/helm-quality.yml
     with:
+      evidence_enabled: ${{ needs.initialize.outputs.evidence_enabled }}
       config: ${{ needs.initialize.outputs.config }}
       project_version: ${{ needs.maven-build.outputs.project_version }}
 
@@ -174,17 +178,19 @@ jobs:
             (needs.helm-build.result == 'skipped' && needs.initialize.outputs.helm_enabled == 'false')) &&
           (needs.helm-quality.result == 'success' ||
             (needs.helm-quality.result == 'skipped' && needs.initialize.outputs.helm_enabled == 'false')) &&
-          needs.initialize.outputs.publish_enabled == 'true' }}
+          (needs.initialize.outputs.publish_enabled == 'true' || needs.initialize.outputs.evidence_enabled == 'true') }}
     permissions:
       contents: write
     uses: $/.github/workflows/publish.yml
     with:
+      publish_enabled: ${{ needs.initialize.outputs.publish_enabled }}
+      evidence_enabled: ${{ needs.initialize.outputs.evidence_enabled }}
       config: ${{ needs.initialize.outputs.config }}
       project_version: ${{ needs.maven-build.outputs.project_version }}
       docker_enabled: ${{ needs.initialize.outputs.docker_enabled }}
       helm_enabled: ${{ needs.initialize.outputs.helm_enabled }}
       release_enabled: ${{ needs.initialize.outputs.release_enabled }}
-      evidence_results: ${{ needs.initialize.outputs.release_enabled == 'true' && fromJSON(needs.initialize.outputs.config).release.evidence.enabled && toJSON(needs) || '{}' }}
+      evidence_results: ${{ needs.initialize.outputs.evidence_enabled == 'true' && toJSON(needs) || '{}' }}
       aws_region: ${{ inputs.aws_region || vars.AWS_REGION || 'eu-west-1' }}
       ecr_url: ${{ inputs.ecr_url || vars.AWS_ECR_URL }}
       cosign_kms_key: ${{ inputs.cosign_kms_key }}

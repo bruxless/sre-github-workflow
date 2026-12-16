@@ -16,11 +16,11 @@ class ReleaseEvidenceTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        self.config = {'builder': 'maven', 'release': {'evidence': {'enabled': True}},
+        self.config = {'builder': 'maven', 'release': {'evidence': {'enabled': True, 'branches': ['main']}},
                        'security': {}, 'docker': {'images': []}, 'helm': {'charts': []}}
         self.env = {'CI_CONFIG': json.dumps(self.config), 'RUNNER_TEMP': self.temp.name,
                     'GITHUB_REPOSITORY': 'bruxless/sample', 'GITHUB_SHA': 'a' * 40,
-                    'GITHUB_REF_NAME': 'main', 'PROJECT_VERSION': '1.2.3', 'GITHUB_RUN_ID': '123',
+                    'GITHUB_REF_NAME': 'main', 'GITHUB_REF_TYPE': 'branch', 'CI_RELEASE_ENABLED': 'true', 'PROJECT_VERSION': '1.2.3', 'GITHUB_RUN_ID': '123',
                     'GITHUB_RUN_ATTEMPT': '1', 'EVIDENCE_RESULTS': json.dumps({
                         'initialize': {'result': 'success', 'outputs': {'secret': 'secret-value'}},
                         'maven-build': {'result': 'success', 'outputs': {'test_metrics': '{"unit":{"total":2}}'}}})}
@@ -65,6 +65,7 @@ class ReleaseEvidenceTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'metadata mismatch'):
             module.create_evidence({**self.env, 'GITHUB_SHA': 'b' * 40})
         self.config['docker']['images'] = [{'publish': True}]
+        self.env['CI_REGISTRY_PUBLICATION'] = 'true'
         self.env['CI_CONFIG'] = json.dumps(self.config)
         with self.assertRaisesRegex(ValueError, 'publication record is missing'):
             module.create_evidence(self.env)
@@ -88,8 +89,22 @@ class ReleaseEvidenceTest(unittest.TestCase):
         self.put('evidence-tests/build-test-reports/target/tests/cypress/junit-1.xml', '<testsuite/>')
         _, manifest = module.create_evidence(self.env)
         self.assertEqual(manifest['inventory']['testReports'], {'unit': 1, 'integration': 1, 'unclassified': 0})
-        with self.assertRaisesRegex(ValueError, 'release version'):
+        with self.assertRaisesRegex(ValueError, 'non-SNAPSHOT for release'):
             module.create_evidence({**self.env, 'PROJECT_VERSION': '1.2.3-SNAPSHOT'})
+
+    def test_selects_branches_and_accepts_snapshot_only_for_non_release(self):
+        for ref, ref_type in [('develop', 'branch'), ('main/1', 'branch'), ('MAIN', 'branch'), ('main', 'tag')]:
+            with self.assertRaisesRegex(ValueError, 'disabled for this ref'):
+                module.create_evidence({**self.env, 'GITHUB_REF_NAME': ref, 'GITHUB_REF_TYPE': ref_type})
+        self.config['release']['evidence']['branches'].append('develop')
+        self.config['docker']['images'] = [{'publish': True}]
+        version = '1.2.3-SNAPSHOT-123-1'
+        self.report('build-metadata/build-metadata.json', json.dumps({'builder': 'maven', 'gitSha': self.env['GITHUB_SHA'], 'project': {'version': version}}))
+        _, manifest = module.create_evidence({**self.env, 'CI_CONFIG': json.dumps(self.config),
+                                             'GITHUB_REF_NAME': 'develop', 'CI_RELEASE_ENABLED': 'false',
+                                             'CI_REGISTRY_PUBLICATION': 'false', 'PROJECT_VERSION': version})
+        self.assertFalse(manifest['githubReleaseRequested'])
+        self.assertEqual(manifest['registryPublication'], 'not requested')
 
 
 if __name__ == '__main__':

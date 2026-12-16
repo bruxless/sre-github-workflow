@@ -42,9 +42,10 @@ describe('Builder configuration', () => {
     });
     it('validates optional release evidence for both builders', () => {
         for (const builder of ['maven', 'npm']) {
-            expect(builderConfiguration(builder, {}).release.evidence).toEqual({ enabled: false, retention_days: 90 });
-            expect(builderConfiguration(builder, { release: { evidence: { enabled: true, retention_days: 30 } } }).release.evidence).toEqual({ enabled: true, retention_days: 30 });
-            for (const evidence of [{ retention_days: 0 }, { retention_days: 91 }, { enabled: 'true' }, { typo: true }]) {
+            expect(builderConfiguration(builder, {}).release.evidence).toEqual({ enabled: false, branches: ['main'], retention_days: 90 });
+            expect(builderConfiguration(builder, { release: { evidence: { enabled: true, retention_days: 30 } } }).release.evidence).toEqual({ enabled: true, branches: ['main'], retention_days: 30 });
+            expect(builderConfiguration(builder, { release: { evidence: { branches: ['main', 'develop'] } } }).release.evidence.branches).toEqual(['main', 'develop']);
+            for (const evidence of [{ retention_days: 0 }, { retention_days: 91 }, { enabled: 'true' }, { typo: true }, { branches: 'main' }, { branches: [''] }, { branches: ['main', 'main'] }, { branches: [1] }]) {
                 expect(() => builderConfiguration(builder, { release: { evidence } })).toThrow();
             }
         }

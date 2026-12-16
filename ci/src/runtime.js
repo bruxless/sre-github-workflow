@@ -1,5 +1,6 @@
 import { annotation, clean, lintLines, operation, reportLint, summary } from './reporting.js';
 import { scanTargets } from './trivy.js';
+import { evidenceEnabled } from './config.js';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, copyFileSync, rmSync, writeFileSync, readFileSync, readdirSync, existsSync, statSync, realpathSync, appendFileSync } from 'node:fs';
 import { resolve, relative, isAbsolute, basename } from 'node:path';
@@ -452,7 +453,7 @@ const commands = {
         writeFileSync(notes, changelog.slice(start + 1, end < 0 ? undefined : end).join('\n'));
         const dir = resolve(transfer, 'reports');
         const files = existsSync(dir) ? readdirSync(dir, { recursive: true }).map(f => resolve(dir, f)).filter(f => statSync(f).isFile()) : [];
-        if (config.release?.evidence?.enabled) {
+        if (evidenceEnabled(config, env.GITHUB_REF_NAME, env.GITHUB_REF_TYPE)) {
             const archive = env.RELEASE_EVIDENCE_ARCHIVE;
             if (!archive || !existsSync(archive) || !statSync(archive).isFile()) throw new Error('Release evidence archive missing');
             files.push(archive);
@@ -464,7 +465,7 @@ const commands = {
         if (new Set(names).size !== names.length) throw new Error('Duplicate release asset names');
         const existing = spawnSync('gh', ['release', 'view', version], { stdio: 'ignore' });
         if (existing.status === 0) {
-            if (config.release?.evidence?.enabled && capture('git', ['rev-parse', '--verify', `refs/tags/${version}^{commit}`]) !== env.GITHUB_SHA) throw new Error('Existing release tag does not match the evidence commit');
+            if (evidenceEnabled(config, env.GITHUB_REF_NAME, env.GITHUB_REF_TYPE) && capture('git', ['rev-parse', '--verify', `refs/tags/${version}^{commit}`]) !== env.GITHUB_SHA) throw new Error('Existing release tag does not match the evidence commit');
             run('gh', ['release', 'edit', version, '--notes-file', notes]);
             if (files.length) run('gh', ['release', 'upload', version, '--clobber', ...files]);
         } else run('gh', ['release', 'create', version, '--target', env.GITHUB_SHA, '--notes-file', notes, ...files]);

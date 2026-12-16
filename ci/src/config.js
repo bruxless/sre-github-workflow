@@ -51,6 +51,12 @@ export function branchRules(branch, refType = 'branch') {
     return { develop, release, publish: develop || release };
 }
 
+/** Evidence uses exact, case-sensitive branch names, independently of release publication. */
+export function evidenceEnabled(config, branch, refType) {
+    return refType === 'branch' && config.release?.evidence?.enabled === true &&
+        config.release.evidence.branches.includes(branch);
+}
+
 /** Apply per-image and per-chart defaults without changing declaration order. */
 export function normalize(config) {
     const result = structuredClone(config);

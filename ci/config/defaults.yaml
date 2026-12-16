@@ -5,6 +5,7 @@ badges:
 release:
   evidence:
     enabled: false
+    branches: [main]
     retention_days: 90
 metrics:
   influxdb:

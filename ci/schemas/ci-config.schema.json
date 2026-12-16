@@ -610,6 +610,14 @@
             "enabled": {
               "type": "boolean"
             },
+            "branches": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            },
             "retention_days": {
               "type": "integer",
               "minimum": 1,
@@ -618,6 +626,7 @@
           },
           "required": [
             "enabled",
+            "branches",
             "retention_days"
           ],
           "additionalProperties": false

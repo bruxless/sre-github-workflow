@@ -207,7 +207,19 @@ describe('Publication gate regression scenarios', () => {
             expect(evaluate({ 'docker-build': 'skipped', 'docker-quality': 'skipped' }, { docker_enabled: 'false' })).toBe(true);
             expect(evaluate({ 'helm-build': 'skipped', 'helm-quality': 'skipped' }, { helm_enabled: 'false' })).toBe(true);
             expect(evaluate({}, { publish_enabled: 'false' })).toBe(false);
+            expect(evaluate({}, { publish_enabled: 'false', evidence_enabled: 'true' })).toBe(true);
+            expect(evaluate({ [`${builder}-build`]: 'failure' }, { publish_enabled: 'false', evidence_enabled: 'true' })).toBe(false);
             expect(evaluate({}, {}, true)).toBe(false);
         });
     }
+});
+
+it('does not publish registries or GitHub releases for evidence-only branches', () => {
+    const steps = workflows['publish.yml'].jobs.run.steps;
+    for (const name of ['tmp-docker-images', 'tmp-helm-charts']) {
+        expect(steps.find(step => step.with?.name === name).if).toContain("inputs.publish_enabled == 'true'");
+    }
+    expect(steps.find(step => step.id === 'registry').if).toContain("inputs.publish_enabled == 'true'");
+    expect(steps.find(step => step.id === 'github_release').if).toContain("inputs.release_enabled == 'true'");
+    expect(steps.find(step => step.id === 'evidence').if).toBe("${{ inputs.evidence_enabled == 'true' }}");
 });

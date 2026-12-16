@@ -90,11 +90,14 @@ def collect_results(jobs, builder):
 
 def create_evidence(env):
     config = json.loads(env['CI_CONFIG'])
-    if not config['release']['evidence']['enabled']:
-        raise ValueError('Release evidence is disabled')
+    evidence = config['release']['evidence']
+    if not evidence['enabled'] or env.get('GITHUB_REF_TYPE') != 'branch' or env['GITHUB_REF_NAME'] not in evidence['branches']:
+        raise ValueError('Release evidence is disabled for this ref')
+    is_release = env.get('CI_RELEASE_ENABLED') == 'true'
+    registry_requested = env.get('CI_REGISTRY_PUBLICATION') == 'true'
     version = env['PROJECT_VERSION']
-    if not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]*', version) or 'SNAPSHOT' in version.upper():
-        raise ValueError('Expected a release version')
+    if not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]*', version) or (is_release and 'SNAPSHOT' in version.upper()):
+        raise ValueError('Expected a valid build version (non-SNAPSHOT for release)')
     repo = env['GITHUB_REPOSITORY']
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo):
         raise ValueError('Invalid repository name')
@@ -127,7 +130,7 @@ def create_evidence(env):
         for item in publication['images'] + publication['charts']:
             if not re.fullmatch(r'sha256:[a-f0-9]{64}', item['digest']):
                 raise ValueError('Invalid publication digest')
-    elif any(item['publish'] for item in config['docker']['images'] + config['helm']['charts']):
+    elif registry_requested:
         raise ValueError('Expected registry publication record is missing')
 
     with ZipFile(archive_path, 'w', compression=ZIP_DEFLATED, compresslevel=6) as archive:
@@ -186,9 +189,10 @@ def create_evidence(env):
             'runNumber': env.get('GITHUB_RUN_NUMBER'), 'runAttempt': int(attempt),
             'runUrl': f'{env.get("GITHUB_SERVER_URL", "https://github.com")}/{repo}/actions/runs/{run}',
             'workflow': env.get('CI_WORKFLOW_REF'), 'generatedAt': datetime.now(timezone.utc).isoformat(),
-            'stage': 'before GitHub release publication',
+            'stage': 'before GitHub release publication' if is_release else 'after successful upstream checks',
             'securityPolicy': config['security'],
             'registryPublication': 'recorded' if publication else 'not requested',
+            'githubReleaseRequested': is_release,
             'inventory': inventory, 'testReportDownload': env.get('EVIDENCE_TEST_DOWNLOAD'),
             'unreadableTestReports': unreadable,
             'metricsAvailability': {'tests': metrics['tests'] is not None, 'sonar': metrics['sonar']['metrics'] is not None},
@@ -206,7 +210,7 @@ if __name__ == '__main__':
     path, manifest = create_evidence(os.environ)
     with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
         output.write(f'archive={path}\n')
-    message = (f'## Release evidence\n\n- Archive: `{path.name}`\n'
+    message = (f'## Build evidence\n\n- Archive: `{path.name}`\n'
                f'- JUnit reports: {sum(manifest["inventory"]["testReports"].values())}\n'
                f'- Unreadable test reports: {manifest["unreadableTestReports"]}\n'
                '- Missing reports remain visible in release.json; no final pipeline status is claimed.\n\n')

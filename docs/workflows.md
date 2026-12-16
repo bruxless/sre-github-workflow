@@ -1607,4 +1607,4 @@ Builder Build exposes `test_metrics` from JUnit XML. Builder Quality exposes Son
 
 ## Optional release evidence
 
-When enabled for a release, Publish downloads the existing test-report artifact, generates the evidence ZIP after publication records are available, uploads an artifact copy and attaches the same ZIP to the GitHub Release. See [Release evidence](release-evidence.md) for scope and retention.
+For a selected successful branch, Publish downloads the existing test-report artifact, generates the evidence ZIP after any requested publication records are available, uploads an artifact copy and attaches it to the GitHub Release only when one is scheduled. On non-publishing branches the evidence-only job skips registry setup, image/chart transfer, and GitHub Release creation. See [Release evidence](release-evidence.md) for scope and retention.

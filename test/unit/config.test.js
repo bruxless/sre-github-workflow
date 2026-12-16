@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { merge, normalize, branchRules, resolveConfigFile } from '../../ci/src/config.js';
+import { merge, normalize, branchRules, evidenceEnabled, resolveConfigFile } from '../../ci/src/config.js';
 describe('Configuration', () => {
     it('merges nested overrides and replaces arrays', () => {
         expect(merge({ a: { x: 1, y: true }, b: [1, 2] }, { a: { y: false }, b: [] })).toEqual({ a: { x: 1, y: false }, b: [] });
@@ -13,6 +13,20 @@ describe('Configuration', () => {
     });
     it('rejects duplicate names', () => {
         expect(() => normalize({ docker: { defaults: {}, images: [{ name: 'x' }, { name: 'x' }] }, helm: { defaults: {}, charts: [] } })).toThrow();
+    });
+    it('selects evidence by exact branch name without changing publication rules', () => {
+        const config = { release: { evidence: { enabled: true, branches: ['main'] } } };
+        expect(evidenceEnabled(config, 'main', 'branch')).toBe(true);
+        for (const branch of ['MAIN', 'main/test', 'develop', 'release', 'release/1.0']) {
+            expect(evidenceEnabled(config, branch, 'branch')).toBe(false);
+        }
+        expect(evidenceEnabled(config, 'main', 'tag')).toBe(false);
+        config.release.evidence.branches.push('develop', 'feature/test');
+        expect(evidenceEnabled(config, 'develop', 'branch')).toBe(true);
+        expect(evidenceEnabled(config, 'feature/test', 'branch')).toBe(true);
+        expect(branchRules('feature/test').publish).toBe(false);
+        config.release.evidence.enabled = false;
+        expect(evidenceEnabled(config, 'main', 'branch')).toBe(false);
     });
     it('matches exact branch families', () => {
         expect(branchRules('develop/test')).toEqual({ develop: true, release: false, publish: true });

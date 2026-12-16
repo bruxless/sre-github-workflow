@@ -26,6 +26,8 @@ on:
         value: ${{ jobs.run.outputs.publish_enabled }}
       release_enabled:
         value: ${{ jobs.run.outputs.release_enabled }}
+      evidence_enabled:
+        value: ${{ jobs.run.outputs.evidence_enabled }}
       develop:
         value: ${{ jobs.run.outputs.develop }}
       build_number:
@@ -42,6 +44,7 @@ jobs:
       helm_enabled: ${{ steps.init.outputs.helm_enabled }}
       publish_enabled: ${{ steps.init.outputs.publish_enabled }}
       release_enabled: ${{ steps.init.outputs.release_enabled }}
+      evidence_enabled: ${{ steps.init.outputs.evidence_enabled }}
       develop: ${{ steps.init.outputs.develop }}
       build_number: ${{ steps.init.outputs.build_number }}
       slack_message_ts: ${{ steps.slack.outputs.ts }}

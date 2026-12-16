@@ -1,6 +1,6 @@
 # Release evidence bundle
 
-Optionally retain a consolidated evidence ZIP as a GitHub Release asset for Maven and npm publishing workflows. It is generated in Publish, **after** registry publication and **before** the GitHub Release is created or updated. It does not create an additional runner job or rerun tests and scans.
+Optionally retain a consolidated evidence ZIP for successful Maven and npm builds on selected branches. It is generated in Publish, after the upstream checks and any requested registry publication, before the GitHub Release is created or updated (if applicable). It does not rerun tests and scans. Selecting a non-publishing branch activates the normally skipped Publish job in evidence-only mode, without pushing images or charts or creating a GitHub Release.
 
 ## Enable per repository
 
@@ -10,10 +10,12 @@ Add to the consuming repository's `.github/ci-config.yaml`:
 release:
   evidence:
     enabled: true
+    branches:
+      - main
     retention_days: 90
 ```
 
-The feature is off by default. It follows existing release branch rules (`main`, `main/*`, `release`, `release/*`), not development or pull-request builds. The retention setting applies only to the workflow artifact copy (1–90 days, subject to repository/organization limits); the Release asset remains with the release until removed. Start a new run after upgrading the shared workflow reference. No new secrets or permissions are required.
+The feature is off by default and the default branch list is `[main]`. Branch names are exact and case-sensitive, without wildcard expansion. Add `develop` or another exact branch name to retain evidence on that branch. Tags and pull-request refs are excluded; an empty list selects no branches. Selection affects evidence only, not the existing registry and GitHub release rules. The ZIP is retained as a workflow artifact on successful selected builds and attached to the GitHub Release only when release publication is already scheduled. The retention setting applies to the workflow artifact (1–90 days, subject to repository/organization limits); an attached Release asset remains with the release until removed. Start a new run after upgrading the shared workflow reference. No new secrets or permissions are required.
 
 ## Contents
 
@@ -24,7 +26,7 @@ The feature is off by default. It follows existing release branch rules (`main`,
 - `publication/`: existing published registry digests and associated checksum record, when registry publication was requested.
 - `checksums.sha256`: content checksums for every other archive member.
 
-The filename is `<repository>-<version>-evidence-<run-id>-<attempt>.zip`; retries preserve their individual evidence names. Download it from the GitHub Release or the workflow artifact named `ci-evidence-<run-id>-<attempt>`. Extract in an empty directory and run `sha256sum -c checksums.sha256` to verify contents. Checksums are not signatures or a substitute for independent attestation.
+The filename is `<repository>-<version>-evidence-<run-id>-<attempt>.zip`; retries preserve their individual evidence names. Download it from the GitHub Release when applicable or the workflow artifact named `ci-evidence-<run-id>-<attempt>`. Extract in an empty directory and run `sha256sum -c checksums.sha256` to verify contents. Checksums are not signatures or a substitute for independent attestation.
 
 ## Scope and limitations
 

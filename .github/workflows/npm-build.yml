@@ -2,6 +2,10 @@ name: NPM build
 on:
   workflow_call:
     inputs:
+      evidence_enabled:
+        type: string
+        required: false
+        default: "false"
       config:
         type: string
         required: true
@@ -66,7 +70,7 @@ jobs:
         run: npm run test:integration
       - name: 📊 Collect badge test metrics
         id: badge_tests
-        if: ${{ always() && ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop')) || (fromJSON(inputs.config).release.evidence.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || startsWith(github.ref_name, 'main/') || github.ref_name == 'release' || startsWith(github.ref_name, 'release/')))) }}
+        if: ${{ always() && ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop')) || inputs.evidence_enabled == 'true') }}
         continue-on-error: true
         env:
           UNIT_OUTCOME: ${{ steps.unit_tests.outcome }}

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Make release evidence branch selection configurable (exact names; defaults to main); allow artifact-only evidence on successful non-release builds without changing publication rules.
+
 - Add an optional release evidence ZIP, with sanitized JUnit reports, available test/quality/security metrics, registry provenance and content checksums.
 - Add a Grafana CI cost-estimate dashboard and one failure-attribution metric, using observed job durations and a configurable blended rate.
 

@@ -582,4 +582,4 @@ CVE-2026-102554 exp:2027-01-01
 
 ## Release evidence
 
-Optional `release.evidence.enabled` (default: false) and `release.evidence.retention_days` (integer 1–90, default: 90) control the consolidated Release asset and its workflow artifact copy. See [Release evidence](release-evidence.md).
+Optional `release.evidence.enabled` (default: false), `release.evidence.branches` (exact branch names, default: `[main]`) and `release.evidence.retention_days` (integer 1–90, default: 90) control the evidence workflow artifact and its Release attachment when applicable. See [Release evidence](release-evidence.md).
