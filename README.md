@@ -109,6 +109,10 @@ Family names match exactly or with a slash descendant. Tags are not publishing b
 | Helm Trivy | HIGH/CRITICAL misconfigurations, informational; default chart values only. |
 | SBOM | Builder and Docker enabled. |
 
+SonarCloud quality gate polling defaults to 10 minutes, including compute-engine queue time.
+Override it per project with `security.sonar.timeout: 15m` (1m–30m). A timeout or API
+error still blocks publication, but is reported separately from rejected quality conditions.
+
 The severity filter is independently configurable for builder, Docker and Helm scans; all default to `HIGH,CRITICAL`. Scanner execution failures remain blocking. Trivy logs and GitHub job summaries identify every scanned target, its findings (severity, identifier, package, installed and fixed versions when available, and location), and its outcome. SARIF artifacts are unchanged. Blocking findings use a dedicated Trivy exit code (10); execution errors and invalid or missing reports fail the job separately. Override `security.sonar`, `security.hadolint`, `security.trivy.build`, `security.trivy.docker`, `security.trivy.helm`, `security.sbom.build`, and `security.sbom.docker` in project YAML. Maven, npm and Docker vulnerability scans use CycloneDX SBOMs exclusively. Enabled scans require a valid SBOM and retain the scanned inventory regardless of the optional SBOM setting. Syft is retained as complementary Docker evidence when enabled; Helm misconfiguration checks are unchanged. Trivy is installed from a pinned release with SHA-256 verification; Hadolint explicitly invokes `/bin/hadolint`.
 
 ```yaml

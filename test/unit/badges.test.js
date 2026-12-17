@@ -80,6 +80,15 @@ describe('Private CI badge metrics', () => {
             assert.deepEqual(metrics.badges['new-coverage'], { label: 'New Coverage', value, color });
         }
     });
+    it('reports the enforced gate timeout even if optional metrics indicate success', () => {
+        const metrics = collectBadges(makeEnv({ 'npm-quality': { result: 'failure', outputs: {
+            gate_status: 'TIMEOUT', sonar_metrics: JSON.stringify({ qualityGate: 'OK' })
+        } } }));
+        assert.equal(metrics.badges.build.color, 'red');
+        assert.equal(metrics.badges['quality-gate'].value, 'Timeout');
+        assert.equal(metrics.badges['quality-gate'].color, 'orange');
+        assert.equal(metrics.sonar.gateStatus, 'TIMEOUT');
+    });
     it('ignores disabled or uninitialized configurations', () => {
         assert.equal(collectBadges(makeEnv({ initialize: { result: 'failure', outputs: {} } })), null);
         assert.equal(collectBadges(makeEnv({ initialize: { outputs: { config: JSON.stringify({ ...config, badges: { enabled: false } }) } } })), null);

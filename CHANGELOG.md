@@ -7,6 +7,7 @@ Prepared for the first stable tag; promotion requires successful validation on G
 - Add framework-local ESLint, Ruff, JavaScript and Python coverage, optional SonarCloud with quality gate, CycloneDX/Trivy scans and per-run SVG quality badges.
 - Upgrade the framework test runner and coverage provider to Vitest 5.1.2 after the self-scan identified vulnerable old test tooling.
 - Verify release evidence before upload: complete registry records, archive checksums, publication identities and Docker SBOM hashes.
+- Add configurable Sonar quality gate polling (10m by default), task-state logs and distinct timeout, analysis and API failure indicators. Preserve publication blocking.
 - Add bounded retries for safe SonarCloud and GitHub reads and existing Slack message updates.
 - Require committed npm lockfiles; remove obsolete comparison fixture code and refresh documentation. Add release changelog validation.
 

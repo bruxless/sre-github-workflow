@@ -59,6 +59,7 @@ const overview = [
 const security = [
     ['SonarCloud', enabled(sonar.enabled)],
     ['Quality gate (this branch)', enabled(sonar.enabled && sonar.quality_gate && rules.publish)],
+    ['Quality gate timeout', sonar.timeout],
     ['Hadolint', hadolint.enabled ? `Enabled; threshold: ${hadolint.failure_threshold}` : 'Disabled'],
     ['Trivy build', policy(trivy.build, 'fail_on_vulnerability')],
     ['Trivy Docker', policy(trivy.docker, 'fail_on_vulnerability')],

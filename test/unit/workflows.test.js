@@ -51,6 +51,18 @@ describe('Workflow validation', () => {
             }
         });
     }
+    it('enforces the configurable Sonar gate independently of scanner success and optional reporting', () => {
+        for (const file of ['maven-quality.yml', 'npm-quality.yml']) {
+            const job = workflows[file].jobs.run;
+            const gate = job.steps.find(step => step.id === 'sonar_gate');
+            expect(gate.if).toContain("inputs.publish_enabled == 'true'");
+            expect(gate.env.SONAR_GATE_TIMEOUT).toContain('security.sonar.timeout');
+            expect(gate.run).toContain('sonar-gate.js');
+            expect(gate['continue-on-error']).toBeUndefined();
+            expect(job.outputs.gate_status).toContain('steps.sonar_gate.outputs.quality-gate-status');
+            expect(job.steps.find(step => step.id === 'badge_sonar').if).toContain('steps.sonar_gate.outputs.quality-gate-status');
+        }
+    });
     it('collects reporting metrics on all refs when badges are enabled, independently of publication', () => {
         const collectors = [
             ['maven-build.yml', 'unit_metrics'], ['maven-build.yml', 'integration_metrics'],

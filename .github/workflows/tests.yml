@@ -186,14 +186,15 @@ jobs:
 
       - name: 🚦 SonarCloud quality gate
         id: sonar_gate
-        timeout-minutes: 5
+        timeout-minutes: 12
         if: ${{ !cancelled() && steps.sonar_scan.outcome == 'success' }}
-        uses: sonarsource/sonarqube-quality-gate-action@v1.2.1
-        with:
-          scanMetadataReportFile: .scannerwork/report-task.txt
+        working-directory: .
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: https://sonarcloud.io
+          SONAR_HOST: https://sonarcloud.io
+          SONAR_GATE_TIMEOUT: 10m
+          SONAR_REPORT: .scannerwork/report-task.txt
+        run: node ci/src/sonar-gate.js
 
       - name: 🏷️ Generate quality summary and badges
         if: ${{ !cancelled() && steps.npm_install.outcome == 'success' }}
@@ -207,6 +208,7 @@ jobs:
           RELEASE_TESTS: ${{ steps.release_tests.outcome }}
           SONAR_SCAN: ${{ steps.sonar_scan.outcome }}
           SONAR_GATE: ${{ steps.sonar_gate.outcome }}
+          SONAR_GATE_STATUS: ${{ steps.sonar_gate.outputs.quality-gate-status }}
           SBOM: ${{ steps.sbom.outcome }}
           PY_SBOM: ${{ steps.python_sbom.outcome }}
           TRIVY_SCAN: ${{ steps.trivy.outcome }}

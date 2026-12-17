@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { gateStatus } from './sonar-gate.js';
 import { annotation } from './reporting.js';
 import { overallStatus } from './finalize.js';
 
@@ -43,13 +44,16 @@ export function collectMetrics(env, jobs, config, performance) {
         const tests = testMetrics?.[type];
         if (tests?.reports > 0 && !tests.unreadable) add('tests', { type }, Object.fromEntries(['total', 'passed', 'failed', 'errors', 'skipped'].map(key => [key, tests[key]])));
     }
-    const sonar = parse(quality?.outputs?.sonar_metrics);
-    if (sonar) {
-        const fields = Object.fromEntries(['coverage', 'new_coverage', 'new_lines_to_cover', 'new_uncovered_lines', 'security_rating', 'reliability_rating', 'sqale_rating', 'sqale_index', 'duplicated_lines_density'].map(key => [key, sonar[key]]));
-        const gate = sonar.qualityGate || quality?.outputs?.gate_status;
-        if (['PASSED', 'OK', 'ERROR', 'FAILED'].includes(gate)) fields.quality_gate_passed = Number(['PASSED', 'OK'].includes(gate));
-        add('sonar', {}, fields);
+    const sonar = parse(quality?.outputs?.sonar_metrics) || {};
+    const fields = Object.fromEntries(['coverage', 'new_coverage', 'new_lines_to_cover', 'new_uncovered_lines', 'security_rating', 'reliability_rating', 'sqale_rating', 'sqale_index', 'duplicated_lines_density'].map(key => [key, sonar[key]]));
+    const gate = gateStatus(quality?.outputs, sonar, config.security?.sonar?.enabled !== false);
+    if (['PASSED', 'OK', 'ERROR', 'FAILED'].includes(gate)) fields.quality_gate_passed = Number(['PASSED', 'OK'].includes(gate));
+    if (gate) {
+        for (const status of ['TIMEOUT', 'ANALYSIS_ERROR', 'CONFIG_ERROR', 'UNAVAILABLE', 'DISABLED', 'NOT_RUN', 'WARN']) {
+            fields[`quality_gate_${status.toLowerCase()}`] = Number(gate === status);
+        }
     }
+    add('sonar', {}, fields);
     for (const [target, job] of Object.entries({ dependencies: quality, docker: jobs['docker-quality'], helm: jobs['helm-quality'] })) {
         const scan = parse(job?.outputs?.scan_metrics);
         if (scan?.targets > 0 && scan.errors === 0) add('trivy', { target }, Object.fromEntries(['UNKNOWN', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map(key => [key.toLowerCase(), scan.counts?.[key]])));

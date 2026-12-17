@@ -340,7 +340,7 @@ Runner: `${{ fromJSON(inputs.config).runners.quality }}`.
 | 10 | 💾 Restore SonarCloud cache | `actions/cache/restore@v6` | Default success gating | No |
 | 11 | 🔍 Validate SonarCloud configuration | `for key in SONAR_TOKEN SONAR_ORG SONAR_HOST SONAR_PROJECT` (see workflow for complete script) | `${{ fromJSON(inputs.config).security.sonar.enabled }}` | No |
 | 12 | 🔍 SonarCloud scan | `mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" "-Dsonar.organization=$SONAR_ORG" "-Dsonar.host.url=$SONAR_HOST" "-Dsonar.projectKey=$SONAR_PROJECT" --file "$POM_FILE"` | `${{ fromJSON(inputs.config).security.sonar.enabled }}` | No |
-| 13 | 🛡️ SonarCloud quality gate | `sonarsource/sonarqube-quality-gate-action@v1.2.1` | `${{ fromJSON(inputs.config).security.sonar.enabled && fromJSON(inputs.config).security.sonar.quality_gate && inputs.publish_enabled == 'true' }}` | No |
+| 13 | 🛡️ SonarCloud quality gate | `node "$CI_RUNTIME/src/sonar-gate.js"` | `${{ fromJSON(inputs.config).security.sonar.enabled && fromJSON(inputs.config).security.sonar.quality_gate && inputs.publish_enabled == 'true' }}` | No |
 | 14 | 📊 Collect SonarCloud badge metrics | `node "$CI_RUNTIME/src/badge-sonar.js"` | `${{ !cancelled() && (fromJSON(inputs.config).badges.enabled \|\| inputs.evidence_enabled == 'true' \|\| (fromJSON(inputs.config).metrics.influxdb.enabled && github.ref_type == 'branch' && contains(fromJSON(inputs.config).metrics.influxdb.branches, github.ref_name))) && steps.sonar_scan.outcome == 'success' }}` | Yes |
 | 15 | 📊 SonarCloud summary | `printf '## SonarCloud\n\n- Configuration check: %s\n- Analysis: %s\n- Quality gate step: %s\n' "$CONFIG_RESULT" "$SCAN_RESULT" "$GATE_RESULT" >> "$GITHUB_STEP_SUMMARY"` (see workflow for complete script) | `${{ !cancelled() && fromJSON(inputs.config).security.sonar.enabled }}` | Yes |
 | 16 | 💾 Restore Trivy cache | `actions/cache/restore@v6` | `${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}` | No |
@@ -415,7 +415,7 @@ fi
 if [[ "$GATE_STATUS" == FAILED ]]; then
   echo '::error::SonarCloud quality gate rejected the analysis.'
 elif [[ "$GATE_RESULT" == failure ]]; then
-  echo '::error::SonarCloud quality gate check failed. See the gate action output to distinguish a rejected gate from a communication error.'
+  echo '::error::SonarCloud quality gate could not be validated. See the reported status and polling logs.'
 fi
 file=target/sonar/report-task.txt
 if [[ "$SCAN_RESULT" == success && -f "$file" ]]; then
@@ -576,7 +576,7 @@ Runner: `${{ fromJSON(inputs.config).runners.quality }}`.
 | 11 | 📊 Summarize ESLint findings | `if [[ -n "${CI_RUNTIME:-}" ]]` (see workflow for complete script) | `${{ always() }}` | Yes |
 | 12 | 🔍 Validate SonarCloud configuration | `for key in SONAR_TOKEN SONAR_ORG SONAR_HOST SONAR_PROJECT` (see workflow for complete script) | `${{ fromJSON(inputs.config).security.sonar.enabled }}` | No |
 | 13 | 🔍 SonarCloud scan | `SonarSource/sonarqube-scan-action@v8.3.0` | `${{ fromJSON(inputs.config).security.sonar.enabled }}` | No |
-| 14 | 🛡️ SonarCloud quality gate | `sonarsource/sonarqube-quality-gate-action@v1.2.1` | `${{ fromJSON(inputs.config).security.sonar.enabled && fromJSON(inputs.config).security.sonar.quality_gate && inputs.publish_enabled == 'true' }}` | No |
+| 14 | 🛡️ SonarCloud quality gate | `node "$CI_RUNTIME/src/sonar-gate.js"` | `${{ fromJSON(inputs.config).security.sonar.enabled && fromJSON(inputs.config).security.sonar.quality_gate && inputs.publish_enabled == 'true' }}` | No |
 | 15 | 📊 Collect SonarCloud badge metrics | `node "$CI_RUNTIME/src/badge-sonar.js"` | `${{ !cancelled() && (fromJSON(inputs.config).badges.enabled \|\| inputs.evidence_enabled == 'true' \|\| (fromJSON(inputs.config).metrics.influxdb.enabled && github.ref_type == 'branch' && contains(fromJSON(inputs.config).metrics.influxdb.branches, github.ref_name))) && steps.sonar_scan.outcome == 'success' }}` | Yes |
 | 16 | 📊 SonarCloud summary | `printf '## SonarCloud\n\n- Configuration check: %s\n- Analysis: %s\n- Quality gate step: %s\n' "$CONFIG_RESULT" "$SCAN_RESULT" "$GATE_RESULT" >> "$GITHUB_STEP_SUMMARY"` (see workflow for complete script) | `${{ !cancelled() && fromJSON(inputs.config).security.sonar.enabled }}` | Yes |
 | 17 | 📋 Generate npm SBOM | `rm -f target/bom.json target/bom.xml` (see workflow for complete script) | `${{ !cancelled() && steps.npm_install.outcome == 'success' && (fromJSON(inputs.config).security.sbom.build.enabled \|\| fromJSON(inputs.config).security.trivy.build.enabled) }}` | No |
@@ -657,7 +657,7 @@ fi
 if [[ "$GATE_STATUS" == FAILED ]]; then
   echo '::error::SonarCloud quality gate rejected the analysis.'
 elif [[ "$GATE_RESULT" == failure ]]; then
-  echo '::error::SonarCloud quality gate check failed. See the gate action output to distinguish a rejected gate from a communication error.'
+  echo '::error::SonarCloud quality gate could not be validated. See the reported status and polling logs.'
 fi
 file=.scannerwork/report-task.txt
 if [[ "$SCAN_RESULT" == success && -f "$file" ]]; then

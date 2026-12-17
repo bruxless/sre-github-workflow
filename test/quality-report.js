@@ -1,5 +1,6 @@
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { gateDisplay } from '../ci/src/sonar-gate.js';
 import { renderBadge } from '../ci/src/badges.js';
 
 const root = resolve('target/quality');
@@ -29,6 +30,10 @@ const checks = [
     ['python-sbom', 'Python SBOM', process.env.PY_SBOM]
 ];
 const badges = Object.fromEntries(checks.map(([name, label, outcome]) => [name, status(label, outcome)]));
+if (process.env.SONAR_GATE_STATUS) {
+    const [value, color] = gateDisplay(process.env.SONAR_GATE_STATUS);
+    badges['quality-gate'] = badge('Quality Gate', value, color);
+}
 if (Number.isInteger(js?.numTotalTests) && Number.isInteger(js?.numPassedTests)) {
     badges['unit-tests'].value = `${js.numPassedTests}/${js.numTotalTests}${process.env.JS_TESTS !== 'success' ? ' (' + badges['unit-tests'].value + ')' : ''}`;
 }

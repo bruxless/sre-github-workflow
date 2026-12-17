@@ -107,6 +107,7 @@ security:
   sonar:
     enabled: true
     quality_gate: true
+    timeout: 10m
   hadolint:
     enabled: true
     failure_threshold: warning
@@ -171,6 +172,7 @@ helm:
 | `cleanup.quality` | `false` | Opt-in SDK cleanup for this job; GitHub-hosted only. |
 | `security.sonar.enabled` | `true` | Enable this scanner or SBOM operation. |
 | `security.sonar.quality_gate` | `true` | Gate only publishing branch families when Sonar enabled. |
+| `security.sonar.timeout` | `10m` | Maximum gate polling duration (1m–30m); includes queue wait. |
 | `security.hadolint.enabled` | `true` | Enable this scanner or SBOM operation. |
 | `security.hadolint.failure_threshold` | `warning` | Passed to Hadolint CLI. |
 | `security.trivy.docker.enabled` | `true` | Enable this scanner or SBOM operation. |

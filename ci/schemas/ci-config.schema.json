@@ -42,6 +42,10 @@
             },
             "quality_gate": {
               "type": "boolean"
+            },
+            "timeout": {
+              "type": "string",
+              "pattern": "^(?:[1-9]|[12][0-9]|30)m$"
             }
           },
           "additionalProperties": false

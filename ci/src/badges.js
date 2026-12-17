@@ -1,6 +1,7 @@
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { gateStatus, gateDisplay } from './sonar-gate.js';
 import { publicationMetrics } from './publication.js';
 import { overallStatus } from './finalize.js';
 import { annotation, clean } from './reporting.js';
@@ -86,12 +87,14 @@ export function collectBadges(env, release = null) {
         'integration-tests': testBadge('Integration Tests', tests?.integration || unavailableTests)
     };
     if (security.sonar.enabled) {
-        const gate = sonar.qualityGate || quality?.outputs?.gate_status;
+        const gate = gateStatus(quality?.outputs, sonar);
+        if (gate) sonar.gateStatus = gate;
+        const [gateLabel, gateColor] = gateDisplay(gate);
         Object.assign(badges, {
             coverage: coverage('Coverage', sonar.coverage),
             'new-coverage': sonar.new_coverage == null && sonar.new_lines_to_cover === 0
                 ? badge('New Coverage', 'N/A') : coverage('New Coverage', sonar.new_coverage),
-            'quality-gate': ['OK', 'PASSED'].includes(gate) ? badge('Quality Gate', 'Passed', 'green') : ['ERROR', 'FAILED'].includes(gate) ? badge('Quality Gate', 'Failed', 'red') : ['WARN', 'WARNING'].includes(gate) ? badge('Quality Gate', 'Warning', 'orange') : unknown('Quality Gate'),
+            'quality-gate': badge('Quality Gate', gateLabel, gateColor),
             'security-rating': rating('Security', sonar.security_rating),
             reliability: rating('Reliability', sonar.reliability_rating),
             maintainability: rating('Maintainability', sonar.sqale_rating),

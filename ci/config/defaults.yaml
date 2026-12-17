@@ -35,6 +35,7 @@ security:
   sonar:
     enabled: true
     quality_gate: true
+    timeout: 10m
   hadolint:
     enabled: true
     failure_threshold: warning

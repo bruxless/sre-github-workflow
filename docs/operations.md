@@ -194,3 +194,7 @@ See [CI versioning](versioning.md) for the release promotion procedure.
 ## Bounded network retries
 
 Sonar API reads and updates to an existing Slack message retry at most once on selected transient connection errors or HTTP 408, 429, 500, 502, 503 and 504. A short Retry-After header is honored; waits longer than five seconds are not retried. GitHub badge GET requests retry once on HTTP 502/503/504 or a process timeout; rate limits and authorization errors are not retried. Each request retains its own timeout. Installation downloads for Trivy and actionlint have a connection timeout and bounded retry wait. These are not new retries around Maven tests, artifact publication, Git pushes, new Slack messages, metrics writes or vulnerability findings. Maven dependency scans already use a local SBOM, avoiding the previous extra Maven repository lookups.
+
+### SonarCloud gate polling
+
+The scanner remains unchanged. The gate polls the submitted compute-engine task, logs its state transitions and requests the gate by analysis ID. The default 10-minute deadline is configurable through `security.sonar.timeout` (1m–30m). A timeout, API failure, configuration error or compute failure blocks publication just as a rejected gate does. A timeout does not imply a failed quality condition.

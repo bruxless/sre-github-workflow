@@ -47,6 +47,10 @@ on:
         value: ${{ jobs.run.outputs.sonar_metrics }}
       gate_status:
         value: ${{ jobs.run.outputs.gate_status }}
+      gate_outcome:
+        value: ${{ jobs.run.outputs.gate_outcome }}
+      sonar_config_outcome:
+        value: ${{ jobs.run.outputs.sonar_config_outcome }}
       sonar_outcome:
         value: ${{ jobs.run.outputs.sonar_outcome }}
       eslint_outcome:
@@ -63,6 +67,8 @@ jobs:
       scan_outcome: ${{ steps.dependency_scan.outcome }}
       sonar_metrics: ${{ steps.badge_sonar.outputs.sonar_metrics }}
       gate_status: ${{ steps.sonar_gate.outputs.quality-gate-status }}
+      gate_outcome: ${{ steps.sonar_gate.outcome }}
+      sonar_config_outcome: ${{ steps.sonar_config.outcome }}
       sonar_outcome: ${{ steps.sonar_scan.outcome }}
       eslint_outcome: ${{ steps.eslint.outcome }}
     steps:
@@ -149,16 +155,17 @@ jobs:
       - name: 🛡️ SonarCloud quality gate
         id: sonar_gate
         if: ${{ fromJSON(inputs.config).security.sonar.enabled && fromJSON(inputs.config).security.sonar.quality_gate && inputs.publish_enabled == 'true' }}
-        uses: sonarsource/sonarqube-quality-gate-action@v1.2.1
-        timeout-minutes: 5
+        timeout-minutes: 32
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        with:
-          scanMetadataReportFile: .scannerwork/report-task.txt
+          SONAR_HOST: ${{ inputs.sonar_host_url }}
+          SONAR_GATE_TIMEOUT: ${{ fromJSON(inputs.config).security.sonar.timeout }}
+          SONAR_REPORT: .scannerwork/report-task.txt
+        run: node "$CI_RUNTIME/src/sonar-gate.js"
 
       - name: 📊 Collect SonarCloud badge metrics
         id: badge_sonar
-        if: ${{ !cancelled() && (fromJSON(inputs.config).badges.enabled || inputs.evidence_enabled == 'true' || (fromJSON(inputs.config).metrics.influxdb.enabled && github.ref_type == 'branch' && contains(fromJSON(inputs.config).metrics.influxdb.branches, github.ref_name))) && steps.sonar_scan.outcome == 'success' }}
+        if: ${{ !cancelled() && (fromJSON(inputs.config).badges.enabled || inputs.evidence_enabled == 'true' || (fromJSON(inputs.config).metrics.influxdb.enabled && github.ref_type == 'branch' && contains(fromJSON(inputs.config).metrics.influxdb.branches, github.ref_name))) && steps.sonar_scan.outcome == 'success' && (steps.sonar_gate.outcome == 'skipped' || contains(fromJSON('["PASSED","WARN","FAILED"]'), steps.sonar_gate.outputs.quality-gate-status)) }}
         continue-on-error: true
         timeout-minutes: 2
         env:
@@ -188,7 +195,7 @@ jobs:
           if [[ "$GATE_STATUS" == FAILED ]]; then
             echo '::error::SonarCloud quality gate rejected the analysis.'
           elif [[ "$GATE_RESULT" == failure ]]; then
-            echo '::error::SonarCloud quality gate check failed. See the gate action output to distinguish a rejected gate from a communication error.'
+            echo '::error::SonarCloud quality gate could not be validated. See the reported status and polling logs.'
           fi
           file=.scannerwork/report-task.txt
           if [[ "$SCAN_RESULT" == success && -f "$file" ]]; then

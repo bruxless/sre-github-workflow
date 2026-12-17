@@ -45,6 +45,15 @@ describe('Builder configuration', () => {
             expect(single.helm.severity).toBe('HIGH,CRITICAL');
         });
     }
+    it('validates Sonar gate timeout for both builders', () => {
+        for (const builder of ['maven', 'npm']) {
+            expect(builderConfiguration(builder, {}).security.sonar.timeout).toBe('10m');
+            expect(builderConfiguration(builder, { security: { sonar: { timeout: '15m' } } }).security.sonar.timeout).toBe('15m');
+            for (const timeout of ['0m', '31m', '600s']) {
+                expect(() => builderConfiguration(builder, { security: { sonar: { timeout } } })).toThrow();
+            }
+        }
+    });
     it('supports generic overrides', () => {
         const config = builderConfiguration('maven', {
             runners: { default: ['self-hosted', 'linux'], build: 'ubuntu-24.04' },
