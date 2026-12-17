@@ -6,7 +6,7 @@ on:
         type: string
         required: true
       config_file:
-        description: "Configuration file path, relative to the project root or absolute on the runner"
+        description: "Configuration file path inside the checked-out project"
         type: string
         required: true
       slack_channel_id_ci:
@@ -14,7 +14,7 @@ on:
         required: true
     secrets:
       SLACK_BOT_TOKEN:
-        required: true
+        required: false
     outputs:
       config:
         value: ${{ jobs.run.outputs.config }}
@@ -28,6 +28,8 @@ on:
         value: ${{ jobs.run.outputs.release_enabled }}
       evidence_enabled:
         value: ${{ jobs.run.outputs.evidence_enabled }}
+      collect_metrics:
+        value: ${{ jobs.run.outputs.collect_metrics }}
       develop:
         value: ${{ jobs.run.outputs.develop }}
       build_number:
@@ -47,6 +49,7 @@ jobs:
       publish_enabled: ${{ steps.init.outputs.publish_enabled }}
       release_enabled: ${{ steps.init.outputs.release_enabled }}
       evidence_enabled: ${{ steps.init.outputs.evidence_enabled }}
+      collect_metrics: ${{ steps.init.outputs.collect_metrics }}
       develop: ${{ steps.init.outputs.develop }}
       build_number: ${{ steps.init.outputs.build_number }}
       slack_message_ts: ${{ steps.slack.outputs.ts }}

@@ -255,7 +255,7 @@ metrics:
     timeout: 5s
 ```
 
-Branch names are exact matches; the timeout accepts 1–30 seconds. Set the organization or repository Actions variables `INFLUXDB_URL` (HTTPS metrics endpoint, ideally including `/api/v1/push/influx/write`) and `INFLUXDB_INSTANCE_ID` (numeric Metrics instance ID). Add the Actions secret `INFLUXDB_TOKEN` with a Grafana Cloud access policy token scoped to metrics write on the intended stack. Pass these as follows in the reusable workflow caller:
+Branch names are exact matches; the timeout accepts 1–30 seconds. Set the organization or repository Actions variables `INFLUXDB_URL` (HTTPS metrics endpoint, ideally including `/api/v1/push/influx/write`) and `INFLUXDB_INSTANCE_ID` (numeric Metrics instance ID). Add the Actions secret `INFLUXDB_TOKEN` with a Grafana Cloud access policy token scoped to metrics write on the intended stack. The central workflow reads the two GitHub variables automatically unless explicitly overridden. Existing callers can keep the following configuration (only the secret mapping is needed when using the variables directly):
 
 ```yaml
 with:

@@ -3,10 +3,11 @@ on:
   workflow_call:
     inputs:
       project_name:
+        description: "Deprecated compatibility label; actual metadata comes from the project"
         type: string
-        required: true
+        required: false
       config_file:
-        description: "Configuration file path, relative to the project root or absolute on the runner"
+        description: "Configuration file path inside the checked-out project"
         type: string
         required: true
       slack_channel_id_ci:
@@ -48,7 +49,7 @@ on:
         value: ${{ jobs.publish.outputs.registry_published }}
     secrets:
       SLACK_BOT_TOKEN:
-        required: true
+        required: false
       SONAR_TOKEN:
         required: false
       AWS_ACCESS_KEY_ID:
@@ -96,7 +97,7 @@ jobs:
       slack_message_ts: ${{ needs.initialize.outputs.slack_message_ts }}
       slack_channel_id_ci: ${{ inputs.slack_channel_id_ci || vars.SLACK_CHANNEL_ID_CI }}
       slack_initialize_attempt: ${{ needs.initialize.outputs.slack_initialize_attempt }}
-      evidence_enabled: ${{ needs.initialize.outputs.evidence_enabled }}
+      collect_metrics: ${{ needs.initialize.outputs.collect_metrics }}
       config: ${{ needs.initialize.outputs.config }}
       build_number: ${{ needs.initialize.outputs.build_number }}
       develop: ${{ needs.initialize.outputs.develop }}
@@ -114,7 +115,7 @@ jobs:
       slack_message_ts: ${{ needs.initialize.outputs.slack_message_ts }}
       slack_channel_id_ci: ${{ inputs.slack_channel_id_ci || vars.SLACK_CHANNEL_ID_CI }}
       slack_initialize_attempt: ${{ needs.initialize.outputs.slack_initialize_attempt }}
-      evidence_enabled: ${{ needs.initialize.outputs.evidence_enabled }}
+      collect_metrics: ${{ needs.initialize.outputs.collect_metrics }}
       config: ${{ needs.initialize.outputs.config }}
       project_version: ${{ needs.npm-build.outputs.project_version }}
       sonar_organization: ${{ inputs.sonar_organization || vars.SONAR_ORGANIZATION }}
@@ -152,7 +153,7 @@ jobs:
       slack_message_ts: ${{ needs.initialize.outputs.slack_message_ts }}
       slack_channel_id_ci: ${{ inputs.slack_channel_id_ci || vars.SLACK_CHANNEL_ID_CI }}
       slack_initialize_attempt: ${{ needs.initialize.outputs.slack_initialize_attempt }}
-      evidence_enabled: ${{ needs.initialize.outputs.evidence_enabled }}
+      collect_metrics: ${{ needs.initialize.outputs.collect_metrics }}
       config: ${{ needs.initialize.outputs.config }}
       project_version: ${{ needs.npm-build.outputs.project_version }}
     secrets:
@@ -186,7 +187,7 @@ jobs:
       slack_message_ts: ${{ needs.initialize.outputs.slack_message_ts }}
       slack_channel_id_ci: ${{ inputs.slack_channel_id_ci || vars.SLACK_CHANNEL_ID_CI }}
       slack_initialize_attempt: ${{ needs.initialize.outputs.slack_initialize_attempt }}
-      evidence_enabled: ${{ needs.initialize.outputs.evidence_enabled }}
+      collect_metrics: ${{ needs.initialize.outputs.collect_metrics }}
       config: ${{ needs.initialize.outputs.config }}
       project_version: ${{ needs.npm-build.outputs.project_version }}
     secrets:
@@ -252,8 +253,8 @@ jobs:
       project_version: ${{ needs.npm-build.outputs.project_version }}
       slack_channel_id_ci: ${{ inputs.slack_channel_id_ci || vars.SLACK_CHANNEL_ID_CI }}
       slack_channel_id_ci_release: ${{ inputs.slack_channel_id_ci_release || vars.SLACK_CHANNEL_ID_CI_RELEASE }}
-      influxdb_url: ${{ inputs.influxdb_url }}
-      influxdb_instance_id: ${{ inputs.influxdb_instance_id }}
+      influxdb_url: ${{ inputs.influxdb_url || vars.INFLUXDB_URL }}
+      influxdb_instance_id: ${{ inputs.influxdb_instance_id || vars.INFLUXDB_INSTANCE_ID }}
     secrets:
       SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
       INFLUXDB_TOKEN: ${{ secrets.INFLUXDB_TOKEN }}

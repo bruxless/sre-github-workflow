@@ -39,7 +39,7 @@ on:
         required: false
     secrets:
       SLACK_BOT_TOKEN:
-        required: true
+        required: false
       INFLUXDB_TOKEN:
         required: false
 jobs:

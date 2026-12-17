@@ -124,6 +124,7 @@ export async function finalize(env, {
 
     // Slack outages must never change the CI result or prevent the next notification.
     async function notifySafely(method, payload) {
+        if (!env.SLACK_TOKEN || !payload.channel) return;
         try {
             await notify(method, payload);
         } catch (error) {

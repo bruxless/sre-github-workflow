@@ -12,7 +12,7 @@ In the organization or consuming repository Actions settings:
 | Variable | `INFLUXDB_INSTANCE_ID` | Numeric Grafana Cloud Metrics instance ID (Prometheus username) |
 | Secret | `INFLUXDB_TOKEN` | Dedicated Cloud Access Policy token with metrics write permission on the intended stack |
 
-Grant the consuming repositories access to these variables and the secret. The caller must pass the variables through `with.influxdb_url` and `with.influxdb_instance_id`, and the secret through `secrets.INFLUXDB_TOKEN`. The provided Maven and npm example callers already do this. Configure `metrics.influxdb` in the project `.github/ci-config.yaml`:
+Grant the consuming repositories access to these variables and the secret. The reusable workflow automatically reads these GitHub variables if its connection inputs are empty. Existing explicit `with.influxdb_url` and `with.influxdb_instance_id` inputs take precedence and remain supported. Pass the secret through `secrets.INFLUXDB_TOKEN`. The provided Maven and npm example callers already do this. Configure `metrics.influxdb` in the project `.github/ci-config.yaml`:
 
 ```yaml
 metrics:

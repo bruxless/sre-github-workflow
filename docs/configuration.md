@@ -2,7 +2,7 @@
 
 [Back to README](../README.md) · [Workflow reference](workflows.md) · [Operations](operations.md)
 
-**Scope:** the integrity and validation revision, branch reference `v2`, configuration schema version 1. This is a source-derived reference, not a certification of a live GitHub run.
+**Scope:** the 2.0.0 stabilization candidate, branch reference `v2`, configuration schema version 1. This is a source-derived reference, not a certification of a live GitHub run.
 
 ## 1. Consumer setup
 
@@ -12,7 +12,7 @@ The project owns its caller workflows, CI configuration, POM or npm scripts, Doc
 
 | Input | Type | Required | Default |
 | --- | --- | --- | --- |
-| `project_name` | string | true | — |
+| `project_name` | string | false | — (deprecated compatibility label) |
 | `config_file` | string | true | — |
 | `slack_channel_id_ci` | string | false | — |
 | `slack_channel_id_ci_release` | string | false | — |
@@ -27,7 +27,7 @@ The project owns its caller workflows, CI configuration, POM or npm scripts, Doc
 
 | Secret | Required |
 | --- | --- |
-| `SLACK_BOT_TOKEN` | true |
+| `SLACK_BOT_TOKEN` | false |
 | `SONAR_TOKEN` | false |
 | `AWS_ACCESS_KEY_ID` | false |
 | `AWS_SECRET_ACCESS_KEY` | false |
@@ -37,7 +37,7 @@ The project owns its caller workflows, CI configuration, POM or npm scripts, Doc
 
 | Input | Type | Required | Default |
 | --- | --- | --- | --- |
-| `project_name` | string | true | — |
+| `project_name` | string | false | — (deprecated compatibility label) |
 | `config_file` | string | true | — |
 | `slack_channel_id_ci` | string | false | — |
 | `slack_channel_id_ci_release` | string | false | — |
@@ -52,25 +52,48 @@ The project owns its caller workflows, CI configuration, POM or npm scripts, Doc
 
 | Secret | Required |
 | --- | --- |
-| `SLACK_BOT_TOKEN` | true |
+| `SLACK_BOT_TOKEN` | false |
 | `SONAR_TOKEN` | false |
 | `AWS_ACCESS_KEY_ID` | false |
 | `AWS_SECRET_ACCESS_KEY` | false |
 | `INFLUXDB_TOKEN` | false |
 
-`project_name` is a caller interface field; the effective artifact metadata comes from the actual POM or package.json, not this label. Only the Slack token is required by the caller interface. Sonar and AWS parameters/secrets are checked when the relevant operation is requested. Nested workflows receive only the secrets they need. The caller grants `contents: write` and `actions: write`; jobs restrict these where applicable. Do not put credentials in the YAML configuration.
+`project_name` is an optional deprecated compatibility label; the effective artifact metadata comes from the actual POM or package.json. Existing callers can keep passing it. No external service secret is required by the caller interface itself. Sonar and AWS parameters/secrets are checked when the relevant operation is requested. Nested workflows receive only the secrets they need. The caller grants `contents: write` and `actions: write`; jobs restrict these where applicable. Do not put credentials in the YAML configuration.
 
-### Organization variables and optional credentials
+### Configuration ownership and precedence
 
-Explicit nonempty caller inputs override organization/repository variables. Configure `SLACK_CHANNEL_ID_CI`, `SLACK_CHANNEL_ID_CI_RELEASE`, `SONAR_ORGANIZATION`, `SONAR_HOST_URL`, `AWS_REGION` and `AWS_ECR_URL` in GitHub Settings → Secrets and variables → Actions → Variables. Allow each consumer repository to access the relevant organization variables. Sonar host falls back to `https://sonarcloud.io`; AWS region falls back to `eu-west-1`. Keep `sonar_project_key` project-specific. Existing explicit callers remain compatible.
+| Source | Responsibility |
+| --- | --- |
+| `ci-config.yaml` | Versioned project policy: builder, quality and security checks, runners, reporting, evidence and artifact paths. |
+| GitHub Actions Variables | Non-secret external service connection settings shared by repositories or scoped to one repository. |
+| GitHub Actions Secrets | Credentials, explicitly passed to the workflow and only to jobs that need them. |
+| Public workflow inputs | Configuration path, explicit connection overrides and release operation parameters. |
+| Internal environment variables | Transport to a script or CLI; not an additional user-configurable policy layer. |
 
-`SONAR_TOKEN`, organization and project key are required at scan time only when Sonar is enabled. AWS credentials and ECR URL are required only when Publish runs with at least one publishable image or chart. A Maven-only project can create a GitHub release without AWS. Existing Slack notification behavior remains best effort.
+For the integration settings below, resolution is **nonempty explicit input → GitHub Actions variable → default**. The project configuration schema does not accept connection settings or secrets.
+
+| Workflow input | GitHub variable | Fallback |
+| --- | --- | --- |
+| `slack_channel_id_ci` | `SLACK_CHANNEL_ID_CI` | None |
+| `slack_channel_id_ci_release` | `SLACK_CHANNEL_ID_CI_RELEASE` | None |
+| `sonar_organization` | `SONAR_ORGANIZATION` | None |
+| `sonar_host_url` | `SONAR_HOST_URL` | `https://sonarcloud.io` |
+| `aws_region` | `AWS_REGION` | `eu-west-1` |
+| `ecr_url` | `AWS_ECR_URL` | None |
+| `influxdb_url` | `INFLUXDB_URL` | None |
+| `influxdb_instance_id` | `INFLUXDB_INSTANCE_ID` | None |
+
+Configure these in GitHub Settings → Secrets and variables → Actions → Variables and grant relevant organization variables to the consuming repositories. Keep `sonar_project_key` explicit and project-specific; `cosign_kms_key` remains explicitly opt-in. Existing explicit callers remain compatible.
+
+`SONAR_TOKEN`, organization and project key are required at scan time only when Sonar is enabled. AWS credentials and ECR URL are required only when Publish runs with at least one publishable image or chart. A Maven-only project can create a GitHub release without AWS. Slack is optional: without its token or the destination channel, notifications for that destination are skipped; CI reporting and cleanup still execute. Grafana export is optional and warns when enabled but connection settings or its token are missing.
 
 The optional `cosign_kms_key` input accepts an `awskms://` URI. Leave it empty for ordinary publication. See [Operations](operations.md#integrity-provenance-and-optional-signing) for prerequisites and the optional separate attestation job.
 
 ## 2. Merge and validation rules
 
 Common defaults → selected builder defaults → project overrides → per-item defaults → strict schema validation → runner inheritance. Nested objects merge recursively; arrays replace, scalar values and explicit false override. `builder` and `preparation` are injected by the framework and rejected in user YAML. Unknown keys, inactive builder sections and duplicate image/chart names fail validation. `config_file` must resolve to a regular file inside the checkout, including symlink resolution. Item paths are workspace-relative; generated files are validated again when used.
+
+Initialize computes the `collect_metrics` output once: badges enabled on any ref, **or** evidence enabled for the exact branch, **or** InfluxDB enabled for the exact branch. Build and Quality consume that decision without recomputing it. Collection does not enable scanners, change security enforcement, or authorize publication. Grafana export uses the same branch eligibility function; badge publication, evidence retention and publication/concurrency remain independent. Initialize and Finalize deliberately use fixed GitHub-hosted runners: Initialize must resolve the configuration before runner inheritance, and Finalize must work even when Initialize fails.
 
 ## 3. Complete common defaults
 
@@ -79,6 +102,11 @@ Common defaults → selected builder defaults → project overrides → per-item
 version: 1
 badges:
   enabled: false
+release:
+  evidence:
+    enabled: false
+    branches: [main]
+    retention_days: 90
 metrics:
   influxdb:
     enabled: false
@@ -153,6 +181,13 @@ helm:
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `version` | `1` | Only schema version 1 is supported. |
+| `badges.enabled` | `false` | Collect and report current indicators; publish persistent badges on exact main/develop branches. |
+| `release.evidence.enabled` | `false` | Generate evidence for selected successful branches. |
+| `release.evidence.branches` | `[main]` | Exact branch names, case-sensitive. |
+| `release.evidence.retention_days` | `90` | Requested artifact retention (1–90 days). |
+| `metrics.influxdb.enabled` | `false` | Export metrics independently of badges. |
+| `metrics.influxdb.branches` | `[main, develop]` | Exact branch names, case-sensitive. |
+| `metrics.influxdb.timeout` | `5s` | Export request timeout (1–30 seconds). |
 | `runners.default` | `ubuntu-26.04` | Default Linux runner label or array of labels. |
 | `runners.docker_build` | `null` | Null inherits runners.default; otherwise label or label array. |
 | `runners.docker_quality` | `null` | Null inherits runners.default; otherwise label or label array. |
@@ -576,7 +611,7 @@ CVE-2026-102554 exp:2027-01-01
 
 ## Optional Grafana Cloud metrics
 
-`metrics.influxdb.enabled` defaults to `false`; `metrics.influxdb.branches` defaults to `[main, develop]` (exact branch names), and `metrics.influxdb.timeout` defaults to `5s` (1–30 seconds). Pass the optional `influxdb_url`, `influxdb_instance_id` and `INFLUXDB_TOKEN` through the caller. See [Grafana Cloud dashboard](grafana.md) for configuration, metrics and import instructions.
+`metrics.influxdb.enabled` defaults to `false`; `metrics.influxdb.branches` defaults to `[main, develop]` (exact branch names), and `metrics.influxdb.timeout` defaults to `5s` (1–30 seconds). The connection inputs can be omitted when the GitHub variables are configured. Pass the `INFLUXDB_TOKEN` secret through the caller. See [Grafana Cloud dashboard](grafana.md) for configuration, metrics and import instructions.
 
 ## Optional private badges
 

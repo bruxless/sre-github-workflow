@@ -79,6 +79,8 @@ bash test/lint-workflows.sh
 bash test/release-ci-test.sh
 ```
 
+See [configuration stabilization validation](stabilization-validation.md) for the latest local validation results and remaining live checks.
+
 ## Audit and promotion checklist
 
 - [x] Remove obsolete scanner comparison fixture code and unlocked npm install fallbacks.

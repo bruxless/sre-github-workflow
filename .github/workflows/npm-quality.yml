@@ -11,10 +11,10 @@ on:
       slack_channel_id_ci:
         type: string
         required: false
-      evidence_enabled:
+      collect_metrics:
+        description: "Collect test and security metrics for badges, evidence or Grafana"
         type: string
-        required: false
-        default: "false"
+        required: true
       config:
         type: string
         required: true
@@ -165,7 +165,7 @@ jobs:
 
       - name: 📊 Collect SonarCloud badge metrics
         id: badge_sonar
-        if: ${{ !cancelled() && (fromJSON(inputs.config).badges.enabled || inputs.evidence_enabled == 'true' || (fromJSON(inputs.config).metrics.influxdb.enabled && github.ref_type == 'branch' && contains(fromJSON(inputs.config).metrics.influxdb.branches, github.ref_name))) && steps.sonar_scan.outcome == 'success' && (steps.sonar_gate.outcome == 'skipped' || contains(fromJSON('["PASSED","WARN","FAILED"]'), steps.sonar_gate.outputs.quality-gate-status)) }}
+        if: ${{ !cancelled() && inputs.collect_metrics == 'true' && steps.sonar_scan.outcome == 'success' && (steps.sonar_gate.outcome == 'skipped' || contains(fromJSON('["PASSED","WARN","FAILED"]'), steps.sonar_gate.outputs.quality-gate-status)) }}
         continue-on-error: true
         timeout-minutes: 2
         env:
@@ -226,7 +226,7 @@ jobs:
         id: dependency_scan
         if: ${{ !cancelled() && steps.trivy_setup.outcome == 'success' && steps.npm_sbom.outcome == 'success' }}
         env:
-          CI_BADGE_METRICS: ${{ (fromJSON(inputs.config).badges.enabled || inputs.evidence_enabled == 'true' || (fromJSON(inputs.config).metrics.influxdb.enabled && github.ref_type == 'branch' && contains(fromJSON(inputs.config).metrics.influxdb.branches, github.ref_name))) }}
+          CI_BADGE_METRICS: ${{ inputs.collect_metrics == 'true' }}
           TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy
           TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db:2,public.ecr.aws/aquasecurity/trivy-db:2
         run: node "$CI_RUNTIME/src/runtime.js" build-scan

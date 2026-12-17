@@ -63,7 +63,10 @@ describe('Workflow validation', () => {
             expect(job.steps.find(step => step.id === 'badge_sonar').if).toContain('steps.sonar_gate.outputs.quality-gate-status');
         }
     });
-    it('collects reporting metrics on all refs when badges are enabled, independently of publication', () => {
+    it('uses the single Initialize metrics decision for every reporting collector', () => {
+        const init = workflows['initialize.yml'];
+        expect(init.on.workflow_call.outputs.collect_metrics.value).toBe('${{ jobs.run.outputs.collect_metrics }}');
+        expect(init.jobs.run.outputs.collect_metrics).toBe('${{ steps.init.outputs.collect_metrics }}');
         const collectors = [
             ['maven-build.yml', 'unit_metrics'], ['maven-build.yml', 'integration_metrics'],
             ['maven-build.yml', 'badge_tests'], ['npm-build.yml', 'badge_tests'],
@@ -71,19 +74,34 @@ describe('Workflow validation', () => {
         ];
         for (const [file, id] of collectors) {
             const step = workflows[file].jobs.run.steps.find(step => step.id === id);
-            expect(step.if).toContain('fromJSON(inputs.config).badges.enabled || inputs.evidence_enabled');
-            expect(step.if).toContain('metrics.influxdb.enabled');
-            expect(step.if).not.toContain("github.ref_name == 'main'");
-            expect(step.if).not.toContain("github.ref_name == 'develop'");
+            expect(step.if).toContain("inputs.collect_metrics == 'true'");
+            expect(step.if).not.toContain('metrics.influxdb');
         }
         for (const file of ['maven-quality.yml', 'npm-quality.yml', 'docker-quality.yml', 'helm-quality.yml']) {
             const step = workflows[file].jobs.run.steps.find(step => step.env?.CI_BADGE_METRICS);
-            expect(step.env.CI_BADGE_METRICS).toContain('fromJSON(inputs.config).badges.enabled || inputs.evidence_enabled');
-            expect(step.env.CI_BADGE_METRICS).toContain('metrics.influxdb.enabled');
-            expect(step.env.CI_BADGE_METRICS).not.toMatch(/github\.ref_name == '(main|develop)'/);
+            expect(step.env.CI_BADGE_METRICS).toBe("${{ inputs.collect_metrics == 'true' }}");
+        }
+        for (const [, workflow] of ciEntryPoints) {
+            const builder = workflow.jobs.initialize.with.builder;
+            for (const id of [`${builder}-build`, `${builder}-quality`, 'docker-quality', 'helm-quality']) {
+                expect(workflow.jobs[id].with.collect_metrics).toBe('${{ needs.initialize.outputs.collect_metrics }}');
+            }
+            expect(workflow.jobs.publish.with.evidence_enabled).toBe('${{ needs.initialize.outputs.evidence_enabled }}');
         }
         const report = workflows['finalize.yml'].jobs.run.steps.find(step => step.run?.includes('/badges.js'));
         expect(report.if).toBe('${{ always() && inputs.badges_enabled }}');
+    });
+    it('preserves explicit integration overrides and falls back to Grafana variables', () => {
+        for (const [, workflow] of ciEntryPoints) {
+            const call = workflow.on.workflow_call;
+            expect(call.inputs.project_name.required).toBe(false);
+            expect(call.secrets.SLACK_BOT_TOKEN.required).toBe(false);
+            expect(workflow.jobs.finalize.with.influxdb_url).toBe('${{ inputs.influxdb_url || vars.INFLUXDB_URL }}');
+            expect(workflow.jobs.finalize.with.influxdb_instance_id).toBe('${{ inputs.influxdb_instance_id || vars.INFLUXDB_INSTANCE_ID }}');
+        }
+        for (const file of ['initialize.yml', 'finalize.yml']) {
+            expect(workflows[file].on.workflow_call.secrets.SLACK_BOT_TOKEN.required).toBe(false);
+        }
     });
     it('passes Slack retry identity to every potentially retried job before project work', () => {
         for (const [, workflow] of ciEntryPoints) {

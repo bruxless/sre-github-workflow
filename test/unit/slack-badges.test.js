@@ -22,7 +22,7 @@ const env = {
     GITHUB_REPOSITORY: 'bruxless/test', GITHUB_REF_TYPE: 'branch', GITHUB_REF_NAME: 'develop', GITHUB_SHA: 'source',
     GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '2', GITHUB_RUN_NUMBER: '10', GITHUB_SERVER_URL: 'https://github.com',
     CI_BADGES_ENABLED: 'true', PROJECT_VERSION: '1.0.0', RELEASE_ENABLED: 'true',
-    CI_CHANNEL: 'ci', RELEASE_CHANNEL: 'release', SLACK_TS: '123.456'
+    SLACK_TOKEN: 'token', CI_CHANNEL: 'ci', RELEASE_CHANNEL: 'release', SLACK_TS: '123.456'
 };
 const badgesUrl = 'https://github.com/bruxless/test/tree/ci-badges/develop';
 const sonarUrl = 'https://sonarcloud.io/dashboard?id=project&branch=develop';

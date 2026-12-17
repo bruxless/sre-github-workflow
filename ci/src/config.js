@@ -57,6 +57,18 @@ export function evidenceEnabled(config, branch, refType) {
         config.release.evidence.branches.includes(branch);
 }
 
+/** Metrics export is opt-in and limited to exact, case-sensitive branch names. */
+export function influxdbEnabled(config, branch, refType) {
+    return refType === 'branch' && config?.metrics?.influxdb?.enabled === true &&
+        config.metrics.influxdb.branches?.includes(branch) === true;
+}
+
+/** Collect reporting data independently of publication or scanner enforcement. */
+export function collectMetricsEnabled(config, branch, refType) {
+    return config.badges.enabled === true || evidenceEnabled(config, branch, refType) ||
+        influxdbEnabled(config, branch, refType);
+}
+
 /** Apply per-image and per-chart defaults without changing declaration order. */
 export function normalize(config) {
     const result = structuredClone(config);

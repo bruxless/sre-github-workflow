@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { influxdbEnabled } from './config.js';
 import { gateStatus } from './sonar-gate.js';
 import { annotation } from './reporting.js';
 import { overallStatus } from './finalize.js';
@@ -77,7 +78,7 @@ export async function exportMetrics(env, { request = fetch, read = readFileSync,
     const jobs = parse(env.RESULTS);
     const config = parse(jobs?.initialize?.outputs?.config);
     const settings = config?.metrics?.influxdb;
-    if (!settings?.enabled || env.GITHUB_REF_TYPE !== 'branch' || !settings.branches?.includes(env.GITHUB_REF_NAME)) return 'skipped';
+    if (!influxdbEnabled(config, env.GITHUB_REF_NAME, env.GITHUB_REF_TYPE)) return 'skipped';
     if (!env.INFLUXDB_URL || !env.INFLUXDB_INSTANCE_ID || !env.INFLUXDB_TOKEN) {
         warn('CI metrics export skipped: missing InfluxDB URL, instance ID or token');
         return 'skipped';

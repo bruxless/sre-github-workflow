@@ -1,6 +1,6 @@
 import { readFileSync, appendFileSync } from 'node:fs';
 import { parse } from 'yaml';
-import { branchRules, evidenceEnabled, resolveConfigFile } from './config.js';
+import { branchRules, collectMetricsEnabled, evidenceEnabled, influxdbEnabled, resolveConfigFile } from './config.js';
 import { builderConfiguration } from './builders.js';
 import { annotation, clean } from './reporting.js';
 
@@ -31,6 +31,7 @@ const outputs = {
     publish_enabled: rules.publish,
     release_enabled: rules.release,
     evidence_enabled: evidenceEnabled(config, process.env.GITHUB_REF_NAME, process.env.GITHUB_REF_TYPE),
+    collect_metrics: collectMetricsEnabled(config, process.env.GITHUB_REF_NAME, process.env.GITHUB_REF_TYPE),
     develop: rules.develop,
     build_number: `${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_NUMBER}`
 };
@@ -54,7 +55,9 @@ const overview = [
     ['Helm charts', `${config.helm.charts.length} (${config.helm.charts.filter(chart => chart.publish).length} publishable)`],
     ['Publication', enabled(rules.publish)],
     ['GitHub release', enabled(rules.release)],
-    ['Release evidence', enabled(outputs.evidence_enabled)]
+    ['Release evidence', enabled(outputs.evidence_enabled)],
+    ['CI metrics collection', enabled(outputs.collect_metrics)],
+    ['Grafana metrics export (this branch)', enabled(influxdbEnabled(config, process.env.GITHUB_REF_NAME, process.env.GITHUB_REF_TYPE))]
 ];
 const security = [
     ['SonarCloud', enabled(sonar.enabled)],

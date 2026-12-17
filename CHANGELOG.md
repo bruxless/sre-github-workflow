@@ -4,6 +4,7 @@
 
 Prepared for the first stable tag; promotion requires successful validation on GitHub.
 
+- Harmonize integration input/variable precedence, make Slack optional and the legacy project name optional, centralize metrics eligibility in Initialize, and document configuration ownership. Preserve existing consumer workflows.
 - Add framework-local ESLint, Ruff, JavaScript and Python coverage, optional SonarCloud with quality gate, CycloneDX/Trivy scans and per-run SVG quality badges.
 - Upgrade the framework test runner and coverage provider to Vitest 5.1.2 after the self-scan identified vulnerable old test tooling.
 - Verify release evidence before upload: complete registry records, archive checksums, publication identities and Docker SBOM hashes.

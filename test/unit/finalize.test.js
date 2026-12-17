@@ -6,7 +6,7 @@ const env = {
     GITHUB_REPOSITORY: 'bruxless/test', GITHUB_REF_NAME: 'main', GITHUB_RUN_NUMBER: '1',
     GITHUB_RUN_ID: '123', GITHUB_SERVER_URL: 'https://github.com',
     PROJECT_VERSION: '1.0.0', RELEASE_ENABLED: 'true', SLACK_TS: '123.456',
-    CI_CHANNEL: 'ci', RELEASE_CHANNEL: 'release'
+    SLACK_TOKEN: 'token', CI_CHANNEL: 'ci', RELEASE_CHANNEL: 'release'
 };
 
 function dependencies() {
@@ -48,6 +48,19 @@ describe('CI finalization', () => {
         expect(await finalize(env, deps)).toBe('success');
         expect(deps.warn).toHaveBeenCalledWith(expect.stringContaining('cleanup failed'));
         expect(deps.notify.mock.calls[1][1].text).toContain('Build Succeeded');
+    });
+    it('skips Slack without credentials but still cleans up and reports the result', async () => {
+        const deps = dependencies();
+        expect(await finalize({ ...env, SLACK_TOKEN: '' }, deps)).toBe('success');
+        expect(deps.notify).not.toHaveBeenCalled();
+        expect(deps.cleanup).toHaveBeenCalled();
+        expect(deps.writeSummary).toHaveBeenCalled();
+    });
+    it('skips only the unconfigured Slack destination', async () => {
+        const deps = dependencies();
+        expect(await finalize({ ...env, RELEASE_CHANNEL: '' }, deps)).toBe('success');
+        expect(deps.notify).toHaveBeenCalledTimes(1);
+        expect(deps.notify.mock.calls[0][0]).toBe('chat.update');
     });
     it('detects Slack API failures even with HTTP 200', async () => {
         await expect(slack('chat.update', {}, 'token', async () => ({ ok: true, json: async () => ({ ok: false, error: 'channel_not_found' }) }))).rejects.toThrow('channel_not_found');

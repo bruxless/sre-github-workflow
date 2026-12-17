@@ -11,10 +11,10 @@ on:
       slack_channel_id_ci:
         type: string
         required: false
-      evidence_enabled:
+      collect_metrics:
+        description: "Collect test and security metrics for badges, evidence or Grafana"
         type: string
-        required: false
-        default: "false"
+        required: true
       config:
         type: string
         required: true
@@ -80,7 +80,7 @@ jobs:
         id: security_scan
         if: ${{ fromJSON(inputs.config).security.trivy.helm.enabled }}
         env:
-          CI_BADGE_METRICS: ${{ (fromJSON(inputs.config).badges.enabled || inputs.evidence_enabled == 'true' || (fromJSON(inputs.config).metrics.influxdb.enabled && github.ref_type == 'branch' && contains(fromJSON(inputs.config).metrics.influxdb.branches, github.ref_name))) }}
+          CI_BADGE_METRICS: ${{ inputs.collect_metrics == 'true' }}
           TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy
         shell: bash
         run: |

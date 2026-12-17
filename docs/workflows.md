@@ -88,7 +88,7 @@ All maintained CI jobs after Initialize receive `slack_initialize_attempt` (opti
 
 ## `initialize.yml`
 
-Send Slack first, resolve branch policy, merge configuration and output normalized JSON. No build is performed.
+Optionally notify Slack first, resolve branch policy, merge configuration and output normalized JSON. Initialize also computes `collect_metrics` for all six Build/Quality reporting consumers; the flag does not change artifact publication or quality policy. No build is performed.
 
 | Input | Type | Required | Default |
 | --- | --- | --- | --- |
@@ -96,9 +96,9 @@ Send Slack first, resolve branch policy, merge configuration and output normaliz
 | `config_file` | string | true | — |
 | `slack_channel_id_ci` | string | true | — |
 
-Secrets: `SLACK_BOT_TOKEN` (required).
+Secrets: `SLACK_BOT_TOKEN` (optional; missing token or destination skips notification).
 
-Outputs: `config`, `docker_enabled`, `helm_enabled`, `publish_enabled`, `release_enabled`, `develop`, `build_number`, `slack_message_ts`, `slack_initialize_attempt`.
+Outputs: `config`, `docker_enabled`, `helm_enabled`, `publish_enabled`, `release_enabled`, `evidence_enabled`, `collect_metrics`, `develop`, `build_number`, `slack_message_ts`, `slack_initialize_attempt`.
 
 Runner: `ubuntu-26.04`.
 
@@ -138,6 +138,7 @@ Build the Maven reactor once for artifact transfer, retaining the five explicitl
 | Input | Type | Required | Default |
 | --- | --- | --- | --- |
 | `config` | string | true | — |
+| `collect_metrics` | string | true | — (Initialize output) |
 | `build_number` | string | true | — |
 | `develop` | string | true | — |
 
@@ -161,13 +162,13 @@ Runner: `${{ fromJSON(inputs.config).runners.build }}`.
 | 10 | 🧹 Remove stale Maven SBOM | `rm -f target/bom.json target/bom.xml` | `${{ fromJSON(inputs.config).security.trivy.build.enabled \|\| fromJSON(inputs.config).security.sbom.build.enabled }}` | No |
 | 11 | 🔨 Maven compile | `mvn -B compile -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"` | Default success gating | No |
 | 12 | 🧪 Maven unit tests | `mvn -B test -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"` | Default success gating | No |
-| 13 | 📊 Collect unit test metrics | `python3 "$CI_RUNTIME/src/test-summary.py" maven --badge-metrics` | `${{ always() && (fromJSON(inputs.config).badges.enabled \|\| inputs.evidence_enabled == 'true' \|\| (fromJSON(inputs.config).metrics.influxdb.enabled && github.ref_type == 'branch' && contains(fromJSON(inputs.config).metrics.influxdb.branches, github.ref_name))) && (steps.unit_tests.outcome == 'success' \|\| steps.unit_tests.outcome == 'failure') }}` | Yes |
+| 13 | 📊 Collect unit test metrics | `python3 "$CI_RUNTIME/src/test-summary.py" maven --badge-metrics` | `${{ always() && inputs.collect_metrics == 'true' && (steps.unit_tests.outcome == 'success' \|\| steps.unit_tests.outcome == 'failure') }}` | Yes |
 | 14 | 📦 Maven package | `mvn -B package -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"` | Default success gating | No |
 | 15 | 🧪 Maven integration tests | `mvn -B integration-test verify -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"` | Default success gating | No |
-| 16 | 📊 Collect integration test metrics | `python3 "$CI_RUNTIME/src/test-summary.py" maven --badge-metrics` | `${{ always() && (fromJSON(inputs.config).badges.enabled \|\| inputs.evidence_enabled == 'true' \|\| (fromJSON(inputs.config).metrics.influxdb.enabled && github.ref_type == 'branch' && contains(fromJSON(inputs.config).metrics.influxdb.branches, github.ref_name))) && (steps.integration_tests.outcome == 'success' \|\| steps.integration_tests.outcome == 'failure') }}` | Yes |
+| 16 | 📊 Collect integration test metrics | `python3 "$CI_RUNTIME/src/test-summary.py" maven --badge-metrics` | `${{ always() && inputs.collect_metrics == 'true' && (steps.integration_tests.outcome == 'success' \|\| steps.integration_tests.outcome == 'failure') }}` | Yes |
 | 17 | 📦 Maven install | `mvn -B install -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"` | Default success gating | No |
 | 18 | 🔍 Validate and transfer Maven SBOM | `rm -f "$RUNNER_TEMP/build/maven-bom.json"` (see workflow for complete script) | `${{ fromJSON(inputs.config).security.trivy.build.enabled }}` | No |
-| 19 | 📊 Merge badge test metrics | `python3 "$CI_RUNTIME/src/test-summary.py" maven --merge-badge-metrics` | `${{ always() && (fromJSON(inputs.config).badges.enabled \|\| inputs.evidence_enabled == 'true' \|\| (fromJSON(inputs.config).metrics.influxdb.enabled && github.ref_type == 'branch' && contains(fromJSON(inputs.config).metrics.influxdb.branches, github.ref_name))) }}` | Yes |
+| 19 | 📊 Merge badge test metrics | `python3 "$CI_RUNTIME/src/test-summary.py" maven --merge-badge-metrics` | `${{ always() && inputs.collect_metrics == 'true' }}` | Yes |
 | 20 | 📊 Summarize available test reports | `if [[ -n "${CI_RUNTIME:-}" ]] && command -v python3 >/dev/null 2>&1` (see workflow for complete script) | `${{ always() }}` | Yes |
 | 21 | 📤 Upload build-test-logs | `actions/upload-artifact@v7 · build-test-logs` | `${{ failure() }}` | No |
 | 22 | 📤 Upload build-test-reports | `actions/upload-artifact@v7 · build-test-reports` | `${{ always() }}` | No |
@@ -313,6 +314,7 @@ Restore the same POMs, targets and reactor dependencies. Analyze with Sonar Mave
 | Input | Type | Required | Default |
 | --- | --- | --- | --- |
 | `config` | string | true | — |
+| `collect_metrics` | string | true | — (Initialize output) |
 | `build_number` | string | true | — |
 | `project_version` | string | true | — |
 | `sonar_organization` | string | false | — |
@@ -341,7 +343,7 @@ Runner: `${{ fromJSON(inputs.config).runners.quality }}`.
 | 11 | 🔍 Validate SonarCloud configuration | `for key in SONAR_TOKEN SONAR_ORG SONAR_HOST SONAR_PROJECT` (see workflow for complete script) | `${{ fromJSON(inputs.config).security.sonar.enabled }}` | No |
 | 12 | 🔍 SonarCloud scan | `mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" "-Dsonar.organization=$SONAR_ORG" "-Dsonar.host.url=$SONAR_HOST" "-Dsonar.projectKey=$SONAR_PROJECT" --file "$POM_FILE"` | `${{ fromJSON(inputs.config).security.sonar.enabled }}` | No |
 | 13 | 🛡️ SonarCloud quality gate | `node "$CI_RUNTIME/src/sonar-gate.js"` | `${{ fromJSON(inputs.config).security.sonar.enabled && fromJSON(inputs.config).security.sonar.quality_gate && inputs.publish_enabled == 'true' }}` | No |
-| 14 | 📊 Collect SonarCloud badge metrics | `node "$CI_RUNTIME/src/badge-sonar.js"` | `${{ !cancelled() && (fromJSON(inputs.config).badges.enabled \|\| inputs.evidence_enabled == 'true' \|\| (fromJSON(inputs.config).metrics.influxdb.enabled && github.ref_type == 'branch' && contains(fromJSON(inputs.config).metrics.influxdb.branches, github.ref_name))) && steps.sonar_scan.outcome == 'success' }}` | Yes |
+| 14 | 📊 Collect SonarCloud badge metrics | `node "$CI_RUNTIME/src/badge-sonar.js"` | `${{ !cancelled() && inputs.collect_metrics == 'true' && steps.sonar_scan.outcome == 'success' && (steps.sonar_gate.outcome == 'skipped' \|\| contains(fromJSON('["PASSED","WARN","FAILED"]'), steps.sonar_gate.outputs.quality-gate-status)) }}` | Yes |
 | 15 | 📊 SonarCloud summary | `printf '## SonarCloud\n\n- Configuration check: %s\n- Analysis: %s\n- Quality gate step: %s\n' "$CONFIG_RESULT" "$SCAN_RESULT" "$GATE_RESULT" >> "$GITHUB_STEP_SUMMARY"` (see workflow for complete script) | `${{ !cancelled() && fromJSON(inputs.config).security.sonar.enabled }}` | Yes |
 | 16 | 💾 Restore Trivy cache | `actions/cache/restore@v6` | `${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}` | No |
 | 17 | 🛡️ Setup Trivy | `$/ci/actions/setup-trivy` | `${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}` | No |
@@ -436,6 +438,7 @@ Resolve and apply the CI version, verify required scripts, install from lockfile
 | Input | Type | Required | Default |
 | --- | --- | --- | --- |
 | `config` | string | true | — |
+| `collect_metrics` | string | true | — (Initialize output) |
 | `build_number` | string | true | — |
 | `develop` | string | true | — |
 
@@ -549,6 +552,7 @@ Restore build outputs; reinstall dependencies without Cypress binary download; l
 | Input | Type | Required | Default |
 | --- | --- | --- | --- |
 | `config` | string | true | — |
+| `collect_metrics` | string | true | — (Initialize output) |
 | `project_version` | string | true | — |
 | `publish_enabled` | string | true | — |
 | `sonar_organization` | string | false | — |
@@ -577,7 +581,7 @@ Runner: `${{ fromJSON(inputs.config).runners.quality }}`.
 | 12 | 🔍 Validate SonarCloud configuration | `for key in SONAR_TOKEN SONAR_ORG SONAR_HOST SONAR_PROJECT` (see workflow for complete script) | `${{ fromJSON(inputs.config).security.sonar.enabled }}` | No |
 | 13 | 🔍 SonarCloud scan | `SonarSource/sonarqube-scan-action@v8.3.0` | `${{ fromJSON(inputs.config).security.sonar.enabled }}` | No |
 | 14 | 🛡️ SonarCloud quality gate | `node "$CI_RUNTIME/src/sonar-gate.js"` | `${{ fromJSON(inputs.config).security.sonar.enabled && fromJSON(inputs.config).security.sonar.quality_gate && inputs.publish_enabled == 'true' }}` | No |
-| 15 | 📊 Collect SonarCloud badge metrics | `node "$CI_RUNTIME/src/badge-sonar.js"` | `${{ !cancelled() && (fromJSON(inputs.config).badges.enabled \|\| inputs.evidence_enabled == 'true' \|\| (fromJSON(inputs.config).metrics.influxdb.enabled && github.ref_type == 'branch' && contains(fromJSON(inputs.config).metrics.influxdb.branches, github.ref_name))) && steps.sonar_scan.outcome == 'success' }}` | Yes |
+| 15 | 📊 Collect SonarCloud badge metrics | `node "$CI_RUNTIME/src/badge-sonar.js"` | `${{ !cancelled() && inputs.collect_metrics == 'true' && steps.sonar_scan.outcome == 'success' && (steps.sonar_gate.outcome == 'skipped' \|\| contains(fromJSON('["PASSED","WARN","FAILED"]'), steps.sonar_gate.outputs.quality-gate-status)) }}` | Yes |
 | 16 | 📊 SonarCloud summary | `printf '## SonarCloud\n\n- Configuration check: %s\n- Analysis: %s\n- Quality gate step: %s\n' "$CONFIG_RESULT" "$SCAN_RESULT" "$GATE_RESULT" >> "$GITHUB_STEP_SUMMARY"` (see workflow for complete script) | `${{ !cancelled() && fromJSON(inputs.config).security.sonar.enabled }}` | Yes |
 | 17 | 📋 Generate npm SBOM | `rm -f target/bom.json target/bom.xml` (see workflow for complete script) | `${{ !cancelled() && steps.npm_install.outcome == 'success' && (fromJSON(inputs.config).security.sbom.build.enabled \|\| fromJSON(inputs.config).security.trivy.build.enabled) }}` | No |
 | 18 | 💾 Restore Trivy cache | `actions/cache/restore@v6` | `${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}` | No |
@@ -772,6 +776,7 @@ Load the exported images, verify local image identities, generate CycloneDX SBOM
 | Input | Type | Required | Default |
 | --- | --- | --- | --- |
 | `config` | string | true | — |
+| `collect_metrics` | string | true | — (Initialize output) |
 | `project_version` | string | true | — |
 
 Includes the common Slack retry interface described above.
@@ -891,6 +896,7 @@ Download packaged charts, lint and scan for misconfigurations. Helm lint fails f
 | Input | Type | Required | Default |
 | --- | --- | --- | --- |
 | `config` | string | true | — |
+| `collect_metrics` | string | true | — (Initialize output) |
 | `project_version` | string | true | — |
 
 Includes the common Slack retry interface described above.
@@ -1111,7 +1117,7 @@ Always attempt summary and notification; clean temporary artifacts only after ov
 | `slack_channel_id_ci` | string | true | — |
 | `slack_channel_id_ci_release` | string | true | — |
 
-Secrets: `SLACK_BOT_TOKEN` (required).
+Secrets: `SLACK_BOT_TOKEN` (optional; missing token or destination skips notification).
 
 Includes the common Slack retry interface described above.
 
