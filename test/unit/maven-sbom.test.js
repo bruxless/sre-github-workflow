@@ -101,7 +101,7 @@ fs.writeFileSync(args[args.indexOf('--output') + 1], JSON.stringify(report));
         expect(comparison().complete).toBe(false);
         expect(comparison().results[1].status).toBe('error');
 
-        // The existing filesystem command remains unchanged for npm.
+        // The original filesystem command remains available during the experiment.
         expect(execute('build-scan').status).toBe(0);
         expect(scans()).toHaveLength(1);
         expect(scans()[0][0]).toBe('fs');

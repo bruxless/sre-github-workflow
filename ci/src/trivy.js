@@ -1,5 +1,6 @@
 import { annotation } from './reporting.js';
 import { spawnSync } from 'node:child_process';
+import { performance } from 'node:perf_hooks';
 import { appendFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 
@@ -90,7 +91,9 @@ export function scanTargets(title, targets, execute = spawnSync, summaryFile = p
     const outcomes = [];
     for (const target of targets) {
         console.log(`\nScanning: ${clean(target.target)}`);
+        const start = performance.now();
         const outcome = scanTarget(target, execute);
+        outcome.seconds = Math.round((performance.now() - start) / 100) / 10;
         outcomes.push(outcome);
         console.log(describe(outcome));
     }

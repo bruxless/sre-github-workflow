@@ -193,6 +193,26 @@ const commands = {
             { mode: 'offline', ...offline, jsonFile: report('trivy-build-offline.json') }
         ], report('trivy-comparison.json'));
     },
+    'compare-npm-scans': () => {
+        const policy = config.security.trivy.build;
+        if (!policy.enabled) return;
+        const sbom = resolve('target/bom.json');
+        const baseline = vulnerabilityTarget('fs', '.', report('trivy-build.sarif'), policy,
+            ['--skip-dirs', 'node_modules', '--skip-dirs', 'dist', '--skip-dirs', 'target']);
+        const candidate = vulnerabilityTarget('sbom', sbom, report('trivy-build-sbom.sarif'), policy);
+        candidate.validate = () => {
+            if (!config.security.sbom.build.enabled) throw new Error('npm SBOM generation is disabled');
+            const bom = JSON.parse(readFileSync(sbom, 'utf8'));
+            if (bom.bomFormat !== 'CycloneDX' || !bom.components?.length || !Array.isArray(bom.dependencies)) {
+                throw new Error('Expected npm CycloneDX JSON with components and dependency graph');
+            }
+            if (bom.metadata?.component?.version !== version) throw new Error('npm SBOM project version does not match the current build');
+        };
+        compareBuildScans([
+            { mode: 'fs', ...baseline, jsonFile: report('trivy-build-fs.json') },
+            { mode: 'sbom', ...candidate, jsonFile: report('trivy-build-sbom.json') }
+        ], report('trivy-comparison.json'), { label: 'npm' });
+    },
     'docker-lint': () => {
         const failures = [];
         const lines = [];
@@ -314,6 +334,51 @@ const commands = {
             ({ ...vulnerabilityTarget('image', imageReference(image), report(`trivy-docker-${image.name}.sarif`), policy),
                 ignoreFile: resolve(transfer, 'docker/trivyignore.txt') })
         ));
+    },
+
+    // Temporary Docker experiment: retain Syft publication evidence and the existing image policy.
+    'compare-docker-scans': () => {
+        const policy = config.security.trivy.docker;
+        if (!policy.enabled) return;
+        const images = publishableImages();
+        const dir = resolve(env.RUNNER_TEMP, 'trivy-docker-comparison');
+        rmSync(dir, { recursive: true, force: true });
+        mkdirSync(dir, { recursive: true });
+        const ignoreFile = resolve(transfer, 'docker/trivyignore.txt');
+        const baselines = images.map(image => ({
+            mode: 'image',
+            ...vulnerabilityTarget('image', imageReference(image), report(`trivy-docker-${image.name}.sarif`), policy),
+            ignoreFile, jsonFile: resolve(dir, `${image.name}-image.json`)
+        }));
+        // Report all reference results together, exactly once, for existing CI metrics.
+        const outcomes = scanTargets('Docker vulnerability scan', baselines);
+        for (const [index, image] of images.entries()) {
+            const reference = imageReference(image);
+            const syft = report(`docker-sbom-${image.name}.json`);
+            if (config.security.sbom.docker.enabled && existsSync(syft)) copyFileSync(syft, resolve(dir, `${image.name}-syft-sbom.cdx.json`));
+            const sbom = resolve(dir, `${image.name}-trivy-sbom.cdx.json`);
+            const candidate = {
+                mode: 'sbom',
+                target: sbom,
+                file: resolve(dir, `${image.name}-sbom.sarif`),
+                jsonFile: resolve(dir, `${image.name}-sbom.json`),
+                ignoreFile,
+                blocking: policy.fail_on_vulnerability,
+                args: ['sbom', '--scanners', 'vuln', '--severity', policy.severity, '--timeout', policy.timeout,
+                    '--pkg-types', 'os,library', ...(policy.ignore_unfixed ? ['--ignore-unfixed'] : []), sbom],
+                prepare: () => {
+                    rmSync(sbom, { force: true });
+                    const id = imageId(reference);
+                    run('trivy', ['image', '--image-src', 'docker', '--format', 'cyclonedx',
+                        '--pkg-types', 'os,library', '--timeout', policy.timeout, '--output', sbom, reference]);
+                    if (imageId(reference) !== id) throw new Error(`Image changed during SBOM generation: ${image.name}`);
+                    const bom = JSON.parse(readFileSync(sbom, 'utf8'));
+                    if (bom.bomFormat !== 'CycloneDX' || !bom.components?.length) throw new Error('Invalid image CycloneDX SBOM');
+                }
+            };
+            compareBuildScans([baselines[index], candidate], resolve(dir, `${image.name}-comparison.json`),
+                { label: `Docker: ${image.name}`, referenceOutcome: outcomes[index] });
+        }
     },
 
     // Export one archive to preserve shared layers and avoid an uncompressed TAR on disk.

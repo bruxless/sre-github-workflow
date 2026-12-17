@@ -235,6 +235,17 @@ it('transfers the Maven SBOM before generating the existing build checksum manif
     expect(build[validate].if).toBe("${{ fromJSON(inputs.config).security.trivy.build.enabled }}");
     const quality = workflows['maven-quality.yml'].jobs.run.steps;
     expect(quality.find(step => step.id === 'dependency_scan').run).toContain('compare-maven-scans');
-    expect(workflows['npm-quality.yml'].jobs.run.steps.find(step => step.id === 'dependency_scan').run).toContain('build-scan');
+    expect(workflows['npm-quality.yml'].jobs.run.steps.find(step => step.id === 'dependency_scan').run).toContain('compare-npm-scans');
     expect(quality.findIndex(step => step.name.includes('Verify transfer checksums'))).toBeLessThan(quality.findIndex(step => step.id === 'dependency_scan'));
+});
+
+it('uses the temporary comparisons without changing Docker publication artifacts', () => {
+    const npm = workflows['npm-quality.yml'].jobs.run.steps;
+    expect(npm.find(step => step.id === 'dependency_scan').run).toContain('compare-npm-scans');
+    expect(npm.find(step => step.with?.name === 'build-trivy-comparison')).toBeDefined();
+    const docker = workflows['docker-quality.yml'].jobs.run.steps;
+    expect(docker.find(step => step.id === 'security_scan').run).toContain('compare-docker-scans');
+    expect(docker.find(step => step.with?.name === 'docker-trivy-comparison').with.path).toContain('trivy-docker-comparison/');
+    expect(docker.find(step => step.name.includes('Generate Docker SBOM')).run).toContain('docker-sbom');
+    expect(docker.find(step => step.with?.name === 'release-docker-quality').with.path).toBe('${{ runner.temp }}/ci-reports');
 });

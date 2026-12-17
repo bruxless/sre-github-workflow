@@ -2,9 +2,7 @@
 
 ## Unreleased
 
-- Temporary v2-trivy experiment: compare three Maven dependency scans without new configuration options.
-
-- Add opt-in Maven Trivy CycloneDX SBOM scanning and experimental comparison of the existing online filesystem scan, SBOM, and offline filesystem scan; retain baseline policy and metrics in compare mode, and expose standalone offline mode.
+- Temporary v2-trivy experiment: compare Maven, npm and Docker dependency scans without new configuration options.
 
 - Make release evidence branch selection configurable (exact names; defaults to main); allow artifact-only evidence on successful non-release builds without changing publication rules.
 

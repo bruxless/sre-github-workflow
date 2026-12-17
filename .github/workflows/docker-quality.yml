@@ -72,7 +72,7 @@ jobs:
       - name: 🛡️ Setup Trivy
         if: ${{ fromJSON(inputs.config).security.trivy.docker.enabled }}
         uses: $/ci/actions/setup-trivy
-      - name: 🛡️ Scan Docker images with Trivy
+      - name: 🛡️ Compare Docker image scans with Trivy
         id: security_scan
         if: ${{ fromJSON(inputs.config).security.trivy.docker.enabled }}
         env:
@@ -82,7 +82,17 @@ jobs:
           TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db:1,public.ecr.aws/aquasecurity/trivy-java-db:1
         shell: bash
         run: |
-          node "$CI_RUNTIME/src/runtime.js" docker-scan
+          node "$CI_RUNTIME/src/runtime.js" compare-docker-scans
+
+      - name: 📤 Upload Docker Trivy comparison details
+        if: ${{ always() && fromJSON(inputs.config).security.trivy.docker.enabled }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: docker-trivy-comparison
+          path: ${{ runner.temp }}/trivy-docker-comparison/
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: ignore
 
       # Preserve available reports even when a security check fails.
       - name: 📤 Upload release-docker-quality
