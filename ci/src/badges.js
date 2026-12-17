@@ -124,7 +124,7 @@ export function renderFiles(metrics) {
 }
 
 const summaryIcons = { green: '🟢', orange: '🟠', red: '🔴', gray: '⚪', blue: '🔵' };
-const summaryText = value => xml(clean(value)).replace(/[|\\`*_\[\]]/g, char => `&#${char.charCodeAt(0)};`);
+const summaryText = value => xml(clean(value)).replace(/[|\\`*_[\]]/g, char => `&#${char.charCodeAt(0)};`);
 
 /** Render the current run's metrics, with optional immutable links to its private SVGs. */
 export function renderBadgeSummary(metrics, publication) {
@@ -161,10 +161,18 @@ function writeBadgeSummary(metrics, publication, file) {
 }
 
 /** Use GitHub's Git Data API to atomically replace one branch directory, without force-pushing. */
-export function githubApi(method, endpoint, body) {
+export async function githubApi(method, endpoint, body, { execute = spawnSync, pause = delay } = {}) {
     const args = ['api', '--method', method, endpoint];
     if (body !== undefined) args.push('--input', '-');
-    const result = spawnSync('gh', args, { encoding: 'utf8', input: body === undefined ? undefined : JSON.stringify(body), timeout: 20000, maxBuffer: 8 * 1024 * 1024 });
+    const request = () => execute('gh', args, { encoding: 'utf8', input: body === undefined ? undefined : JSON.stringify(body), timeout: 20000, maxBuffer: 8 * 1024 * 1024 });
+    let result = request();
+    // gh stderr does not reliably expose Retry-After; do not retry rate limits or writes.
+    const status = Number(result.stderr?.match(/HTTP (\d{3})/)?.[1]);
+    if (method === 'GET' && result.status !== 0 &&
+        ([502, 503, 504].includes(status) || result.error?.code === 'ETIMEDOUT')) {
+        await pause(1000);
+        result = request();
+    }
     if (result.status !== 0) {
         const error = new Error(`GitHub API ${method} ${endpoint}: ${result.stderr?.trim() || result.error?.message || 'request failed'}`);
         error.status = Number(result.stderr?.match(/HTTP (\d{3})/)?.[1]);

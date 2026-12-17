@@ -7,6 +7,7 @@ import { basename, resolve } from 'node:path';
 // Keep policy findings distinct from Trivy's normal execution error (exit 1).
 const FINDINGS_EXIT_CODE = 10;
 const severities = ['UNKNOWN', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+// eslint-disable-next-line no-control-regex -- Strip control characters from external input.
 const clean = value => String(value ?? '').replace(/[\x00-\x1f\x7f]/g, ' ');
 
 /** Read findings from the same SARIF report retained as a CI artifact. */

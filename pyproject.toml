@@ -1,0 +1,13 @@
+[tool.ruff]
+target-version = "py312"
+src = ["ci/src", "test"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.coverage.run]
+source = ["ci/src"]
+relative_files = true
+
+[tool.coverage.report]
+include = ["ci/src/*.py"]

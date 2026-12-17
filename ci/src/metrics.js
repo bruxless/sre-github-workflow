@@ -4,6 +4,7 @@ import { annotation } from './reporting.js';
 import { overallStatus } from './finalize.js';
 
 const parse = value => { try { return JSON.parse(value || 'null'); } catch { return null; } };
+// eslint-disable-next-line no-control-regex -- Strip control characters from external input.
 const escapeTag = value => String(value).replace(/[\x00-\x1f\x7f]/g, '_').replace(/[\\ ,=]/g, '\\$&');
 
 /** Export numeric fields only; omit unknown values rather than inventing zeroes. */

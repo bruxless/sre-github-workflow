@@ -157,12 +157,13 @@ To add a builder, register it explicitly, provide defaults and schema, implement
 Local checks:
 
 ```bash
-npm install --prefix ci --omit=dev --ignore-scripts
-npm install --prefix test --ignore-scripts
-npm test --prefix test
+npm ci --prefix ci --omit=dev --ignore-scripts
+npm ci --prefix test --ignore-scripts
+npm run lint --prefix test
+npm run coverage --prefix test
 ```
 
-The framework test workflow runs actionlint (with ShellCheck for inline scripts), standalone ShellCheck, Bash syntax checks and Vitest. The runtime and test installation steps prefer `npm ci` when a committed lockfile exists. Registry access was unavailable when preparing this revision, so the two framework lockfiles still need to be generated and committed. Until then the install steps explicitly warn and fall back to `npm install`. Before rollout, validate the GitHub workflow interfaces, action/tool availability, one feature-branch build and one publishing build, and a dry-run release. Keep version changes separate from documentation or observability changes. The legacy `js-qa-ci-default.yml` remains outside the refactored build contract.
+The framework workflow requires committed npm lockfiles and checks JavaScript, Python, workflow and Bash code. Coverage, CycloneDX inventories, Trivy SARIF and SVG badges are retained in the private run artifact. SonarCloud is opt-in. See [framework quality](framework-quality.md). The legacy `js-qa-ci-default.yml` remains outside the refactored build contract.
 
 
 ## Integrity, provenance and optional signing
@@ -181,20 +182,15 @@ Non-publishing branches cancel superseded runs in the same workflow/branch. `dev
 
 The separate validation repository archive contains small Maven and npm fixtures, ordered Docker builds, Helm charts, a failing test and Trivy exclusion scenarios. Import it into `bruxless/sre-github-workflow-validation`, configure its dedicated Slack channel, and run on `validation/**` branches only. These fixtures deliberately never publish or deploy. Real publication/signature/attestation checks require isolated ECR and suitable permissions.
 
-Generate the missing framework lockfiles on a machine with npm registry access:
+Run `bash test/lint-workflows.sh` with actionlint and ShellCheck installed. The linter normalizes the GitHub `$/` references only in a disposable copy. The legacy QA workflow remains out of scope. Use the existing lockfiles with `npm ci`; regenerate them intentionally when updating dependencies.
 
-```bash
-npm install --prefix ci --package-lock-only --ignore-scripts
-npm install --prefix test --package-lock-only --ignore-scripts
-npm ci --prefix ci --omit=dev --ignore-scripts
-npm ci --prefix test --ignore-scripts
-npm test --prefix test
-```
-
-Commit both lockfiles; then remove the transitional install fallbacks. Run `bash test/lint-workflows.sh` with actionlint and ShellCheck installed. The linter normalizes the GitHub `$/` references only in a disposable copy because actionlint does not yet accept that notation. The legacy QA workflow remains out of scope.
 
 ### Pipeline performance
 
 The Finalize job queries the current run attempt's jobs using the existing GitHub token (`actions: read` or greater). It reports elapsed time since the first observed non-skipped job started, cumulative observed job time, per-job status/duration and the ten slowest completed steps. Missing timestamps are shown as unavailable. Finalize and other unfinished jobs are partial; this is neither total queue time nor billing data. API or reporting errors are non-blocking. Reruns only show the jobs returned for the requested attempt, not a reconstruction of previous attempts.
 
 See [CI versioning](versioning.md) for the release promotion procedure.
+
+## Bounded network retries
+
+Sonar API reads and updates to an existing Slack message retry at most once on selected transient connection errors or HTTP 408, 429, 500, 502, 503 and 504. A short Retry-After header is honored; waits longer than five seconds are not retried. GitHub badge GET requests retry once on HTTP 502/503/504 or a process timeout; rate limits and authorization errors are not retried. Each request retains its own timeout. Installation downloads for Trivy and actionlint have a connection timeout and bounded retry wait. These are not new retries around Maven tests, artifact publication, Git pushes, new Slack messages, metrics writes or vulnerability findings. Maven dependency scans already use a local SBOM, avoiding the previous extra Maven repository lookups.

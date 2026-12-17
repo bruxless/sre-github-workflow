@@ -81,3 +81,14 @@ Temporary Items
 
 ### Sonar ###
 .sonar
+
+### Framework quality ###
+node_modules/
+target/
+__pycache__/
+*.pyc
+.coverage
+.coverage.*
+.ruff_cache/
+.venv/
+.scannerwork/

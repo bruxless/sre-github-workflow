@@ -41,3 +41,17 @@ updates:
 
     commit-message:
       prefix: "build(npm)"
+
+  # Python quality tooling
+  - package-ecosystem: "pip"
+    directory: "/test"
+    target-branch: "v2"
+    schedule:
+      interval: "weekly"
+      day: "sunday"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "python"
+    commit-message:
+      prefix: "build(pip)"

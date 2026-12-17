@@ -1,9 +1,12 @@
 # Bruxless CI/CD
 
+[![Framework CI](https://github.com/bruxless/sre-github-workflow/actions/workflows/tests.yml/badge.svg?branch=v2)](https://github.com/bruxless/sre-github-workflow/actions/workflows/tests.yml?query=branch%3Av2)
+
 Reusable GitHub Actions workflows for Java/Maven and JavaScript/npm projects. Shared distribution, quality policies, publication and notifications are independent of the builder.
 
 ## Detailed documentation
 
+- [Framework quality and stabilization](docs/framework-quality.md): self-checks, assurance, validation and release checklist.
 - [SBOM vulnerability scanning](docs/sbom-scanning.md): build contracts, rollout and security policy.
 - [Release evidence bundle](docs/release-evidence.md): optional release traceability archive with checksums.
 - [Grafana Cloud CI dashboard](docs/grafana.md): optional metrics export, dashboard import and metric interpretation.
@@ -172,12 +175,13 @@ Maven and npm are implemented; Go, Make and CMake are extension targets.
 ## Tests
 
 ```bash
-npm install --prefix ci --omit=dev --ignore-scripts
-npm install --prefix test --ignore-scripts
-npm test --prefix test
+npm ci --prefix ci --omit=dev --ignore-scripts
+npm ci --prefix test --ignore-scripts
+npm run lint --prefix test
+npm run coverage --prefix test
 ```
 
-`test/unit/` contains Vitest tests for configuration, builders, metadata, templates, release, Slack, finalization and workflow structure. The test workflow also runs actionlint, ShellCheck and Bash syntax checks. Structural checks cover job graphs, action/workflow interfaces, common action versions, example callers, unused inputs and prohibited status functions in reusable workflow inputs. These checks do not replace GitHub's server-side validation or live builds. Commit dependency lockfiles and switch to `npm ci` once lockfiles are available. Review external action/tool versions before rollout.
+`test/unit/` contains Vitest tests for configuration, builders, metadata, templates, release, Slack, finalization and workflow structure. The test workflow also runs actionlint, ShellCheck and Bash syntax checks. Structural checks cover job graphs, action/workflow interfaces, common action versions, example callers, unused inputs and prohibited status functions in reusable workflow inputs. These checks do not replace GitHub's server-side validation or live builds. Committed lockfiles are required. The test job also runs Ruff, Python coverage, CycloneDX/Trivy and optional SonarCloud; see [framework quality](docs/framework-quality.md). Review external action/tool versions before rollout.
 
 ## Troubleshooting
 

@@ -250,6 +250,12 @@ jobs:
           EVIDENCE_TEST_DOWNLOAD: ${{ steps.evidence_tests.outcome }}
         run: python3 "$CI_RUNTIME/src/release-evidence.py"
 
+      - name: 🔍 Verify release evidence archive
+        if: ${{ inputs.evidence_enabled == 'true' }}
+        env:
+          EVIDENCE_ARCHIVE: ${{ steps.evidence.outputs.archive }}
+        run: python3 "$CI_RUNTIME/src/release-evidence.py" --verify "$EVIDENCE_ARCHIVE"
+
       - name: 📤 Upload release evidence archive
         if: ${{ inputs.evidence_enabled == 'true' }}
         uses: actions/upload-artifact@v7

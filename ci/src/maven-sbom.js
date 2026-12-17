@@ -9,7 +9,7 @@ export function validateMavenSbom(file, version) {
         if (!lstatSync(file).isFile()) throw new Error('Expected a regular file');
         sbom = JSON.parse(readFileSync(file, 'utf8'));
     } catch (error) {
-        throw new Error(`Cannot read CycloneDX JSON SBOM at ${file}: ${error.message}`);
+        throw new Error(`Cannot read CycloneDX JSON SBOM at ${file}: ${error.message}`, { cause: error });
     }
 
     if (sbom?.bomFormat !== 'CycloneDX' || typeof sbom.specVersion !== 'string') {

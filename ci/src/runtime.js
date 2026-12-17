@@ -2,7 +2,7 @@ import { annotation, clean, lintLines, operation, reportLint, summary } from './
 import { scanTargets } from './trivy.js';
 import { evidenceEnabled } from './config.js';
 import { validateMavenSbom } from './maven-sbom.js';
-import { validateNpmSbom, validateDockerSbom } from './sbom.js';
+import { validateNpmSbom, validateSbomInventory } from './sbom.js';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, copyFileSync, rmSync, writeFileSync, readFileSync, readdirSync, existsSync, statSync, realpathSync, appendFileSync } from 'node:fs';
 import { resolve, relative, isAbsolute, basename } from 'node:path';
@@ -286,7 +286,7 @@ const commands = {
                         '--pkg-types', 'os,library', '--timeout', config.security.trivy.docker.timeout,
                         '--output', file, reference]);
                     if (imageId(reference) !== id) throw new Error(`Image changed during SBOM generation: ${image.name}`);
-                    const count = validateDockerSbom(file);
+                    const count = validateSbomInventory(file);
                     identities.push({ name: image.name, image_id: id, file: basename(file), sha256: sha256(file) });
                     lines.push(`✅ ${image.name}: ${count} components — ${basename(file)}`);
                 });
@@ -311,7 +311,7 @@ const commands = {
                 const id = imageId(reference);
                 run('syft', [`docker:${reference}`, '-o', `cyclonedx-json=${file}`]);
                 if (imageId(reference) !== id) throw new Error(`Image changed during Syft SBOM generation: ${image.name}`);
-                validateDockerSbom(file);
+                validateSbomInventory(file);
             });
         }
     },
@@ -332,7 +332,7 @@ const commands = {
                     entry.image_id !== imageId(imageReference(image)) || entry.sha256 !== sha256(sbom)) {
                     throw new Error(`SBOM identity/checksum mismatch: ${image.name}`);
                 }
-                validateDockerSbom(sbom);
+                validateSbomInventory(sbom);
             };
             return target;
         }));

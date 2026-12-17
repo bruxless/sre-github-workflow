@@ -3,9 +3,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "coverage": "vitest run --coverage --reporter=default --reporter=json --outputFile.json=target/quality/vitest.json",
+    "lint": "cd .. && test/node_modules/.bin/eslint --config test/eslint.config.js ci/src test/unit test/*.js"
   },
   "devDependencies": {
-    "vitest": "3.2.4"
+    "@cyclonedx/cyclonedx-npm": "7.0.1",
+    "@eslint/js": "10.0.1",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
+    "vitest": "5.1.2"
   }
 }

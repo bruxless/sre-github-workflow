@@ -1,6 +1,7 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
+import { retryHttp } from './retry-http.js';
 
 const metricKeys = ['coverage', 'new_coverage', 'new_lines_to_cover', 'new_uncovered_lines', 'security_rating', 'reliability_rating',
     'sqale_rating', 'duplicated_lines_density', 'sqale_index'];
@@ -15,10 +16,10 @@ export async function collectSonar(env, request = fetch, pause = delay) {
     async function api(path, params) {
         const url = new URL(path, host);
         url.search = new URLSearchParams(params);
-        const response = await request(url, {
+        const response = await retryHttp(() => request(url, {
             headers: { Authorization: `Bearer ${env.SONAR_TOKEN}` },
             signal: AbortSignal.timeout(10000), redirect: 'error'
-        });
+        }), { pause });
         if (!response.ok) throw new Error(`Sonar API ${path}: HTTP ${response.status}`);
         return response.json();
     }

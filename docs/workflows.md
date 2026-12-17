@@ -2,7 +2,7 @@
 
 [Back to README](../README.md) · [Configuration](configuration.md) · [Operations](operations.md)
 
-This reference follows the actual workflow files in the integrity and validation revision. Names and conditions below are copied from source. Conditions that are absent use GitHub Actions normal success gating. Explicit status functions can override that gating.
+This reference describes the shared workflow contracts. For exact step conditions and commands, the current workflow YAML is authoritative. Conditions that are absent use GitHub Actions normal success gating. Explicit status functions can override that gating.
 
 ## 1. Pipeline
 
@@ -110,7 +110,7 @@ Runner: `ubuntu-26.04`.
 | 4 | 💬 Notify Slack · Build started | `node "$CI_RUNTIME/src/slack-lifecycle.js" initialize` | Default success gating | Yes |
 | 5 | 📤 Save Slack message identity | `actions/upload-artifact@v7` | A new message identity has been saved | Yes |
 | 6 | 📥 Checkout repository | `actions/checkout@v7` | Default success gating | No |
-| 7 | 📦 Install configuration dependencies | `if [[ -f "$CI_RUNTIME/package-lock.json" ]]` (see workflow for complete script) | Default success gating | No |
+| 7 | 📦 Install configuration dependencies | `npm ci --prefix "$CI_RUNTIME" --omit=dev --ignore-scripts` | Default success gating | No |
 | 8 | 🔍 Validate configuration | `node "$CI_RUNTIME/src/init.js"` | Default success gating | No |
 
 ### Artifact and cache paths
@@ -122,12 +122,7 @@ The `ci-slack-notification` artifact stores the message identity only (30-day re
 **📦 Install configuration dependencies**
 
 ```bash
-if [[ -f "$CI_RUNTIME/package-lock.json" ]]; then
-  npm ci --prefix "$CI_RUNTIME" --omit=dev --ignore-scripts
-else
-  echo '::warning::CI runtime lockfile missing; generate and commit ci/package-lock.json'
-  npm install --prefix "$CI_RUNTIME" --omit=dev --ignore-scripts
-fi
+npm ci --prefix "$CI_RUNTIME" --omit=dev --ignore-scripts
 ```
 
 **🔍 Validate configuration**
@@ -1166,7 +1161,7 @@ Runner: `${{ inputs.runner }}`.
 | 2 | 🔐 Retrieve GitHub App token | `getsentry/action-github-app-token@v3` | Default success gating | No |
 | 3 | 📥 Checkout repository | `actions/checkout@v7` | Default success gating | No |
 | 4 | ⚙️ Initialize CI runtime | `$/ci` | Default success gating | No |
-| 5 | 📦 Install configuration dependencies | `if [[ -f "$CI_RUNTIME/package-lock.json" ]]` (see workflow for complete script) | Default success gating | No |
+| 5 | 📦 Install configuration dependencies | `npm ci --prefix "$CI_RUNTIME" --omit=dev --ignore-scripts` | Default success gating | No |
 | 6 | ⚙️ Read configuration | `node "$CI_RUNTIME/src/init.js"` | Default success gating | No |
 | 7 | ☕ Setup Java | `actions/setup-java@v6.3.0` | Default success gating | No |
 | 8 | 💾 Restore Maven cache | `actions/cache/restore@v6` | Default success gating | No |
@@ -1197,12 +1192,7 @@ done
 **📦 Install configuration dependencies**
 
 ```bash
-if [[ -f "$CI_RUNTIME/package-lock.json" ]]; then
-  npm ci --prefix "$CI_RUNTIME" --omit=dev --ignore-scripts
-else
-  echo '::warning::CI runtime lockfile missing; generate and commit ci/package-lock.json'
-  npm install --prefix "$CI_RUNTIME" --omit=dev --ignore-scripts
-fi
+npm ci --prefix "$CI_RUNTIME" --omit=dev --ignore-scripts
 ```
 
 **⚙️ Read configuration**
@@ -1394,88 +1384,7 @@ fi
 
 ## `tests.yml`
 
-Framework validation: installs runtime/test dependencies and checks shell syntax and Vitest tests.
-
-Runner: `ubuntu-26.04`.
-
-| # | Step | Action / command entry | Condition | Non-blocking step |
-| --- | --- | --- | --- | --- |
-| 1 | 📥 Checkout repository | `actions/checkout@v7` | Default success gating | No |
-| 2 | 📦 Install actionlint and ShellCheck | `work=$(mktemp -d)` | Default success gating | No |
-| 3 | 🔍 Validate workflows and shell scripts | `bash lint-workflows.sh` | Default success gating | No |
-| 4 | 📦 Install runtime dependencies | `if [[ -f ../ci/package-lock.json ]]` (see workflow for complete script) | Default success gating | No |
-| 5 | 📦 Install test dependencies | `if [[ -f package-lock.json ]]` (see workflow for complete script) | Default success gating | No |
-| 6 | 🔍 Validate Bash syntax | `while IFS= read -r -d '' script` (see workflow for complete script) | Default success gating | No |
-| 7 | 🧪 Run unit and workflow validation tests | `npm test` | Default success gating | No |
-
-### Artifact and cache paths
-
-No explicit artifact or cache action in this job.
-
-### Shell commands
-
-**📦 Install actionlint and ShellCheck**
-
-```bash
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
-cd "$work"
-archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
-checksums="actionlint_${ACTIONLINT_VERSION}_checksums.txt"
-base="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}"
-curl --fail --location --silent --show-error --retry 3 -O "$base/$archive"
-curl --fail --location --silent --show-error --retry 3 -O "$base/$checksums"
-grep -F " $archive" "$checksums" | sha256sum --strict --check
-mkdir -p "$RUNNER_TEMP/actionlint-bin"
-tar -xzf "$archive" -C "$RUNNER_TEMP/actionlint-bin" actionlint
-echo "$RUNNER_TEMP/actionlint-bin" >> "$GITHUB_PATH"
-if ! command -v shellcheck >/dev/null; then
-  sudo apt-get update
-  sudo apt-get install -y shellcheck
-fi
-```
-
-**🔍 Validate workflows and shell scripts**
-
-```bash
-bash lint-workflows.sh
-```
-
-**📦 Install runtime dependencies**
-
-```bash
-if [[ -f ../ci/package-lock.json ]]; then
-  npm ci --prefix ../ci --omit=dev --ignore-scripts
-else
-  echo '::warning::Missing ci/package-lock.json'
-  npm install --prefix ../ci --omit=dev --ignore-scripts
-fi
-```
-
-**📦 Install test dependencies**
-
-```bash
-if [[ -f package-lock.json ]]; then
-  npm ci --ignore-scripts
-else
-  echo '::warning::Missing test/package-lock.json'
-  npm install --ignore-scripts
-fi
-```
-
-**🔍 Validate Bash syntax**
-
-```bash
-while IFS= read -r -d '' script; do
-  bash -n "$script"
-done < <(find ../ci -name '*.sh' -print0)
-```
-
-**🧪 Run unit and workflow validation tests**
-
-```bash
-npm test
-```
+The framework validates its own sources without invoking the consumer Maven/npm pipelines. See [Framework quality](framework-quality.md) for the actual checks, configuration, artifacts, and promotion checklist. The workflow file is authoritative for exact conditions and step order.
 
 ## Shared composite actions
 

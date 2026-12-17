@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
@@ -130,6 +131,12 @@ def create_evidence(env):
         for item in publication['images'] + publication['charts']:
             if not re.fullmatch(r'sha256:[a-f0-9]{64}', item['digest']):
                 raise ValueError('Invalid publication digest')
+        if registry_requested:
+            for field, expected in (
+                    ('images', [image['name'] for image in config['docker']['images'] if image['publish']]),
+                    ('charts', [chart['name'] for chart in config['helm']['charts'] if chart['publish']])):
+                if sorted(item['name'] for item in publication[field]) != sorted(expected):
+                    raise ValueError(f'Incomplete registry publication: {field}')
     elif registry_requested:
         raise ValueError('Expected registry publication record is missing')
 
@@ -206,7 +213,79 @@ def create_evidence(env):
     return archive_path, manifest
 
 
+def verify_evidence(path):
+    """Check all ZIP members and their internal identity without extracting files."""
+    with ZipFile(path) as archive:
+        names = archive.namelist()
+        if len(set(names)) != len(names):
+            raise ValueError('Duplicate ZIP member')
+        for name in names:
+            if (not name or name.startswith('/') or '\\' in name or
+                    any(part in ('', '.', '..') for part in name.split('/')) or
+                    any(ord(char) < 32 or ord(char) == 127 for char in name)):
+                raise ValueError('Unsafe ZIP member name')
+        required = {'checksums.sha256', 'release.json', 'build-metadata.json',
+                    'metrics.json', 'quality/sonar.json'}
+        if not required.issubset(names):
+            raise ValueError('Missing required evidence members')
+        hashes = {}
+        for line in archive.read('checksums.sha256').decode().splitlines():
+            match = re.fullmatch(r'([a-f0-9]{64})  (.+)', line)
+            if not match or match[2] in hashes:
+                raise ValueError('Invalid or duplicate checksum entry')
+            hashes[match[2]] = match[1]
+        if set(hashes) != set(names) - {'checksums.sha256'}:
+            raise ValueError('Checksum inventory mismatch')
+        for name, expected in hashes.items():
+            digest = hashlib.sha256()
+            with archive.open(name) as stream:
+                for block in iter(lambda: stream.read(1024 * 1024), b''):
+                    digest.update(block)
+            if digest.hexdigest() != expected:
+                raise ValueError(f'Checksum mismatch: {name}')
+        manifest = json.loads(archive.read('release.json'))
+        metadata = json.loads(archive.read('build-metadata.json'))
+        if (manifest.get('schemaVersion') != 1 or
+                (manifest['commit'], manifest['version'], manifest['builder']) !=
+                (metadata['gitSha'], metadata['project']['version'], metadata['builder'])):
+            raise ValueError('Evidence metadata mismatch')
+        publication_name = 'publication/publication.json'
+        if manifest['registryPublication'] == 'recorded':
+            if publication_name not in hashes or 'publication/subjects.sha256' not in hashes:
+                raise ValueError('Missing publication provenance members')
+            publication = json.loads(archive.read(publication_name))
+            if (publication['repository'], publication['gitSha'], publication['version'],
+                    str(publication['runId']), str(publication['runAttempt'])) != (
+                    manifest['repository'], manifest['commit'], manifest['version'],
+                    str(manifest['runId']), str(manifest['runAttempt'])):
+                raise ValueError('Publication identity mismatch')
+            subjects = []
+            for item in publication['images'] + publication['charts']:
+                if not re.fullmatch(r'sha256:[a-f0-9]{64}', item['digest']):
+                    raise ValueError('Invalid registry digest')
+                subjects.append(f'{item["digest"][7:]}  {item["repository"]}')
+            subjects.append(f'{hashes[publication_name]}  publication.json')
+            if sorted(subjects) != sorted(archive.read('publication/subjects.sha256').decode().splitlines()):
+                raise ValueError('Publication subjects mismatch')
+            for image in publication['images']:
+                sbom = image.get('sbom')
+                if sbom and hashes.get(f'sbom/docker/{sbom["file"]}') != sbom['sha256']:
+                    raise ValueError('Published Docker SBOM checksum mismatch')
+            for chart in publication['charts']:
+                if not re.fullmatch(r'[a-f0-9]{64}', chart['sha256']):
+                    raise ValueError('Invalid Helm archive checksum')
+        elif manifest['registryPublication'] != 'not requested' or publication_name in hashes:
+            raise ValueError('Unexpected publication record')
+        return manifest
+
+
 if __name__ == '__main__':
+    if len(sys.argv) == 3 and sys.argv[1] == '--verify':
+        verified = verify_evidence(sys.argv[2])
+        print(f'Evidence verified: {verified["repository"]} {verified["version"]} / run {verified["runId"]}')
+        sys.exit(0)
+    if len(sys.argv) != 1:
+        sys.exit('Usage: release-evidence.py [--verify ARCHIVE]')
     path, manifest = create_evidence(os.environ)
     with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
         output.write(f'archive={path}\n')

@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { publicationMetrics, renderPublication } from './publication.js';
 import { buildSlackMessage, jobLabel } from './slack.js';
+import { retryHttp } from './retry-http.js';
 
 /** Compute the overall result, ignoring optional skipped jobs. */
 export function overallStatus(results, cancelled) {
@@ -12,8 +13,8 @@ export function overallStatus(results, cancelled) {
 }
 
 /** Slack may return an API error even when the HTTP response is successful. */
-export async function slack(method, body, token, request = fetch) {
-    const response = await request(`https://slack.com/api/${method}`, {
+export async function slack(method, body, token, request = fetch, retryOptions) {
+    const send = () => request(`https://slack.com/api/${method}`, {
         method: 'POST',
         signal: AbortSignal.timeout(15000),
         headers: {
@@ -22,6 +23,8 @@ export async function slack(method, body, token, request = fetch) {
         },
         body: JSON.stringify(body)
     });
+    // Updating a known message is idempotent. Never retry chat.postMessage blindly.
+    const response = method === 'chat.update' ? await retryHttp(send, retryOptions) : await send();
     const result = await response.json();
     if (!response.ok || !result.ok) {
         throw Object.assign(new Error(`Slack ${method}: ${result.error || response.status}`), { code: result.error });

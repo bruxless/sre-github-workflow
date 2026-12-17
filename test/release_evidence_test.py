@@ -60,25 +60,64 @@ class ReleaseEvidenceTest(unittest.TestCase):
             for line in checksums:
                 digest, name = line.split('  ', 1)
                 self.assertEqual(hashlib.sha256(archive.read(name)).hexdigest(), digest)
+        self.assertEqual(module.verify_evidence(path), manifest)
         retry, _ = module.create_evidence({**self.env, 'GITHUB_RUN_ATTEMPT': '2'})
         self.assertNotEqual(path, retry)
 
     def test_rejects_bad_identity_and_missing_publication(self):
         with self.assertRaisesRegex(ValueError, 'metadata mismatch'):
             module.create_evidence({**self.env, 'GITHUB_SHA': 'b' * 40})
-        self.config['docker']['images'] = [{'publish': True}]
+        self.config['docker']['images'] = [{'name': 'service', 'publish': True}]
+        self.config['helm']['charts'] = [{'name': 'chart', 'publish': True}]
         self.env['CI_REGISTRY_PUBLICATION'] = 'true'
         self.env['CI_CONFIG'] = json.dumps(self.config)
         with self.assertRaisesRegex(ValueError, 'publication record is missing'):
             module.create_evidence(self.env)
         publication = dict(repository=self.env['GITHUB_REPOSITORY'], gitSha=self.env['GITHUB_SHA'],
                            version=self.env['PROJECT_VERSION'], runId='123', runAttempt=1,
-                           images=[{'digest': 'sha256:' + 'b' * 64}], charts=[])
-        self.report('release-publication/publication.json', json.dumps(publication))
-        _, manifest = module.create_evidence(self.env)
+                           images=[{'name': 'service', 'repository': 'registry.invalid/service',
+                                    'digest': 'sha256:' + 'b' * 64,
+                                    'sbom': {'file': 'docker-sbom-service.json',
+                                             'sha256': hashlib.sha256(b'{}').hexdigest()}}],
+                           charts=[{'name': 'chart', 'repository': 'registry.invalid/chart',
+                                    'digest': 'sha256:' + 'c' * 64, 'file': 'chart-1.2.3.tgz',
+                                    'sha256': 'd' * 64}])
+        publication_data = json.dumps(publication)
+        self.report('release-publication/publication.json', publication_data)
+        self.report('release-docker-quality/docker-sbom-service.json', '{}')
+        self.report('release-publication/subjects.sha256',
+                    'b' * 64 + '  registry.invalid/service\n' +
+                    'c' * 64 + '  registry.invalid/chart\n' +
+                    hashlib.sha256(publication_data.encode()).hexdigest() + '  publication.json\n')
+        path, manifest = module.create_evidence(self.env)
+        self.assertEqual(module.verify_evidence(path), manifest)
+        self.report('release-publication/publication.json', json.dumps({**publication, 'charts': []}))
+        with self.assertRaisesRegex(ValueError, 'Incomplete registry publication: charts'):
+            module.create_evidence(self.env)
+        self.report('release-publication/publication.json', publication_data)
+        self.report('release-docker-quality/docker-sbom-service.json', '{"changed": true}')
+        path, _ = module.create_evidence(self.env)
+        with self.assertRaisesRegex(ValueError, 'SBOM checksum mismatch'):
+            module.verify_evidence(path)
         self.assertEqual(manifest['registryPublication'], 'recorded')
         with self.assertRaisesRegex(ValueError, 'publication identity mismatch'):
             module.create_evidence({**self.env, 'GITHUB_RUN_ATTEMPT': '2'})
+
+    def test_verifier_rejects_tampered_and_extra_members(self):
+        path, _ = module.create_evidence(self.env)
+        with ZipFile(path) as archive:
+            entries = {name: archive.read(name) for name in archive.namelist()}
+        for name, data, expected in [
+            ('metrics.json', b'{}', 'Checksum mismatch'),
+            ('extra.txt', b'not covered', 'Checksum inventory mismatch'),
+            ('../unsafe', b'unsafe', 'Unsafe ZIP member')]:
+            with self.subTest(name=name):
+                target = self.root / 'tampered.zip'
+                with ZipFile(target, 'w') as archive:
+                    for member, content in {**entries, name: data}.items():
+                        archive.writestr(member, content)
+                with self.assertRaisesRegex(ValueError, expected):
+                    module.verify_evidence(target)
 
     def test_npm_and_missing_reports(self):
         self.config['builder'] = 'npm'

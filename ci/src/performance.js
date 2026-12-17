@@ -8,7 +8,7 @@ const duration = (start, end) => {
     return Number.isFinite(a) && Number.isFinite(b) && b >= a ? Math.round((b - a) / 1000) : null;
 };
 const time = seconds => seconds == null ? '—' : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
-const cell = value => clean(value).replace(/[&<>|`*_\\\[\]]/g, char => `&#${char.charCodeAt(0)};`);
+const cell = value => clean(value).replace(/[&<>|`*_\\[\]]/g, char => `&#${char.charCodeAt(0)};`);
 
 /** Measure only the current attempt; unfinished jobs are explicitly partial. */
 export function measurePerformance(jobs, now = new Date().toISOString()) {

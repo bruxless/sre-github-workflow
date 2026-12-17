@@ -13,6 +13,10 @@ if [[ ! "$version" =~ ^2\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
   echo 'VERSION must be a stable V2 semantic version (2.x.y)' >&2
   exit 1
 fi
+if ! grep -Fxq "## $version" CHANGELOG.md; then
+  echo "CHANGELOG.md must contain a release section: ## $version" >&2
+  exit 1
+fi
 tag="v$version"
 commit=$(git rev-parse HEAD)
 if [[ -n $(git status --porcelain) ]]; then

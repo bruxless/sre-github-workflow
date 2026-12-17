@@ -1,6 +1,7 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 
 // Keep tool-controlled text out of GitHub workflow command syntax and Markdown.
+// eslint-disable-next-line no-control-regex -- Strip control characters from external input.
 export const clean = value => String(value ?? '').replace(/[\x00-\x1f\x7f]/g, ' ');
 
 export function annotation(level, message) {

@@ -96,12 +96,7 @@ jobs:
       - name: 📦 Install configuration dependencies
         shell: bash
         run: |
-          if [[ -f "$CI_RUNTIME/package-lock.json" ]]; then
-            npm ci --prefix "$CI_RUNTIME" --omit=dev --ignore-scripts
-          else
-            echo '::warning::CI runtime lockfile missing; generate and commit ci/package-lock.json'
-            npm install --prefix "$CI_RUNTIME" --omit=dev --ignore-scripts
-          fi
+          npm ci --prefix "$CI_RUNTIME" --omit=dev --ignore-scripts
 
       # Merge central defaults with project overrides and expose the effective configuration.
       - name: 🔍 Validate configuration

@@ -18,7 +18,7 @@ runs:
         archive=$(mktemp)
         trap 'rm -f "$archive"' EXIT
 
-        curl --fail --location --show-error --silent --retry 3 \
+        curl --fail --location --show-error --silent --retry 3 --connect-timeout 10 --retry-max-time 45 \
           "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
           --output "$archive"
 

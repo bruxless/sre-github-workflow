@@ -30,6 +30,6 @@ export function validateNpmSbom(file, version) {
     return bom.components.length;
 }
 
-export function validateDockerSbom(file) {
+export function validateSbomInventory(file) {
     return readSbom(file).components.length;
 }

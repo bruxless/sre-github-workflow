@@ -14,7 +14,7 @@ export function publicationMetrics(job, env) {
     return { status: result === 'success' ? 'success' : 'possibly partial', images: record.images, charts: record.charts };
 }
 
-const cell = value => clean(value).replace(/[&<>|`*_\\\[\]]/g, char => `&#${char.charCodeAt(0)};`);
+const cell = value => clean(value).replace(/[&<>|`*_\\[\]]/g, char => `&#${char.charCodeAt(0)};`);
 export function renderPublication(publication) {
     const lines = ['## 📦 Published artifacts', '', `- Publication record: ${publication.status}`, ''];
     const rows = [...(publication.images || []).map(item => ['Docker', item]), ...(publication.charts || []).map(item => ['Helm', item])];

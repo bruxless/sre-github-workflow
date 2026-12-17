@@ -391,7 +391,7 @@ helm:
 
 ### Keycloak: multiple final images, no Helm
 
-Example derived from the supplied legacy Keycloak workflow. Preserve its Sonar key `bruxless_backend-keycloak` in the Maven caller. The overrides retain its disabled quality gate and blocking filesystem vulnerability policy.
+Example derived from the supplied legacy Keycloak workflow. Preserve its Sonar key `bruxless_backend-keycloak` in the Maven caller. The overrides retain its disabled quality gate and blocking dependency vulnerability policy.
 
 ```yaml
 version: 1

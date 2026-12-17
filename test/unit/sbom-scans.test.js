@@ -59,7 +59,6 @@ if (found) process.exit(Number(a[a.indexOf('--exit-code')+1]));
         },
         calls: () => { try { return readFileSync(argsFile,'utf8').trim().split('\n').map(line => JSON.parse(line)); } catch (e) { if (e.code === 'ENOENT') return []; throw e; } },
         metrics: () => readFileSync(out,'utf8').trim().split('\n').map(line => JSON.parse(line.slice('scan_metrics='.length))),
-        comparison: file => JSON.parse(readFileSync(join(dir,file),'utf8'))
     };
 }
 

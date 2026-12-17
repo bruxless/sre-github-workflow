@@ -295,3 +295,33 @@ it('uses SBOM-only scans while preserving Docker publication artifacts', () => {
     expect(docker.find(step => step.with?.name === 'release-docker-quality').with.path).toBe('${{ runner.temp }}/ci-reports');
     expect(workflows['publish.yml'].jobs.run.steps.find(step => step.with?.name === 'release-docker-quality').if).toContain('security.trivy.docker.enabled');
 });
+
+it('validates the framework independently of the consumer CI graph', () => {
+    const workflow = workflows['tests.yml'];
+    const steps = workflow.jobs.test.steps;
+    expect(workflow.permissions).toEqual({ contents: 'read' });
+    expect(workflow.on.workflow_dispatch).toBeDefined();
+    expect(steps.find(step => step.id === 'npm_install').run).not.toContain('npm install');
+    expect(steps.find(step => step.id === 'npm_install').run).toContain('npm ci --prefix ci');
+    expect(steps.find(step => step.id === 'trivy_setup').uses).toBe('./ci/actions/setup-trivy');
+    expect(steps.find(step => step.id === 'trivy').env.CI_TRIVY_SEVERITY).toContain('HIGH,CRITICAL');
+    expect(steps.find(step => step.id === 'sonar_scan').if).toContain("vars.CI_SONAR_ENABLED == 'true'");
+    expect(steps.find(step => step.id === 'sonar_scan').if).toContain("github.actor != 'dependabot[bot]'");
+    expect(steps.find(step => step.id === 'sonar_scan').if).toContain('head.repo.full_name == github.repository');
+    expect(steps.find(step => step.with?.name === 'framework-quality').if).toContain('!cancelled()');
+    for (const file of ['initialize.yml', 'java-microservice-release-default.yml']) {
+        expect(JSON.stringify(workflows[file])).not.toContain('npm install --prefix');
+    }
+});
+
+it('verifies evidence before it is uploaded or attached to the GitHub release', () => {
+    const steps = workflows['publish.yml'].jobs.run.steps;
+    const generation = steps.findIndex(step => step.id === 'evidence');
+    const verification = steps.findIndex(step => step.run?.includes('release-evidence.py" --verify'));
+    const upload = steps.findIndex(step => step.with?.name?.startsWith('ci-evidence-'));
+    const release = steps.findIndex(step => step.id === 'github_release');
+    expect(generation).toBeLessThan(verification);
+    expect(verification).toBeLessThan(upload);
+    expect(upload).toBeLessThan(release);
+    expect(steps[verification]['continue-on-error']).toBeUndefined();
+});
