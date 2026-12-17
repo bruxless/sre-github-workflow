@@ -73,7 +73,7 @@ jobs:
         id: security_scan
         if: ${{ !cancelled() && steps.trivy_setup.outcome == 'success' && fromJSON(inputs.config).security.trivy.docker.enabled }}
         env:
-          CI_BADGE_METRICS: ${{ ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop')) || inputs.evidence_enabled == 'true') }}
+          CI_BADGE_METRICS: ${{ (fromJSON(inputs.config).badges.enabled || inputs.evidence_enabled == 'true' || (fromJSON(inputs.config).metrics.influxdb.enabled && github.ref_type == 'branch' && contains(fromJSON(inputs.config).metrics.influxdb.branches, github.ref_name))) }}
           TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy
           TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db:2,public.ecr.aws/aquasecurity/trivy-db:2
           TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db:1,public.ecr.aws/aquasecurity/trivy-java-db:1

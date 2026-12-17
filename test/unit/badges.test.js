@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { collectBadges, renderBadge, testBadge, scanBadge, renderFiles, renderBadgeSummary, isNewer, publishBadges } from '../../ci/src/badges.js';
+import { collectBadges, renderBadge, testBadge, scanBadge, renderFiles, renderBadgeSummary, isNewer, publishBadges, reportBadges } from '../../ci/src/badges.js';
 import { collectSonar } from '../../ci/src/badge-sonar.js';
 
 const badgeCommit = 'a'.repeat(40);
@@ -28,7 +28,7 @@ function makeEnv(override = {}) {
         ...override
     };
     return { RESULTS: JSON.stringify(jobs), PROJECT_VERSION: '1.2.3', GITHUB_REPOSITORY: 'bruxless/test',
-        GITHUB_REF_NAME: 'develop', GITHUB_SHA: 'source', GITHUB_WORKFLOW_REF: 'bruxless/test/.github/workflows/build.yml@refs/heads/develop',
+        GITHUB_REF_TYPE: 'branch', GITHUB_REF_NAME: 'develop', GITHUB_SHA: 'source', GITHUB_WORKFLOW_REF: 'bruxless/test/.github/workflows/build.yml@refs/heads/develop',
         GITHUB_RUN_ID: '123', GITHUB_RUN_NUMBER: '10', GITHUB_RUN_ATTEMPT: '1', GITHUB_SERVER_URL: 'https://github.com' };
 }
 
@@ -131,6 +131,55 @@ describe('CI badge job summary', () => {
     });
 });
 
+describe('All-ref reporting with restricted badge publication', () => {
+    async function withReport(env, run) {
+        const root = mkdtempSync(join(tmpdir(), 'ci-badge-report-'));
+        const snapshot = join(root, 'snapshot.json');
+        const summary = join(root, 'summary.md');
+        try {
+            await run({ ...env, CI_BADGE_METRICS_FILE: snapshot, GITHUB_STEP_SUMMARY: summary },
+                () => JSON.parse(readFileSync(snapshot, 'utf8')), () => readFileSync(summary, 'utf8'));
+        } finally { rmSync(root, { recursive: true, force: true }); }
+    }
+    for (const [type, name] of [['branch', 'dependabot/npm_and_yarn/develop/vite-8.4.2'],
+        ['branch', 'develop/feature'], ['branch', 'release/1.2'], ['tag', 'main']]) {
+        it(`reports ${type} ${name} without publishing SVGs`, () => withReport({
+            ...makeEnv({ publish: { result: 'skipped' } }), GITHUB_REF_TYPE: type, GITHUB_REF_NAME: name
+        }, async (env, snapshot, summary) => {
+            const calls = [];
+            const publication = await reportBadges(env, async (method, endpoint) => {
+                calls.push([method, endpoint]);
+                return { tag_name: '1.2.0' };
+            });
+            assert.match(publication.status, /not applicable/);
+            assert.deepEqual(calls, [['GET', 'repos/bruxless/test/releases/latest']]);
+            const data = snapshot();
+            assert.equal(data.published, false);
+            assert.equal(data.metrics.branch, name);
+            assert.equal(data.metrics.badges['unit-tests'].value, '5/5');
+            assert.equal(data.metrics.badges.coverage.value, '85.0%');
+            assert.equal(data.metrics.badges['trivy-dependencies'].color, 'green');
+            assert.match(summary(), /Unit Tests.*5\/5/);
+            assert.match(summary(), /Badge publication: not applicable/);
+            assert.doesNotMatch(summary(), /!\[|\/raw\/|\| Badge \|/);
+        }));
+    }
+    it('preserves local results when publication is refused', () => withReport(makeEnv(), async (env, snapshot, summary) => {
+        await assert.rejects(reportBadges(env, async (_method, endpoint) =>
+            endpoint.endsWith('/releases/latest') ? { tag_name: '1.2.0' } : { private: false }), /private repository/);
+        assert.equal(snapshot().published, false);
+        assert.equal(snapshot().metrics.badges.coverage.value, '85.0%');
+        assert.match(summary(), /Badge publication: failed/);
+    }));
+    it('retains the current result even when release metadata cannot be retrieved', () => withReport({
+        ...makeEnv(), GITHUB_REF_NAME: 'feature/test'
+    }, async (env, snapshot, summary) => {
+        await reportBadges(env, async () => { throw new Error('API unavailable'); });
+        assert.equal(snapshot().metrics.badges.release.value, 'Unknown');
+        assert.match(summary(), /Unit Tests.*5\/5/);
+    }));
+});
+
 describe('Private branch publication', () => {
     function mockApi({ existing = false, previous = null, source = 'source', conflict = false } = {}) {
         const calls = [];
@@ -157,6 +206,24 @@ describe('Private branch publication', () => {
         };
         return { calls, api };
     }
+    it('publishes the enabled develop report and marks its local snapshot published', async () => {
+        const root = mkdtempSync(join(tmpdir(), 'ci-badge-publish-'));
+        const snapshot = join(root, 'snapshot.json');
+        const summary = join(root, 'summary.md');
+        const env = { ...makeEnv(), CI_BADGE_METRICS_FILE: snapshot, GITHUB_STEP_SUMMARY: summary };
+        const mock = mockApi();
+        try {
+            const api = async (method, endpoint, body) => {
+                if (endpoint === 'repos/bruxless/test/releases/latest') return { tag_name: '1.2.0' };
+                if (endpoint === 'repos/bruxless/test') return { private: true };
+                return mock.api(method, endpoint, body);
+            };
+            assert.deepEqual(await reportBadges(env, api), { status: 'published', commitSha: badgeCommit });
+            assert.equal(JSON.parse(readFileSync(snapshot, 'utf8')).published, true);
+            assert.ok(readFileSync(summary, 'utf8').includes(`/raw/${badgeCommit}/develop/unit-tests.svg`));
+            assert.ok(mock.calls.some(call => call.method === 'POST' && call.endpoint.endsWith('/git/refs')));
+        } finally { rmSync(root, { recursive: true, force: true }); }
+    });
     it('creates a new branch with a root commit', async () => {
         const mock = mockApi();
         assert.deepEqual(await publishBadges(collectBadges(makeEnv()), mock.api), { status: 'published', commitSha: badgeCommit });
@@ -300,7 +367,7 @@ describe('Sonar metrics', () => {
         try {
             const report = join(root, 'report-task.txt');
             writeFileSync(report, 'ceTaskId=task\n');
-            const env = { SONAR_REPORT: report, SONAR_PROJECT: 'project', SONAR_HOST: 'https://sonarcloud.io', SONAR_TOKEN: 'test-token', GITHUB_REF_NAME: 'develop', GITHUB_SHA: 'source' };
+            const env = { SONAR_REPORT: report, SONAR_PROJECT: 'project', SONAR_HOST: 'https://sonarcloud.io', SONAR_TOKEN: 'test-token', GITHUB_REF_TYPE: 'branch', GITHUB_REF_NAME: 'develop', GITHUB_SHA: 'source' };
             for (const superseded of [false, true]) {
                 let latestCalls = 0;
                 const request = async (url, options) => {

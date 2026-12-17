@@ -137,7 +137,7 @@ jobs:
 
       - name: 📊 Collect SonarCloud badge metrics
         id: badge_sonar
-        if: ${{ !cancelled() && ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop')) || inputs.evidence_enabled == 'true') && steps.sonar_scan.outcome == 'success' }}
+        if: ${{ !cancelled() && (fromJSON(inputs.config).badges.enabled || inputs.evidence_enabled == 'true' || (fromJSON(inputs.config).metrics.influxdb.enabled && github.ref_type == 'branch' && contains(fromJSON(inputs.config).metrics.influxdb.branches, github.ref_name))) && steps.sonar_scan.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 2
         env:
@@ -198,7 +198,7 @@ jobs:
         id: dependency_scan
         if: ${{ !cancelled() && steps.trivy_setup.outcome == 'success' && steps.npm_sbom.outcome == 'success' }}
         env:
-          CI_BADGE_METRICS: ${{ ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop')) || inputs.evidence_enabled == 'true') }}
+          CI_BADGE_METRICS: ${{ (fromJSON(inputs.config).badges.enabled || inputs.evidence_enabled == 'true' || (fromJSON(inputs.config).metrics.influxdb.enabled && github.ref_type == 'branch' && contains(fromJSON(inputs.config).metrics.influxdb.branches, github.ref_name))) }}
           TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy
           TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db:2,public.ecr.aws/aquasecurity/trivy-db:2
         run: node "$CI_RUNTIME/src/runtime.js" build-scan

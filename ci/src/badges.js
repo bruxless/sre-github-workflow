@@ -237,32 +237,42 @@ function saveBadgeSnapshot(file, metrics, published) {
     }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+/** Report each enabled run; restrict repository writes to the two persistent badge branches. */
+export async function reportBadges(env, api = githubApi) {
+    const metrics = collectBadges(env);
+    if (!metrics) return;
+    const eligible = env.GITHUB_REF_TYPE === 'branch' && ['main', 'develop'].includes(env.GITHUB_REF_NAME);
+    let publication = { status: eligible ? 'failed' : 'not applicable (branch not eligible)' };
+
+    // The local report must survive a failed publication or repository API request.
+    saveBadgeSnapshot(env.CI_BADGE_METRICS_FILE, metrics, false);
     try {
-        const env = process.env;
-        if (env.GITHUB_REF_TYPE === 'branch' && ['main', 'develop'].includes(env.GITHUB_REF_NAME)) {
+        try {
+            const release = (await api('GET', `repos/${env.GITHUB_REPOSITORY}/releases/latest`))?.tag_name;
+            if (release) metrics.badges.release = badge('Release', release, 'blue');
+        } catch (error) {
+            if (error.status !== 404) console.warn('Latest release unavailable');
+        }
+        saveBadgeSnapshot(env.CI_BADGE_METRICS_FILE, metrics, false);
+        if (eligible) {
             // Refuse to publish internal metrics in a public repository.
-            if (githubApi('GET', `repos/${env.GITHUB_REPOSITORY}`)?.private !== true) {
+            if ((await api('GET', `repos/${env.GITHUB_REPOSITORY}`))?.private !== true) {
                 throw new Error('Badge publication requires a private repository');
             }
-            let release;
-            try { release = githubApi('GET', `repos/${env.GITHUB_REPOSITORY}/releases/latest`)?.tag_name; }
-            catch (error) { if (error.status !== 404) console.warn('Latest release unavailable'); }
-            const metrics = collectBadges(env, release);
-            if (metrics) {
-                // Keep the current run's snapshot for Slack even when publication fails.
-                saveBadgeSnapshot(env.CI_BADGE_METRICS_FILE, metrics, false);
-                let publication = { status: 'failed' };
-                try {
-                    publication = await publishBadges(metrics);
-                    if (publication.status === 'published') saveBadgeSnapshot(env.CI_BADGE_METRICS_FILE, metrics, true);
-                    console.log(`CI badges: ${publication.status}`);
-                } finally {
-                    // Report this run even when publication fails or a newer run supersedes it.
-                    writeBadgeSummary(metrics, publication, env.GITHUB_STEP_SUMMARY);
-                }
-            }
+            publication = await publishBadges(metrics, api);
+            if (publication.status === 'published') saveBadgeSnapshot(env.CI_BADGE_METRICS_FILE, metrics, true);
         }
+        console.log(`CI badges: ${publication.status}`);
+        return publication;
+    } finally {
+        // Report this run even when publication fails, is skipped or is superseded.
+        writeBadgeSummary(metrics, publication, env.GITHUB_STEP_SUMMARY);
+    }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+    try {
+        await reportBadges(process.env);
     } catch (error) {
         // Badge publication is informative, never a build or publication gate.
         annotation('warning', `CI badges unavailable: ${error.message}`);

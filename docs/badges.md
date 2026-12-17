@@ -11,7 +11,7 @@ badges:
   enabled: true
 ```
 
-The default is `false`. Publication is refused if the destination repository is not private. The caller must grant the existing CI permissions `contents: write` and `actions: write`. Finalize now requests both permissions (including when badges are disabled, because reusable job permissions are static). All other job permissions and the Publish gate are unchanged. No GitHub App credentials, AWS credentials or additional secrets are needed for badges. Sonar metrics use the existing Sonar token in Builder Quality only.
+The default is `false`. When enabled, the CI collects and reports current-run indicators in Slack and the Actions summary on every ref, including Dependabot and feature branches. Persistent SVG publication remains restricted to exact `main` and `develop` branches. Publication is refused if the destination repository is not private. The caller must grant the existing CI permissions `contents: write` and `actions: write`. Finalize now requests both permissions (including when badges are disabled, because reusable job permissions are static). All other job permissions and the Publish gate are unchanged. No GitHub App credentials, AWS credentials or additional secrets are needed for badges. Sonar metrics use the existing Sonar token in Builder Quality only.
 
 Run the CI on `main` or `develop`. Finalize creates `ci-badges` automatically if it does not exist. Keep that branch writable by GitHub Actions. Its generated directories are replaced on each eligible run, so do not edit their contents manually.
 
@@ -27,7 +27,7 @@ ci-badges
     └── ...
 ```
 
-Each directory has a small Markdown overview and a JSON snapshot for later reuse. Only exact `main` and `develop` branches are tracked. Tags, feature branches and branch families such as `release/*` are not tracked. Updates use the built-in `GITHUB_TOKEN` and do not normally trigger push workflows. For additional protection against manual pushes, exclude `ci-badges` from the caller's push branch patterns if desired (`branches: ['**', '!ci-badges']`).
+Each directory has a small Markdown overview and a JSON snapshot for later reuse. Only exact `main` and `develop` branches are persisted in `ci-badges`. Other refs receive per-run reporting only, without SVGs or a badge-branch link. Updates use the built-in `GITHUB_TOKEN` and do not normally trigger push workflows. For additional protection against manual pushes, exclude `ci-badges` from the caller's push branch patterns if desired (`branches: ['**', '!ci-badges']`).
 
 ## README integration
 
@@ -41,6 +41,8 @@ The native workflow badge is recommended for the overall workflow result. Replac
 ```
 
 Change `develop` to `main` for the other branch. The generated `README.md` also uses relative image paths in the badge branch itself. Test authenticated cross-branch image rendering in a private repository before copying these examples everywhere; image proxies may not have repository access. Do not copy temporary signed raw URLs, private keys or tokens into Markdown. Link to the private branch overview from Slack or Notion; their image proxies may not render the private SVGs.
+
+The evidence and InfluxDB exporters retain their own branch selection. Their metric collection does not require badges to be enabled.
 
 ## Metrics and status semantics
 
@@ -69,17 +71,17 @@ GitHub's Git Data API replaces only the selected branch directory in a single no
 
 ## Workflow run summary
 
-Finalize writes a **CI Metrics & Badges** section to the GitHub Actions Job Summary for each eligible run. The table shows all applicable badge values with their status colors. When publication succeeds, it also embeds the private SVGs using the exact badge commit SHA and links to that commit's overview and `metrics.json`. Older run summaries therefore do not point to the moving `ci-badges` branch. The inline text remains useful if GitHub's image rendering cannot access private SVGs; verify image rendering in an authenticated run. No signed URLs or secrets are embedded. If publication fails or is superseded, the summary retains the current run's values without image links. The existing CI result summary, Slack notifications, quality gates and configuration are unchanged.
+Finalize writes a **CI Metrics & Badges** section to the GitHub Actions Job Summary for every run with badges enabled. The table shows all applicable badge values with their status colors. When publication succeeds, it also embeds the private SVGs using the exact badge commit SHA and links to that commit's overview and `metrics.json`. Older run summaries therefore do not point to the moving `ci-badges` branch. The inline text remains useful if GitHub's image rendering cannot access private SVGs; verify image rendering in an authenticated run. No signed URLs or secrets are embedded. If publication is ineligible, fails or is superseded, the summary retains the current run's values without image links. The existing CI result summary, Slack notifications, quality gates and configuration are unchanged.
 
 ## Compact Slack notification
 
-When badges are enabled, the existing final CI message on `main` and `develop` includes a compact native Slack section with Tests, Quality and Security. The initial message, unsuccessful-job details, release-channel notification and final message update order are unchanged. Disabled or inapplicable indicators are omitted. Values and colors are reused from the current run's SVG badge data, including Trivy severity counts and unknown or failed checks. The existing run link is preserved; a SonarCloud link is added when the analysis metadata is available and a CI Badges link is added after successful publication. No image upload, new secret, Slack scope, API call for metrics or runtime dependency is needed.
+When badges are enabled, the existing final CI message on every ref includes a compact native Slack section with Tests, Quality and Security. The initial message, unsuccessful-job details, release-channel notification and final message update order are unchanged. Disabled or inapplicable indicators are omitted. Values and colors are reused from the current run's SVG badge data, including Trivy severity counts and unknown or failed checks. The existing run link is preserved; a SonarCloud link is added when the analysis metadata is available and a CI Badges link is added after successful publication. No image upload, new secret, Slack scope, API call for metrics or runtime dependency is needed.
 
-Finalize reads a local, run-specific snapshot of the badge metrics before publishing its existing Slack message. If remote badge publication fails, the current metrics are still shown without the badge branch link. If the snapshot is missing or invalid, the original notification is sent unchanged. The feature remains best effort and never reuses a previous run's metrics. Use only Slack channels authorized to receive private CI metrics.
+Finalize reads a local, run-specific snapshot of the badge metrics before publishing its existing Slack message. If remote badge publication is ineligible or fails, the current metrics are still shown without the badge branch link. If the snapshot is missing or invalid, the original notification is sent unchanged. The feature remains best effort and never reuses a previous run's metrics. Use only Slack channels authorized to receive private CI metrics.
 
 ## Validation and rollout
 
-Start with WebConsole on `develop`, verify the badge branch, inspect `metrics.json` and confirm authenticated README rendering. Then validate a Maven project, a failed test or scan, and the independent `main` directory. The cross-repository dashboard is intentionally deferred. The JSON snapshot provides its input without needing to redesign the pipeline.
+Start with WebConsole on `develop`, verify the badge branch, inspect `metrics.json` and confirm authenticated README rendering. Then validate a Dependabot or feature branch (metrics present, no badge links or updates), a Maven project, a failed test or scan, and the independent `main` directory. The cross-repository dashboard is intentionally deferred. The JSON snapshot provides its input without needing to redesign the pipeline.
 
 ### Publication traceability
 

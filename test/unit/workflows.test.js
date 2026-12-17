@@ -51,6 +51,28 @@ describe('Workflow validation', () => {
             }
         });
     }
+    it('collects reporting metrics on all refs when badges are enabled, independently of publication', () => {
+        const collectors = [
+            ['maven-build.yml', 'unit_metrics'], ['maven-build.yml', 'integration_metrics'],
+            ['maven-build.yml', 'badge_tests'], ['npm-build.yml', 'badge_tests'],
+            ['maven-quality.yml', 'badge_sonar'], ['npm-quality.yml', 'badge_sonar']
+        ];
+        for (const [file, id] of collectors) {
+            const step = workflows[file].jobs.run.steps.find(step => step.id === id);
+            expect(step.if).toContain('fromJSON(inputs.config).badges.enabled || inputs.evidence_enabled');
+            expect(step.if).toContain('metrics.influxdb.enabled');
+            expect(step.if).not.toContain("github.ref_name == 'main'");
+            expect(step.if).not.toContain("github.ref_name == 'develop'");
+        }
+        for (const file of ['maven-quality.yml', 'npm-quality.yml', 'docker-quality.yml', 'helm-quality.yml']) {
+            const step = workflows[file].jobs.run.steps.find(step => step.env?.CI_BADGE_METRICS);
+            expect(step.env.CI_BADGE_METRICS).toContain('fromJSON(inputs.config).badges.enabled || inputs.evidence_enabled');
+            expect(step.env.CI_BADGE_METRICS).toContain('metrics.influxdb.enabled');
+            expect(step.env.CI_BADGE_METRICS).not.toMatch(/github\.ref_name == '(main|develop)'/);
+        }
+        const report = workflows['finalize.yml'].jobs.run.steps.find(step => step.run?.includes('/badges.js'));
+        expect(report.if).toBe('${{ always() && inputs.badges_enabled }}');
+    });
     it('names every step in the maintained workflows', () => {
         for (const [name, workflow] of Object.entries(workflows)) {
             if (name === 'js-qa-ci-default.yml') continue;

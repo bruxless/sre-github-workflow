@@ -34,7 +34,7 @@ function cleanArtifacts(env) {
 
 /** Read only the current run's private badge snapshot, never a previous publication. */
 export function readBadgeSnapshot(env, read = readFileSync) {
-    if (env.CI_BADGES_ENABLED !== 'true' || !env.CI_BADGE_METRICS_FILE || !['main', 'develop'].includes(env.GITHUB_REF_NAME)) return null;
+    if (env.CI_BADGES_ENABLED !== 'true' || !env.CI_BADGE_METRICS_FILE) return null;
     try {
         const snapshot = JSON.parse(read(env.CI_BADGE_METRICS_FILE, 'utf8'));
         const metrics = snapshot.metrics;
@@ -132,7 +132,7 @@ export async function finalize(env, {
         });
     }
     const snapshot = readBadgeSnapshot(env);
-    const badgesUrl = snapshot?.published === true
+    const badgesUrl = snapshot?.published === true && env.GITHUB_REF_TYPE === 'branch' && ['main', 'develop'].includes(env.GITHUB_REF_NAME)
         ? `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/tree/ci-badges/${env.GITHUB_REF_NAME}` : undefined;
     const payload = { channel: env.CI_CHANNEL, ...buildSlackMessage({ ...message, badges: snapshot?.metrics.badges, badgesUrl, sonarUrl: snapshot?.metrics.sonar?.dashboardUrl }) };
     if (env.SLACK_TS) {

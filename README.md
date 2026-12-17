@@ -41,7 +41,7 @@ Initialize → Build & Test → Quality & Security
 | Helm Build | Prepare resources, package and render charts with default values. |
 | Helm Quality | Lint and scan the packaged charts. |
 | Publish | Verify and publish the existing outputs; attach metadata and reports to releases. |
-| Finalize | Optionally publish private CI badges, clean temporary artifacts after success, write the summary and notify Slack. |
+| Finalize | Optionally report CI metrics on every ref and publish private SVG badges on exact main/develop branches; clean temporary artifacts after success, write the summary and notify Slack. |
 
 Docker and Helm run in parallel after builder quality succeeds. Empty image or chart lists disable the corresponding branch. Publish requires all mandatory jobs and enabled distribution jobs to succeed. AWS credentials are restricted to Publish in the CI pipeline. Finalize runs independently of upstream results, subject to GitHub cancellation behavior. The historical JS QA workflow is separate.
 

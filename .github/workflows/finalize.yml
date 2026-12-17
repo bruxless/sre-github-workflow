@@ -49,8 +49,8 @@ jobs:
         uses: $/ci
         if: ${{ always() }}
 
-      - name: 🏷️ Publish private CI badges
-        if: ${{ always() && inputs.badges_enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop') }}
+      - name: 🏷️ Report CI metrics & publish eligible badges
+        if: ${{ always() && inputs.badges_enabled }}
         continue-on-error: true
         timeout-minutes: 3
         env:

@@ -19,7 +19,7 @@ const badges = {
 };
 const env = {
     RESULTS: JSON.stringify({ 'npm-quality': { result: 'failure' } }),
-    GITHUB_REPOSITORY: 'bruxless/test', GITHUB_REF_NAME: 'develop', GITHUB_SHA: 'source',
+    GITHUB_REPOSITORY: 'bruxless/test', GITHUB_REF_TYPE: 'branch', GITHUB_REF_NAME: 'develop', GITHUB_SHA: 'source',
     GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '2', GITHUB_RUN_NUMBER: '10', GITHUB_SERVER_URL: 'https://github.com',
     CI_BADGES_ENABLED: 'true', PROJECT_VERSION: '1.0.0', RELEASE_ENABLED: 'true',
     CI_CHANNEL: 'ci', RELEASE_CHANNEL: 'release', SLACK_TS: '123.456'
@@ -80,6 +80,20 @@ describe('Compact Slack badge notification', () => {
         assert.match(JSON.stringify(calls[1]), /207\/207/);
         assert.doesNotMatch(JSON.stringify(calls[1]), /CI Badges/);
     }));
+    it('reports Dependabot metrics without linking to a published branch', async () => {
+        const branch = 'dependabot/npm_and_yarn/develop/vite-8.4.2';
+        const featureMetrics = { ...metrics, branch, sonar: { dashboardUrl: 'https://sonarcloud.io/dashboard?id=project&branch=' + encodeURIComponent(branch) } };
+        for (const published of [false, true]) {
+            await withSnapshot({ metrics: featureMetrics, published }, async runEnv => {
+                const calls = await notifyFinal({ ...runEnv, GITHUB_REF_NAME: branch });
+                const payload = JSON.stringify(calls[1]);
+                assert.match(payload, /207\/207/);
+                assert.match(payload, /85\.4%/);
+                assert.match(payload, /SonarCloud/);
+                assert.doesNotMatch(payload, /CI Badges/);
+            });
+        }
+    });
     it('does not reuse snapshots from other runs, attempts, commits, repositories or branches', () => {
         for (const change of [{ runId: 'old' }, { runAttempt: 1 }, { commit: 'old' }, { repository: 'other' }, { branch: 'main' }]) {
             assert.equal(readBadgeSnapshot({ ...env, CI_BADGE_METRICS_FILE: 'file' }, () => JSON.stringify({ ...snapshot, metrics: { ...metrics, ...change } })), null);

@@ -578,7 +578,7 @@ CVE-2026-102554 exp:2027-01-01
 
 ## Optional private badges
 
-`badges.enabled` (boolean, default `false`) publishes private SVG badges and a metrics snapshot for exact `main` and `develop` branches. See [Private CI badges](badges.md) for permissions, supported indicators and README examples.
+`badges.enabled` (boolean, default `false`) enables current-run Slack and Actions summary metrics on all refs; persistent private SVG badges and a metrics snapshot are published only for exact `main` and `develop` branches. Evidence and InfluxDB collection are independently enabled and branch-filtered. See [Private CI badges](badges.md) for permissions, supported indicators and README examples.
 
 ## Release evidence
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Report current-run CI indicators in Slack and Actions summaries on every ref when badges are enabled, including Dependabot; retain SVG publication on exact main/develop branches. Collect evidence and configured InfluxDB metrics independently.
+
 - Replace experimental Maven, npm and Docker comparisons with mandatory SBOM-based vulnerability scans when enabled. Preserve SARIF names, scan policies and metrics; bind the scanned Docker SBOM to publication and retain Syft as complementary inventory.
 
 - Make release evidence branch selection configurable (exact names; defaults to main); allow artifact-only evidence on successful non-release builds without changing publication rules.

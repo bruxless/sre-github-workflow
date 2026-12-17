@@ -70,7 +70,7 @@ jobs:
         run: npm run test:integration
       - name: 📊 Collect badge test metrics
         id: badge_tests
-        if: ${{ always() && ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop')) || inputs.evidence_enabled == 'true') }}
+        if: ${{ always() && (fromJSON(inputs.config).badges.enabled || inputs.evidence_enabled == 'true' || (fromJSON(inputs.config).metrics.influxdb.enabled && github.ref_type == 'branch' && contains(fromJSON(inputs.config).metrics.influxdb.branches, github.ref_name))) }}
         continue-on-error: true
         env:
           UNIT_OUTCOME: ${{ steps.unit_tests.outcome }}
