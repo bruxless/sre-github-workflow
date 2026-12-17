@@ -87,6 +87,10 @@ jobs:
         run: |
           touch "$RUNNER_TEMP/reactor-start"
 
+      - name: 🧹 Remove stale Maven SBOM
+        if: ${{ fromJSON(inputs.config).security.trivy.build.enabled }}
+        run: rm -f target/bom.json
+
       # Preserve the existing Maven lifecycle until the project POMs have been reviewed.
       - name: 🔨 Maven compile
         env:
@@ -136,6 +140,18 @@ jobs:
         shell: bash
         run: |
           mvn -B install -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
+
+      - name: 📦 Transfer Maven SBOM for Trivy comparison
+        if: ${{ fromJSON(inputs.config).security.trivy.build.enabled }}
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/build/maven-bom.json"
+          if [[ -f target/bom.json ]]; then
+            mkdir -p "$RUNNER_TEMP/build"
+            cp target/bom.json "$RUNNER_TEMP/build/maven-bom.json"
+          else
+            echo '::warning::SBOM unavailable; both filesystem scans will still run'
+          fi
 
       # Keep diagnostic reports even when the build fails.
       - name: 📊 Merge badge test metrics

@@ -207,7 +207,7 @@ jobs:
         if: ${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}
         id: trivy_setup
         uses: $/ci/actions/setup-trivy
-      - name: 🛡️ Scan Maven dependencies with Trivy
+      - name: 🛡️ Compare Maven dependency scans with Trivy
         id: dependency_scan
         if: ${{ !cancelled() && steps.trivy_setup.outcome == 'success' }}
         env:
@@ -217,7 +217,19 @@ jobs:
           TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db:1,public.ecr.aws/aquasecurity/trivy-java-db:1
         shell: bash
         run: |
-          node "$CI_RUNTIME/src/runtime.js" build-scan
+          node "$CI_RUNTIME/src/runtime.js" compare-maven-scans
+
+      - name: 📤 Upload Trivy comparison details
+        if: ${{ always() && fromJSON(inputs.config).security.trivy.build.enabled }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-trivy-comparison
+          path: |
+            ${{ runner.temp }}/ci-reports/trivy-build*.json
+            ${{ runner.temp }}/ci-reports/trivy-comparison.json
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: ignore
 
       # Keep the report for troubleshooting or release assets.
       - name: 📤 Upload release-build-quality

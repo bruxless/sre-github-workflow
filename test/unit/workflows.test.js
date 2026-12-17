@@ -223,3 +223,18 @@ it('does not publish registries or GitHub releases for evidence-only branches', 
     expect(steps.find(step => step.id === 'github_release').if).toContain("inputs.release_enabled == 'true'");
     expect(steps.find(step => step.id === 'evidence').if).toBe("${{ inputs.evidence_enabled == 'true' }}");
 });
+
+it('transfers the Maven SBOM before generating the existing build checksum manifest', () => {
+    const build = workflows['maven-build.yml'].jobs.run.steps;
+    const validate = build.findIndex(step => step.name.includes('Transfer Maven SBOM for Trivy comparison'));
+    const install = build.findIndex(step => step.name.includes('Maven install'));
+    const checksums = build.findIndex(step => step.name.includes('Generate transfer checksums'));
+    expect(validate).toBeGreaterThan(install);
+    expect(validate).toBeLessThan(checksums);
+    expect(build[validate].run).toContain('target/bom.json "$RUNNER_TEMP/build/maven-bom.json"');
+    expect(build[validate].if).toBe("${{ fromJSON(inputs.config).security.trivy.build.enabled }}");
+    const quality = workflows['maven-quality.yml'].jobs.run.steps;
+    expect(quality.find(step => step.id === 'dependency_scan').run).toContain('compare-maven-scans');
+    expect(workflows['npm-quality.yml'].jobs.run.steps.find(step => step.id === 'dependency_scan').run).toContain('build-scan');
+    expect(quality.findIndex(step => step.name.includes('Verify transfer checksums'))).toBeLessThan(quality.findIndex(step => step.id === 'dependency_scan'));
+});

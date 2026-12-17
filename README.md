@@ -4,6 +4,7 @@ Reusable GitHub Actions workflows for Java/Maven and JavaScript/npm projects. Sh
 
 ## Detailed documentation
 
+- [Maven Trivy comparison](docs/trivy-comparison.md): compare online filesystem, CycloneDX SBOM and offline filesystem dependency scans.
 - [Release evidence bundle](docs/release-evidence.md): optional release traceability archive with checksums.
 - [Grafana Cloud CI dashboard](docs/grafana.md): optional metrics export, dashboard import and metric interpretation.
 - [Private CI badges](docs/badges.md): optional SVG badges, metrics, workflow run summary, compact Slack summary and README integration.

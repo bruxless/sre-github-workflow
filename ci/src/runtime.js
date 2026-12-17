@@ -1,6 +1,8 @@
 import { annotation, clean, lintLines, operation, reportLint, summary } from './reporting.js';
 import { scanTargets } from './trivy.js';
 import { evidenceEnabled } from './config.js';
+import { validateMavenSbom } from './maven-sbom.js';
+import { compareBuildScans } from './trivy-comparison.js';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, copyFileSync, rmSync, writeFileSync, readFileSync, readdirSync, existsSync, statSync, realpathSync, appendFileSync } from 'node:fs';
 import { resolve, relative, isAbsolute, basename } from 'node:path';
@@ -171,9 +173,25 @@ const commands = {
     },
     'build-scan': () => {
         const policy = config.security.trivy.build;
-        if (policy.enabled) scanTargets('Build vulnerability scan', [
+        if (!policy.enabled) return;
+        scanTargets('Build vulnerability scan', [
             vulnerabilityTarget('fs', '.', report('trivy-build.sarif'), policy, process.argv.slice(3))
         ]);
+    },
+    // Temporary Maven experiment on v2-trivy; remove after selecting the scan method.
+    'compare-maven-scans': () => {
+        const policy = config.security.trivy.build;
+        if (!policy.enabled) return;
+        const sbom = resolve(env.RUNNER_TEMP, 'build/maven-bom.json');
+        const baseline = vulnerabilityTarget('fs', '.', report('trivy-build.sarif'), policy);
+        const sbomTarget = vulnerabilityTarget('sbom', sbom, report('trivy-build-sbom.sarif'), policy);
+        sbomTarget.validate = () => validateMavenSbom(sbom, version);
+        const offline = vulnerabilityTarget('fs', '.', report('trivy-build-offline.sarif'), policy, ['--offline-scan']);
+        compareBuildScans([
+            { mode: 'fs', ...baseline, jsonFile: report('trivy-build-fs.json') },
+            { mode: 'sbom', ...sbomTarget, jsonFile: report('trivy-build-sbom.json') },
+            { mode: 'offline', ...offline, jsonFile: report('trivy-build-offline.json') }
+        ], report('trivy-comparison.json'));
     },
     'docker-lint': () => {
         const failures = [];

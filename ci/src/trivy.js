@@ -36,17 +36,24 @@ export function readFindings(file) {
 }
 
 /** Scan once, retain the original SARIF, and classify the native exit status. */
-export function scanTarget({ target, file, args, blocking, ignoreFile = resolve(process.env.GITHUB_WORKSPACE || process.cwd(), '.trivyignore') }, execute = spawnSync) {
+export function scanTarget({ target, file, args, blocking, validate, jsonFile, ignoreFile = resolve(process.env.GITHUB_WORKSPACE || process.cwd(), '.trivyignore') }, execute = spawnSync) {
     const outcome = { target, file, findings: [], status: 'error' };
     try {
         rmSync(file, { force: true });
+        if (jsonFile) rmSync(jsonFile, { force: true });
+        validate?.();
         const ignoreArgs = existsSync(ignoreFile) ? ['--ignorefile', ignoreFile] : [];
         console.log(ignoreArgs.length ? `Trivy ignore file: ${ignoreFile} (found)` : 'Trivy ignore file: not found — no project-specific exclusions applied');
-        const command = [...args.slice(0, -1), ...ignoreArgs, '--exit-code', blocking ? String(FINDINGS_EXIT_CODE) : '0', '--format', 'sarif', '--output', file, args.at(-1)];
+        const command = [...args.slice(0, -1), ...ignoreArgs, '--exit-code', blocking ? String(FINDINGS_EXIT_CODE) : '0', '--format', jsonFile ? 'json' : 'sarif', ...(jsonFile ? ['--list-all-pkgs'] : []), '--output', jsonFile || file, args.at(-1)];
         console.log(`> trivy ${command.join(' ')}`);
         const result = execute('trivy', command, { stdio: 'inherit' });
         if (result.error || result.signal || ![0, FINDINGS_EXIT_CODE].includes(result.status)) {
             throw new Error(result.error?.message ?? (result.signal ? `Terminated by ${result.signal}` : `Trivy exited with status ${result.status}`));
+        }
+        if (jsonFile) {
+            // Conversion does not execute another scan. Preserve already-filtered findings.
+            const converted = execute('trivy', ['convert', '--format', 'sarif', '--ignorefile', '', '--severity', severities.join(','), '--output', file, jsonFile], { stdio: 'inherit' });
+            if (converted.status !== 0 || converted.error || converted.signal) throw new Error('Trivy JSON to SARIF conversion failed');
         }
         outcome.findings = readFindings(file);
         if (result.status === FINDINGS_EXIT_CODE && (!blocking || !outcome.findings.length)) {
