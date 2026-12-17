@@ -124,7 +124,7 @@ security:
       timeout: 7m
     build:
       enabled: true
-      severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+      severity: HIGH,CRITICAL
       ignore_unfixed: false
       fail_on_vulnerability: false
       timeout: 7m
@@ -183,7 +183,7 @@ helm:
 | `security.trivy.helm.fail_on_misconfiguration` | `false` | Whether matching misconfigurations block publication. |
 | `security.trivy.helm.timeout` | `7m` | Trivy timeout per invocation; passed to CLI. |
 | `security.trivy.build.enabled` | `true` | Enable this scanner or SBOM operation. |
-| `security.trivy.build.severity` | `UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL` | Comma-separated Trivy severity filter; passed to CLI. |
+| `security.trivy.build.severity` | `HIGH,CRITICAL` | Comma-separated Trivy severity filter; passed to CLI. |
 | `security.trivy.build.ignore_unfixed` | `false` | Exclude findings without known fixes when true. |
 | `security.trivy.build.fail_on_vulnerability` | `false` | Informational findings by default; technical failure still blocks. |
 | `security.trivy.build.timeout` | `7m` | Trivy timeout per invocation; passed to CLI. |
@@ -583,3 +583,20 @@ CVE-2026-102554 exp:2027-01-01
 ## Release evidence
 
 Optional `release.evidence.enabled` (default: false), `release.evidence.branches` (exact branch names, default: `[main]`) and `release.evidence.retention_days` (integer 1–90, default: 90) control the evidence workflow artifact and its Release attachment when applicable. See [Release evidence](release-evidence.md).
+
+### Independent Trivy severity filters
+
+All three scans default to `HIGH,CRITICAL`. Maven and npm use `security.trivy.build`, Docker uses `security.trivy.docker`, and Helm uses `security.trivy.helm`. Each accepts its own comma-separated severity list; setting one does not change the others or the blocking policy. For example:
+
+```yaml
+security:
+  trivy:
+    build:
+      severity: MEDIUM,HIGH,CRITICAL
+    docker:
+      severity: CRITICAL
+    helm:
+      severity: HIGH,CRITICAL
+```
+
+Omit a severity key to inherit the central default. Explicit project overrides retain precedence. Use `UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL` to report all severities. Findings, SARIF reports and badge/metrics counts describe the selected filter; an excluded severity is not evidence that no such vulnerabilities exist. Scanner execution failures remain blocking.

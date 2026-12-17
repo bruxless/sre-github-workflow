@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Default all Trivy severity filters to HIGH,CRITICAL (builder, Docker and Helm), retaining independent project overrides and existing blocking policies.
+
 - Update the existing Slack message to in progress when a partial retry starts; show attempt numbers and restore the run message identity on full retries when available. Preserve final notification and CI status semantics.
 
 - Report current-run CI indicators in Slack and Actions summaries on every ref when badges are enabled, including Dependabot; retain SVG publication on exact main/develop branches. Collect evidence and configured InfluxDB metrics independently.

@@ -52,7 +52,7 @@ security:
       timeout: 7m
     build:
       enabled: true
-      severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+      severity: HIGH,CRITICAL
       ignore_unfixed: false
       fail_on_vulnerability: false
       timeout: 7m

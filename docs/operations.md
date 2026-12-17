@@ -75,7 +75,7 @@ Finalize deletes temporary transfer artifacts after overall success. On failure 
 | Sonar | Maven/npm source and configured coverage | Scan enabled; quality gate blocks publishing branches |
 | ESLint | npm script | Script exit status blocks |
 | Hadolint | Every configured Dockerfile | warning threshold blocks |
-| Trivy filesystem | library dependencies; npm excludes node_modules, dist, target | all severities, unfixed included, informational |
+| Trivy builder SBOM | Maven/npm CycloneDX dependency inventory | HIGH/CRITICAL, unfixed included, informational |
 | Trivy image | final images, OS and libraries, local Docker source | HIGH/CRITICAL, ignore unfixed, blocking |
 | Helm lint | packaged charts | blocking |
 | Trivy config | packaged charts, default configuration scope | HIGH/CRITICAL, informational |

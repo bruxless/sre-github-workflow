@@ -22,6 +22,29 @@ describe('Builder configuration', () => {
             expect(config).not.toHaveProperty(builder === 'npm' ? 'maven' : 'npm');
         });
     }
+    for (const builder of ['maven', 'npm']) {
+        it(`defaults all ${builder} Trivy targets to HIGH,CRITICAL without changing blocking policies`, () => {
+            const { build, docker, helm } = builderConfiguration(builder, {}).security.trivy;
+            for (const scan of [build, docker, helm]) expect(scan.severity).toBe('HIGH,CRITICAL');
+            expect(build.fail_on_vulnerability).toBe(false);
+            expect(docker.fail_on_vulnerability).toBe(true);
+            expect(helm.fail_on_misconfiguration).toBe(false);
+            expect(build.ignore_unfixed).toBe(false);
+            expect(docker.ignore_unfixed).toBe(true);
+        });
+        it(`supports distinct ${builder} Trivy severity overrides independently`, () => {
+            const overrides = { build: 'UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL', docker: 'CRITICAL', helm: 'MEDIUM,HIGH,CRITICAL' };
+            const trivy = builderConfiguration(builder, {
+                security: { trivy: Object.fromEntries(Object.entries(overrides).map(([key, severity]) => [key, { severity }])) }
+            }).security.trivy;
+            for (const [key, severity] of Object.entries(overrides)) expect(trivy[key].severity).toBe(severity);
+            const single = builderConfiguration(builder, { security: { trivy: { build: { severity: 'CRITICAL', fail_on_vulnerability: true } } } }).security.trivy;
+            expect(single.build.severity).toBe('CRITICAL');
+            expect(single.build.fail_on_vulnerability).toBe(true);
+            expect(single.docker.severity).toBe('HIGH,CRITICAL');
+            expect(single.helm.severity).toBe('HIGH,CRITICAL');
+        });
+    }
     it('supports generic overrides', () => {
         const config = builderConfiguration('maven', {
             runners: { default: ['self-hosted', 'linux'], build: 'ubuntu-24.04' },
