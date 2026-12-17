@@ -106,7 +106,7 @@ jobs:
       # Retain Syft as complementary inventory, not as the scan input.
       - name: 📦 Install Syft
         id: syft
-        uses: anchore/sbom-action/download-syft@v0.24.3
+        uses: anchore/sbom-action/download-syft@v0.24.4
         if: ${{ !cancelled() && steps.trivy_setup.outcome == 'success' && fromJSON(inputs.config).security.sbom.docker.enabled }}
       - name: 📋 Generate complementary Syft SBOM
         if: ${{ !cancelled() && steps.syft.outcome == 'success' }}
