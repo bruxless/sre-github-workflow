@@ -23,6 +23,7 @@ export function jobLabel(name) {
 }
 
 const styles = {
+    progress: { icon: ':hourglass_flowing_sand:', color: '#36A3EB', label: 'in progress' },
     success: { icon: ':white_check_mark:', color: '#2EB67D', label: 'Succeeded' },
     failure: { icon: ':x:', color: '#E01E5A', label: 'Failed' },
     cancelled: { icon: ':warning:', color: '#ECB22E', label: 'Cancelled' }
@@ -66,13 +67,14 @@ export function buildBadgeBlocks(badges, badgesUrl, sonarUrl) {
 }
 
 /** Build a compact Slack attachment with details only for unsuccessful jobs. */
-export function buildSlackMessage({ repository, branch, version, runNumber, url, status, results = [], release = false, badges, badgesUrl, sonarUrl }) {
+export function buildSlackMessage({ repository, branch, version, runNumber, runAttempt, url, status, results = [], release = false, badges, badgesUrl, sonarUrl }) {
     const { icon, color, label } = styles[status];
     const title = `${icon} *${release ? 'Release' : 'Build'} ${label}* · ${escape(repository)}`;
     const details = [
         `:herb: ${escape(branch)}`,
         version && `:package: ${escape(version)}`,
-        `<${escape(url)}|Run #${escape(runNumber)}>`
+        `<${escape(url)}|Run #${escape(runNumber)}>`,
+        runAttempt && `Attempt ${escape(runAttempt)}`
     ].filter(Boolean).join('  ·  ');
 
     const problems = results.filter(([, result]) => result === 'failure' || result === 'cancelled');

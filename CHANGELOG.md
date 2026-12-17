@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Update the existing Slack message to in progress when a partial retry starts; show attempt numbers and restore the run message identity on full retries when available. Preserve final notification and CI status semantics.
+
 - Report current-run CI indicators in Slack and Actions summaries on every ref when badges are enabled, including Dependabot; retain SVG publication on exact main/develop branches. Collect evidence and configured InfluxDB metrics independently.
 
 - Replace experimental Maven, npm and Docker comparisons with mandatory SBOM-based vulnerability scans when enabled. Preserve SARIF names, scan policies and metrics; bind the scanned Docker SBOM to publication and retain Syft as complementary inventory.

@@ -73,6 +73,25 @@ describe('Workflow validation', () => {
         const report = workflows['finalize.yml'].jobs.run.steps.find(step => step.run?.includes('/badges.js'));
         expect(report.if).toBe('${{ always() && inputs.badges_enabled }}');
     });
+    it('passes Slack retry identity to every potentially retried job before project work', () => {
+        for (const [, workflow] of ciEntryPoints) {
+            for (const [id, job] of Object.entries(workflow.jobs)) {
+                if (id === 'initialize') continue;
+                expect(job.with.slack_message_ts).toContain('needs.initialize.outputs.slack_message_ts');
+                expect(job.with.slack_initialize_attempt).toContain('needs.initialize.outputs.slack_initialize_attempt');
+                expect(job.secrets.SLACK_BOT_TOKEN).toBe('${{ secrets.SLACK_BOT_TOKEN }}');
+                const target = workflows[job.uses.split('/').at(-1)];
+                const first = target.jobs.run.steps[0];
+                expect(first.uses).toBe('$/ci/actions/slack-retry');
+                expect(first.if).toContain('github.run_attempt > 1');
+                expect(first['continue-on-error']).toBe(true);
+                expect(first.env.SLACK_TOKEN).toBe('${{ secrets.SLACK_BOT_TOKEN }}');
+            }
+        }
+        const steps = workflows['initialize.yml'].jobs.run.steps;
+        expect(steps.find(step => step.with?.name === 'ci-slack-notification' && step.uses.includes('upload-artifact')).with['retention-days']).toBe(30);
+        expect(steps.find(step => step.with?.name === 'ci-slack-notification' && step.uses.includes('download-artifact')).if).toContain('github.run_attempt > 1');
+    });
     it('names every step in the maintained workflows', () => {
         for (const [name, workflow] of Object.entries(workflows)) {
             if (name === 'js-qa-ci-default.yml') continue;

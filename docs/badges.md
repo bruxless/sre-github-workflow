@@ -75,9 +75,15 @@ Finalize writes a **CI Metrics & Badges** section to the GitHub Actions Job Summ
 
 ## Compact Slack notification
 
-When badges are enabled, the existing final CI message on every ref includes a compact native Slack section with Tests, Quality and Security. The initial message, unsuccessful-job details, release-channel notification and final message update order are unchanged. Disabled or inapplicable indicators are omitted. Values and colors are reused from the current run's SVG badge data, including Trivy severity counts and unknown or failed checks. The existing run link is preserved; a SonarCloud link is added when the analysis metadata is available and a CI Badges link is added after successful publication. No image upload, new secret, Slack scope, API call for metrics or runtime dependency is needed.
+When badges are enabled, the existing final CI message on every ref includes a compact native Slack section with Tests, Quality and Security. The unsuccessful-job details, release-channel notification and final message update order are unchanged. The message shows the current attempt number. Disabled or inapplicable indicators are omitted. Values and colors are reused from the current run's SVG badge data, including Trivy severity counts and unknown or failed checks. The existing run link is preserved; a SonarCloud link is added when the analysis metadata is available and a CI Badges link is added after successful publication. No image upload, new secret, Slack scope, API call for metrics or runtime dependency is needed.
 
 Finalize reads a local, run-specific snapshot of the badge metrics before publishing its existing Slack message. If remote badge publication is ineligible or fails, the current metrics are still shown without the badge branch link. If the snapshot is missing or invalid, the original notification is sent unchanged. The feature remains best effort and never reuses a previous run's metrics. Use only Slack channels authorized to receive private CI metrics.
+
+## Slack retry lifecycle
+
+A new run posts an in-progress message. A partial retry reuses Initialize's timestamp and replaces all previous result attachments before doing project work. Each retried job may send the same update, but only to the same message; full retries avoid this when Initialize has already run for the current attempt. Finalize updates that message with the actual results and attempt number. The first update occurs when a retried job starts executing, not while it is queued. Slack delivery remains best effort.
+
+Initialize stores the run-bound message identity (repository, run ID, channel, timestamp) in the private `ci-slack-notification` artifact, with requested 30-day retention. It contains no credentials, is excluded from release evidence and temporary artifact cleanup, and is restored on a full retry when available. If absent or invalid, a new message is posted; a deleted or no-longer-editable message is replaced on a full retry. On ambiguous API errors, keep the original timestamp instead of posting a duplicate. Partial retries do not post replacement messages themselves. No additional job, Slack scope or caller changes are required.
 
 ## Validation and rollout
 

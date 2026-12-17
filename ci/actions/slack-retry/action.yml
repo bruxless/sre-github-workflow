@@ -1,0 +1,10 @@
+name: Notify Slack of a partial retry
+description: Update the original run message before a retried job performs work
+runs:
+  using: composite
+  steps:
+    - name: 💬 Mark build in progress
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: node "$ACTION_PATH/../../src/slack-lifecycle.js" retry

@@ -2,6 +2,15 @@ name: Docker quality
 on:
   workflow_call:
     inputs:
+      slack_initialize_attempt:
+        type: string
+        required: false
+      slack_message_ts:
+        type: string
+        required: false
+      slack_channel_id_ci:
+        type: string
+        required: false
       evidence_enabled:
         type: string
         required: false
@@ -17,6 +26,9 @@ on:
         value: ${{ jobs.run.outputs.scan_metrics }}
       scan_outcome:
         value: ${{ jobs.run.outputs.scan_outcome }}
+    secrets:
+      SLACK_BOT_TOKEN:
+        required: false
 jobs:
   run:
     name: "Generate SBOM & scan"
@@ -28,6 +40,16 @@ jobs:
       scan_metrics: ${{ steps.security_scan.outputs.scan_metrics }}
       scan_outcome: ${{ steps.security_scan.outcome }}
     steps:
+      - name: 💬 Notify Slack · Retry started
+        if: ${{ !cancelled() && github.run_attempt > 1 && inputs.slack_initialize_attempt != format('{0}', github.run_attempt) && inputs.slack_message_ts != '' }}
+        uses: $/ci/actions/slack-retry
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          CI_CHANNEL: ${{ inputs.slack_channel_id_ci }}
+          SLACK_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_TS: ${{ inputs.slack_message_ts }}
+          SLACK_INIT_ATTEMPT: ${{ inputs.slack_initialize_attempt }}
       - name: 💽 Disk diagnostics
         uses: $/ci/actions/disk
         with:

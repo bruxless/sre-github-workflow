@@ -23,7 +23,10 @@ export async function slack(method, body, token, request = fetch) {
         body: JSON.stringify(body)
     });
     const result = await response.json();
-    if (!response.ok || !result.ok) throw new Error(`Slack ${method}: ${result.error || response.status}`);
+    if (!response.ok || !result.ok) {
+        throw Object.assign(new Error(`Slack ${method}: ${result.error || response.status}`), { code: result.error });
+    }
+    return result;
 }
 
 function cleanArtifacts(env) {
@@ -110,6 +113,7 @@ export async function finalize(env, {
         branch: env.GITHUB_REF_NAME,
         version: env.PROJECT_VERSION,
         runNumber: env.GITHUB_RUN_NUMBER,
+        runAttempt: env.GITHUB_RUN_ATTEMPT,
         url: `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}`,
         status,
         results

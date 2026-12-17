@@ -93,10 +93,15 @@ jobs:
       contents: read
     uses: $/.github/workflows/maven-build.yml
     with:
+      slack_message_ts: ${{ needs.initialize.outputs.slack_message_ts }}
+      slack_channel_id_ci: ${{ inputs.slack_channel_id_ci || vars.SLACK_CHANNEL_ID_CI }}
+      slack_initialize_attempt: ${{ needs.initialize.outputs.slack_initialize_attempt }}
       evidence_enabled: ${{ needs.initialize.outputs.evidence_enabled }}
       config: ${{ needs.initialize.outputs.config }}
       build_number: ${{ needs.initialize.outputs.build_number }}
       develop: ${{ needs.initialize.outputs.develop }}
+    secrets:
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
 
   # Complete Maven quality checks before building Docker images and Helm charts.
   maven-quality:
@@ -106,6 +111,9 @@ jobs:
       contents: read
     uses: $/.github/workflows/maven-quality.yml
     with:
+      slack_message_ts: ${{ needs.initialize.outputs.slack_message_ts }}
+      slack_channel_id_ci: ${{ inputs.slack_channel_id_ci || vars.SLACK_CHANNEL_ID_CI }}
+      slack_initialize_attempt: ${{ needs.initialize.outputs.slack_initialize_attempt }}
       evidence_enabled: ${{ needs.initialize.outputs.evidence_enabled }}
       config: ${{ needs.initialize.outputs.config }}
       build_number: ${{ needs.initialize.outputs.build_number }}
@@ -115,6 +123,7 @@ jobs:
       sonar_project_key: ${{ inputs.sonar_project_key }}
       publish_enabled: ${{ needs.initialize.outputs.publish_enabled }}
     secrets:
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
   docker-build:
     name: "🔨 Docker · Build & Test"
@@ -124,9 +133,15 @@ jobs:
       contents: read
     uses: $/.github/workflows/docker-build.yml
     with:
+      slack_message_ts: ${{ needs.initialize.outputs.slack_message_ts }}
+      slack_channel_id_ci: ${{ inputs.slack_channel_id_ci || vars.SLACK_CHANNEL_ID_CI }}
+      slack_initialize_attempt: ${{ needs.initialize.outputs.slack_initialize_attempt }}
       config: ${{ needs.initialize.outputs.config }}
       build_number: ${{ needs.initialize.outputs.build_number }}
       project_version: ${{ needs.maven-build.outputs.project_version }}
+    secrets:
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
   docker-quality:
     name: "🛡️ Docker · Quality & Security"
     needs: [initialize, maven-build, docker-build]
@@ -135,9 +150,15 @@ jobs:
       contents: read
     uses: $/.github/workflows/docker-quality.yml
     with:
+      slack_message_ts: ${{ needs.initialize.outputs.slack_message_ts }}
+      slack_channel_id_ci: ${{ inputs.slack_channel_id_ci || vars.SLACK_CHANNEL_ID_CI }}
+      slack_initialize_attempt: ${{ needs.initialize.outputs.slack_initialize_attempt }}
       evidence_enabled: ${{ needs.initialize.outputs.evidence_enabled }}
       config: ${{ needs.initialize.outputs.config }}
       project_version: ${{ needs.maven-build.outputs.project_version }}
+    secrets:
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
   helm-build:
     name: "🔨 Helm · Build & Test"
     needs: [initialize, maven-build, maven-quality]
@@ -146,9 +167,15 @@ jobs:
       contents: read
     uses: $/.github/workflows/helm-build.yml
     with:
+      slack_message_ts: ${{ needs.initialize.outputs.slack_message_ts }}
+      slack_channel_id_ci: ${{ inputs.slack_channel_id_ci || vars.SLACK_CHANNEL_ID_CI }}
+      slack_initialize_attempt: ${{ needs.initialize.outputs.slack_initialize_attempt }}
       config: ${{ needs.initialize.outputs.config }}
       build_number: ${{ needs.initialize.outputs.build_number }}
       project_version: ${{ needs.maven-build.outputs.project_version }}
+    secrets:
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
   helm-quality:
     name: "🛡️ Helm · Quality & Security"
     needs: [initialize, maven-build, helm-build]
@@ -157,9 +184,14 @@ jobs:
       contents: read
     uses: $/.github/workflows/helm-quality.yml
     with:
+      slack_message_ts: ${{ needs.initialize.outputs.slack_message_ts }}
+      slack_channel_id_ci: ${{ inputs.slack_channel_id_ci || vars.SLACK_CHANNEL_ID_CI }}
+      slack_initialize_attempt: ${{ needs.initialize.outputs.slack_initialize_attempt }}
       evidence_enabled: ${{ needs.initialize.outputs.evidence_enabled }}
       config: ${{ needs.initialize.outputs.config }}
       project_version: ${{ needs.maven-build.outputs.project_version }}
+    secrets:
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
 
   # Only publish after all required jobs succeed. Disabled optional jobs may be skipped.
   publish:
@@ -183,6 +215,9 @@ jobs:
       contents: write
     uses: $/.github/workflows/publish.yml
     with:
+      slack_message_ts: ${{ needs.initialize.outputs.slack_message_ts }}
+      slack_channel_id_ci: ${{ inputs.slack_channel_id_ci || vars.SLACK_CHANNEL_ID_CI }}
+      slack_initialize_attempt: ${{ needs.initialize.outputs.slack_initialize_attempt }}
       publish_enabled: ${{ needs.initialize.outputs.publish_enabled }}
       evidence_enabled: ${{ needs.initialize.outputs.evidence_enabled }}
       config: ${{ needs.initialize.outputs.config }}
@@ -195,6 +230,7 @@ jobs:
       ecr_url: ${{ inputs.ecr_url || vars.AWS_ECR_URL }}
       cosign_kms_key: ${{ inputs.cosign_kms_key }}
     secrets:
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
 
@@ -208,6 +244,7 @@ jobs:
       actions: write
     uses: $/.github/workflows/finalize.yml
     with:
+      slack_initialize_attempt: ${{ needs.initialize.outputs.slack_initialize_attempt }}
       badges_enabled: ${{ needs.initialize.outputs.config != '' && fromJSON(needs.initialize.outputs.config).badges.enabled }}
       cancelled: ${{ contains(needs.*.result, 'cancelled') }}
       results: ${{ toJSON(needs) }}
