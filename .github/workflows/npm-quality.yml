@@ -175,9 +175,10 @@ jobs:
           fi
 
       - name: 📋 Generate npm SBOM
-        if: ${{ !cancelled() && steps.npm_install.outcome == 'success' && fromJSON(inputs.config).security.sbom.build.enabled }}
+        id: npm_sbom
+        if: ${{ !cancelled() && steps.npm_install.outcome == 'success' && (fromJSON(inputs.config).security.sbom.build.enabled || fromJSON(inputs.config).security.trivy.build.enabled) }}
         run: |
-          rm -f target/bom.json
+          rm -f target/bom.json target/bom.xml
           npm run cyclonedx
       - name: 💾 Restore Trivy cache
         if: ${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}
@@ -193,25 +194,14 @@ jobs:
         if: ${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}
         id: trivy_setup
         uses: $/ci/actions/setup-trivy
-      - name: 🛡️ Compare npm dependency scans with Trivy
+      - name: 🛡️ Scan npm dependency SBOM with Trivy
         id: dependency_scan
-        if: ${{ !cancelled() && steps.trivy_setup.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.trivy_setup.outcome == 'success' && steps.npm_sbom.outcome == 'success' }}
         env:
           CI_BADGE_METRICS: ${{ ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop')) || inputs.evidence_enabled == 'true') }}
           TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy
           TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db:2,public.ecr.aws/aquasecurity/trivy-db:2
-        run: node "$CI_RUNTIME/src/runtime.js" compare-npm-scans
-      - name: 📤 Upload Trivy comparison details
-        if: ${{ always() && fromJSON(inputs.config).security.trivy.build.enabled }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: build-trivy-comparison
-          path: |
-            ${{ runner.temp }}/ci-reports/trivy-build*.json
-            ${{ runner.temp }}/ci-reports/trivy-comparison.json
-          retention-days: 7
-          overwrite: true
-          if-no-files-found: ignore
+        run: node "$CI_RUNTIME/src/runtime.js" build-scan
       - name: 📤 Upload npm quality reports
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
@@ -224,12 +214,12 @@ jobs:
           overwrite: true
           if-no-files-found: ignore
       - name: 📊 Summarize build SBOM
-        if: ${{ always() && fromJSON(inputs.config).security.sbom.build.enabled }}
+        if: ${{ always() && (fromJSON(inputs.config).security.sbom.build.enabled || fromJSON(inputs.config).security.trivy.build.enabled) }}
         continue-on-error: true
         run: |
           if [[ -n "${CI_RUNTIME:-}" ]]; then node "$CI_RUNTIME/src/runtime.js" sbom-summary; fi
       - name: 📤 Upload build SBOM
-        if: ${{ always() && fromJSON(inputs.config).security.sbom.build.enabled }}
+        if: ${{ always() && (fromJSON(inputs.config).security.sbom.build.enabled || fromJSON(inputs.config).security.trivy.build.enabled) }}
         uses: actions/upload-artifact@v7
         with:
           name: release-build-sbom

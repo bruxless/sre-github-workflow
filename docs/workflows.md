@@ -103,7 +103,7 @@ Runner: `ubuntu-26.04`.
 | 1 | 💬 Notify Slack · Build started | `slackapi/slack-github-action@v4.1.0` | Default success gating | Yes |
 | 2 | 📥 Checkout repository | `actions/checkout@v7` | Default success gating | No |
 | 3 | ⚙️ Initialize CI runtime | `$/ci` | Default success gating | No |
-| 4 | 📦 Install configuration dependencies | `if [[ -f "$CI_RUNTIME/package-lock.json" ]]; then` | Default success gating | No |
+| 4 | 📦 Install configuration dependencies | `if [[ -f "$CI_RUNTIME/package-lock.json" ]]` (see workflow for complete script) | Default success gating | No |
 | 5 | 🔍 Validate configuration | `node "$CI_RUNTIME/src/init.js"` | Default success gating | No |
 
 ### Artifact and cache paths
@@ -150,26 +150,31 @@ Runner: `${{ fromJSON(inputs.config).runners.build }}`.
 | 3 | ☕ Setup Java | `actions/setup-java@v6.3.0` | Default success gating | No |
 | 4 | 💾 Restore Maven cache | `actions/cache/restore@v6` | Default success gating | No |
 | 5 | ⚙️ Initialize CI runtime | `$/ci` | Default success gating | No |
-| 6 | 🏷️ Override project version | `source "$CI_RUNTIME/src/maven-version.sh"` | `${{ inputs.develop == 'true' }}` | No |
-| 7 | 🏷️ Retrieve project version | `source "$CI_RUNTIME/src/maven-version.sh"` | Default success gating | No |
+| 6 | 🏷️ Override project version | `source "$CI_RUNTIME/src/maven-version.sh"` (see workflow for complete script) | `${{ inputs.develop == 'true' }}` | No |
+| 7 | 🏷️ Retrieve project version | `source "$CI_RUNTIME/src/maven-version.sh"` (see workflow for complete script) | Default success gating | No |
 | 8 | ⚙️ Mark reactor install time | `touch "$RUNNER_TEMP/reactor-start"` | Default success gating | No |
-| 9 | 🔨 Maven compile | `mvn -B compile -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"` | Default success gating | No |
-| 10 | 🧪 Maven unit tests | `mvn -B test -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"` | Default success gating | No |
-| 11 | 📦 Maven package | `mvn -B package -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"` | Default success gating | No |
-| 12 | 🧪 Maven integration tests | `mvn -B integration-test verify -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"` | Default success gating | No |
-| 13 | 📦 Maven install | `mvn -B install -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"` | Default success gating | No |
-| 14 | 📊 Summarize available test reports | `if [[ -n "${CI_RUNTIME:-}" ]] && command -v python3 >/dev/null 2>&1; then` | `${{ always() }}` | Yes |
-| 15 | 📤 Upload build-test-logs | `actions/upload-artifact@v7 · build-test-logs` | `${{ failure() }}` | No |
-| 16 | 📤 Upload build-test-reports | `actions/upload-artifact@v7 · build-test-reports` | `${{ always() }}` | No |
-| 17 | 📊 Summarize build SBOM | `if [[ -n "${CI_RUNTIME:-}" ]]; then node "$CI_RUNTIME/src/runtime.js" sbom-summary; fi` | `${{ always() && fromJSON(inputs.config).security.sbom.build.enabled }}` | Yes |
-| 18 | 📤 Upload release-build-sbom | `actions/upload-artifact@v7 · release-build-sbom` | `${{ always() && fromJSON(inputs.config).security.sbom.build.enabled }}` | No |
-| 19 | 📦 Archive Maven outputs | `mkdir -p "$RUNNER_TEMP/build"` | Default success gating | No |
-| 20 | 📋 Write build metadata | `source "$CI_RUNTIME/src/maven-version.sh"` | Default success gating | No |
-| 21 | 📤 Upload build metadata | `actions/upload-artifact@v7 · build-metadata` | Default success gating | No |
-| 22 | 🔍 Generate transfer checksums | `bash "$CI_RUNTIME/src/transfer-checksums.sh" write "$RUNNER_TEMP/build"` | Default success gating | No |
-| 23 | 📤 Upload tmp-build | `actions/upload-artifact@v7 · tmp-build` | `${{ success() }}` | No |
-| 24 | 💾 Save Maven cache | `actions/cache/save@v6` | `${{ !cancelled() && steps.maven.outcome == 'success' && steps.maven.outputs.cache-hit != 'true' }}` | No |
-| 25 | 💽 Disk diagnostics on failure | `$/ci/actions/disk` | `${{ failure() }}` | No |
+| 9 | 🧹 Remove stale Maven SBOM | `rm -f target/bom.json target/bom.xml` | `${{ fromJSON(inputs.config).security.trivy.build.enabled \|\| fromJSON(inputs.config).security.sbom.build.enabled }}` | No |
+| 10 | 🔨 Maven compile | `mvn -B compile -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"` | Default success gating | No |
+| 11 | 🧪 Maven unit tests | `mvn -B test -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"` | Default success gating | No |
+| 12 | 📊 Collect unit test metrics | `python3 "$CI_RUNTIME/src/test-summary.py" maven --badge-metrics` | `${{ always() && ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' \|\| github.ref_name == 'develop')) \|\| inputs.evidence_enabled == 'true') && (steps.unit_tests.outcome == 'success' \|\| steps.unit_tests.outcome == 'failure') }}` | Yes |
+| 13 | 📦 Maven package | `mvn -B package -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"` | Default success gating | No |
+| 14 | 🧪 Maven integration tests | `mvn -B integration-test verify -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"` | Default success gating | No |
+| 15 | 📊 Collect integration test metrics | `python3 "$CI_RUNTIME/src/test-summary.py" maven --badge-metrics` | `${{ always() && ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' \|\| github.ref_name == 'develop')) \|\| inputs.evidence_enabled == 'true') && (steps.integration_tests.outcome == 'success' \|\| steps.integration_tests.outcome == 'failure') }}` | Yes |
+| 16 | 📦 Maven install | `mvn -B install -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"` | Default success gating | No |
+| 17 | 🔍 Validate and transfer Maven SBOM | `rm -f "$RUNNER_TEMP/build/maven-bom.json"` (see workflow for complete script) | `${{ fromJSON(inputs.config).security.trivy.build.enabled }}` | No |
+| 18 | 📊 Merge badge test metrics | `python3 "$CI_RUNTIME/src/test-summary.py" maven --merge-badge-metrics` | `${{ always() && ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' \|\| github.ref_name == 'develop')) \|\| inputs.evidence_enabled == 'true') }}` | Yes |
+| 19 | 📊 Summarize available test reports | `if [[ -n "${CI_RUNTIME:-}" ]] && command -v python3 >/dev/null 2>&1` (see workflow for complete script) | `${{ always() }}` | Yes |
+| 20 | 📤 Upload build-test-logs | `actions/upload-artifact@v7 · build-test-logs` | `${{ failure() }}` | No |
+| 21 | 📤 Upload build-test-reports | `actions/upload-artifact@v7 · build-test-reports` | `${{ always() }}` | No |
+| 22 | 📊 Summarize build SBOM | `if [[ -n "${CI_RUNTIME:-}" ]]` (see workflow for complete script) | `${{ always() && (fromJSON(inputs.config).security.sbom.build.enabled \|\| fromJSON(inputs.config).security.trivy.build.enabled) }}` | Yes |
+| 23 | 📤 Upload release-build-sbom | `actions/upload-artifact@v7 · release-build-sbom` | `${{ always() && (fromJSON(inputs.config).security.sbom.build.enabled \|\| fromJSON(inputs.config).security.trivy.build.enabled) }}` | No |
+| 24 | 📦 Archive Maven outputs | `mkdir -p "$RUNNER_TEMP/build"` (see workflow for complete script) | Default success gating | No |
+| 25 | 📋 Write build metadata | `source "$CI_RUNTIME/src/maven-version.sh"` (see workflow for complete script) | Default success gating | No |
+| 26 | 📤 Upload build metadata | `actions/upload-artifact@v7 · build-metadata` | Default success gating | No |
+| 27 | 🔍 Generate transfer checksums | `bash "$CI_RUNTIME/src/transfer-checksums.sh" write "$RUNNER_TEMP/build"` | Default success gating | No |
+| 28 | 📤 Upload tmp-build | `actions/upload-artifact@v7 · tmp-build` | `${{ success() }}` | No |
+| 29 | 💾 Save Maven cache | `actions/cache/save@v6` | `${{ !cancelled() && steps.maven.outcome == 'success' && steps.maven.outputs.cache-hit != 'true' }}` | No |
+| 30 | 💽 Disk diagnostics on failure | `$/ci/actions/disk` | `${{ failure() }}` | No |
 
 ### Artifact and cache paths
 
@@ -232,10 +237,25 @@ mvn -B package -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM
 mvn -B integration-test verify -Pci "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
 ```
 
+**🧹 Remove stale Maven SBOM**
+
+```bash
+rm -f target/bom.json target/bom.xml
+```
+
 **📦 Maven install**
 
 ```bash
 mvn -B install -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
+```
+
+**🔍 Validate and transfer Maven SBOM**
+
+```bash
+rm -f "$RUNNER_TEMP/build/maven-bom.json"
+node "$CI_RUNTIME/src/maven-sbom.js" target/bom.json "$PROJECT_VERSION"
+mkdir -p "$RUNNER_TEMP/build"
+cp target/bom.json "$RUNNER_TEMP/build/maven-bom.json"
 ```
 
 **📊 Summarize available test reports**
@@ -283,7 +303,7 @@ bash "$CI_RUNTIME/src/transfer-checksums.sh" write "$RUNNER_TEMP/build"
 
 ## `maven-quality.yml`
 
-Restore the same POMs, targets and reactor dependencies. Analyze with Sonar Maven scanner, gate publishing branches, then scan filesystem dependencies. Maven SBOM is generated by project plugins in Build.
+Restore the same POMs, targets and reactor dependencies. Analyze with Sonar Maven scanner, gate publishing branches, then scan the transferred CycloneDX dependency SBOM. Maven SBOM is generated by project plugins in Build.
 
 | Input | Type | Required | Default |
 | --- | --- | --- | --- |
@@ -308,20 +328,21 @@ Runner: `${{ fromJSON(inputs.config).runners.quality }}`.
 | 5 | 💾 Restore Maven cache | `actions/cache/restore@v6` | Default success gating | No |
 | 6 | 📥 Download tmp-build | `actions/download-artifact@v8 · tmp-build` | Default success gating | No |
 | 7 | 🔍 Verify transfer checksums | `bash "$CI_RUNTIME/src/transfer-checksums.sh" verify "$RUNNER_TEMP/build"` | Default success gating | No |
-| 8 | 📥 Restore Maven build | `node "$CI_RUNTIME/src/metadata.js" verify "$RUNNER_TEMP/build/build-metadata.json"` | Default success gating | No |
+| 8 | 📥 Restore Maven build | `node "$CI_RUNTIME/src/metadata.js" verify "$RUNNER_TEMP/build/build-metadata.json"` (see workflow for complete script) | Default success gating | No |
 | 9 | 💾 Restore SonarCloud cache | `actions/cache/restore@v6` | Default success gating | No |
-| 10 | 🔍 Validate SonarCloud configuration | `for key in SONAR_TOKEN SONAR_ORG SONAR_HOST SONAR_PROJECT; do` | `${{ fromJSON(inputs.config).security.sonar.enabled }}` | No |
+| 10 | 🔍 Validate SonarCloud configuration | `for key in SONAR_TOKEN SONAR_ORG SONAR_HOST SONAR_PROJECT` (see workflow for complete script) | `${{ fromJSON(inputs.config).security.sonar.enabled }}` | No |
 | 11 | 🔍 SonarCloud scan | `mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" "-Dsonar.organization=$SONAR_ORG" "-Dsonar.host.url=$SONAR_HOST" "-Dsonar.projectKey=$SONAR_PROJECT" --file "$POM_FILE"` | `${{ fromJSON(inputs.config).security.sonar.enabled }}` | No |
 | 12 | 🛡️ SonarCloud quality gate | `sonarsource/sonarqube-quality-gate-action@v1.2.1` | `${{ fromJSON(inputs.config).security.sonar.enabled && fromJSON(inputs.config).security.sonar.quality_gate && inputs.publish_enabled == 'true' }}` | No |
-| 13 | 📊 SonarCloud summary | `printf '## SonarCloud\n\n- Configuration check: %s\n- Analysis: %s\n- Quality gate step: %s\n' "$CONFIG_RESULT" "$SCAN_RESULT" "$GATE_RESULT" >> "$GITHUB_STEP_SUMMARY"` | `${{ !cancelled() && fromJSON(inputs.config).security.sonar.enabled }}` | Yes |
-| 14 | 💾 Restore Trivy cache | `actions/cache/restore@v6` | `${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}` | No |
-| 15 | 🛡️ Setup Trivy | `$/ci/actions/setup-trivy` | `${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}` | No |
-| 16 | 🛡️ Scan Maven dependencies with Trivy | `node "$CI_RUNTIME/src/runtime.js" build-scan` | `${{ !cancelled() && steps.trivy_setup.outcome == 'success' }}` | No |
-| 17 | 📤 Upload release-build-quality | `actions/upload-artifact@v7 · release-build-quality` | `${{ always() }}` | No |
-| 18 | 💾 Save Maven cache | `actions/cache/save@v6` | `${{ !cancelled() && steps.maven.outcome == 'success' && steps.maven.outputs.cache-hit != 'true' }}` | No |
-| 19 | 💾 Save SonarCloud cache | `actions/cache/save@v6` | `${{ !cancelled() && steps.sonar.outcome == 'success' && steps.sonar.outputs.cache-hit != 'true' }}` | No |
-| 20 | 💾 Save Trivy cache | `actions/cache/save@v6` | `${{ !cancelled() && steps.trivy.outcome == 'success' && steps.trivy.outputs.cache-hit != 'true' }}` | No |
-| 21 | 💽 Disk diagnostics on failure | `$/ci/actions/disk` | `${{ failure() }}` | No |
+| 13 | 📊 Collect SonarCloud badge metrics | `node "$CI_RUNTIME/src/badge-sonar.js"` | `${{ !cancelled() && ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' \|\| github.ref_name == 'develop')) \|\| inputs.evidence_enabled == 'true') && steps.sonar_scan.outcome == 'success' }}` | Yes |
+| 14 | 📊 SonarCloud summary | `printf '## SonarCloud\n\n- Configuration check: %s\n- Analysis: %s\n- Quality gate step: %s\n' "$CONFIG_RESULT" "$SCAN_RESULT" "$GATE_RESULT" >> "$GITHUB_STEP_SUMMARY"` (see workflow for complete script) | `${{ !cancelled() && fromJSON(inputs.config).security.sonar.enabled }}` | Yes |
+| 15 | 💾 Restore Trivy cache | `actions/cache/restore@v6` | `${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}` | No |
+| 16 | 🛡️ Setup Trivy | `$/ci/actions/setup-trivy` | `${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}` | No |
+| 17 | 🛡️ Scan Maven dependency SBOM with Trivy | `node "$CI_RUNTIME/src/runtime.js" build-scan` | `${{ !cancelled() && steps.trivy_setup.outcome == 'success' && steps.restore_build.outcome == 'success' }}` | No |
+| 18 | 📤 Upload release-build-quality | `actions/upload-artifact@v7 · release-build-quality` | `${{ always() }}` | No |
+| 19 | 💾 Save Maven cache | `actions/cache/save@v6` | `${{ !cancelled() && steps.maven.outcome == 'success' && steps.maven.outputs.cache-hit != 'true' }}` | No |
+| 20 | 💾 Save SonarCloud cache | `actions/cache/save@v6` | `${{ !cancelled() && steps.sonar.outcome == 'success' && steps.sonar.outputs.cache-hit != 'true' }}` | No |
+| 21 | 💾 Save Trivy cache | `actions/cache/save@v6` | `${{ !cancelled() && steps.trivy.outcome == 'success' && steps.trivy.outputs.cache-hit != 'true' }}` | No |
+| 22 | 💽 Disk diagnostics on failure | `$/ci/actions/disk` | `${{ failure() }}` | No |
 
 ### Artifact and cache paths
 
@@ -394,7 +415,7 @@ if [[ "$SCAN_RESULT" == success && -f "$file" ]]; then
 fi
 ```
 
-**🛡️ Scan Maven dependencies with Trivy**
+**🛡️ Scan Maven dependency SBOM with Trivy**
 
 ```bash
 node "$CI_RUNTIME/src/runtime.js" build-scan
@@ -426,7 +447,7 @@ Runner: `${{ fromJSON(inputs.config).runners.build }}`.
 | 8 | 🔨 Build application | `npm run build` | Default success gating | No |
 | 9 | 🧪 Run unit tests | `npm run test:unit` | Default success gating | No |
 | 10 | 🧪 Run integration tests | `npm run test:integration` | Default success gating | No |
-| 11 | 📊 Summarize available test reports | `if [[ -n "${CI_RUNTIME:-}" ]] && command -v python3 >/dev/null 2>&1; then` | `${{ always() }}` | Yes |
+| 11 | 📊 Summarize available test reports | `if [[ -n "${CI_RUNTIME:-}" ]] && command -v python3 >/dev/null 2>&1` (see workflow for complete script) | `${{ always() }}` | Yes |
 | 12 | 📤 Upload npm test reports | `actions/upload-artifact@v7 · build-test-reports` | `${{ always() }}` | No |
 | 13 | 📦 Archive npm outputs | `test -d dist` | Default success gating | No |
 | 14 | 📋 Write build metadata | `node "$CI_RUNTIME/src/npm.js" metadata "$RUNNER_TEMP/build/build-metadata.json"` | Default success gating | No |
@@ -512,7 +533,7 @@ bash "$CI_RUNTIME/src/transfer-checksums.sh" write "$RUNNER_TEMP/build"
 
 ## `npm-quality.yml`
 
-Restore build outputs; reinstall dependencies without Cypress binary download; lint, run Sonar, generate SBOM and scan filesystem. The filesystem scan excludes node_modules, dist and target.
+Restore build outputs; reinstall dependencies without Cypress binary download; lint, run Sonar, generate and scan the flat CycloneDX SBOM.
 
 | Input | Type | Required | Default |
 | --- | --- | --- | --- |
@@ -534,24 +555,25 @@ Runner: `${{ fromJSON(inputs.config).runners.quality }}`.
 | 3 | ⚙️ Initialize CI runtime | `$/ci` | Default success gating | No |
 | 4 | 📥 Download tmp-build | `actions/download-artifact@v8 · tmp-build` | Default success gating | No |
 | 5 | 🔍 Verify transfer checksums | `bash "$CI_RUNTIME/src/transfer-checksums.sh" verify "$RUNNER_TEMP/build"` | Default success gating | No |
-| 6 | 📥 Restore npm build | `node "$CI_RUNTIME/src/metadata.js" verify "$RUNNER_TEMP/build/build-metadata.json"` | Default success gating | No |
+| 6 | 📥 Restore npm build | `node "$CI_RUNTIME/src/metadata.js" verify "$RUNNER_TEMP/build/build-metadata.json"` (see workflow for complete script) | Default success gating | No |
 | 7 | 🟢 Setup Node.js | `actions/setup-node@v7` | Default success gating | No |
 | 8 | 📦 Install npm dependencies | `npm ci` | Default success gating | No |
 | 9 | 🔍 Run ESLint | `npm run lint` | Default success gating | No |
-| 10 | 📊 Summarize ESLint findings | `if [[ -n "${CI_RUNTIME:-}" ]]; then node "$CI_RUNTIME/src/runtime.js" eslint-summary; fi` | `${{ always() }}` | Yes |
-| 11 | 🔍 Validate SonarCloud configuration | `for key in SONAR_TOKEN SONAR_ORG SONAR_HOST SONAR_PROJECT; do` | `${{ fromJSON(inputs.config).security.sonar.enabled }}` | No |
+| 10 | 📊 Summarize ESLint findings | `if [[ -n "${CI_RUNTIME:-}" ]]` (see workflow for complete script) | `${{ always() }}` | Yes |
+| 11 | 🔍 Validate SonarCloud configuration | `for key in SONAR_TOKEN SONAR_ORG SONAR_HOST SONAR_PROJECT` (see workflow for complete script) | `${{ fromJSON(inputs.config).security.sonar.enabled }}` | No |
 | 12 | 🔍 SonarCloud scan | `SonarSource/sonarqube-scan-action@v8.3.0` | `${{ fromJSON(inputs.config).security.sonar.enabled }}` | No |
 | 13 | 🛡️ SonarCloud quality gate | `sonarsource/sonarqube-quality-gate-action@v1.2.1` | `${{ fromJSON(inputs.config).security.sonar.enabled && fromJSON(inputs.config).security.sonar.quality_gate && inputs.publish_enabled == 'true' }}` | No |
-| 14 | 📊 SonarCloud summary | `printf '## SonarCloud\n\n- Configuration check: %s\n- Analysis: %s\n- Quality gate step: %s\n' "$CONFIG_RESULT" "$SCAN_RESULT" "$GATE_RESULT" >> "$GITHUB_STEP_SUMMARY"` | `${{ !cancelled() && fromJSON(inputs.config).security.sonar.enabled }}` | Yes |
-| 15 | 📋 Generate npm SBOM | `npm run cyclonedx` | `${{ !cancelled() && steps.npm_install.outcome == 'success' && fromJSON(inputs.config).security.sbom.build.enabled }}` | No |
-| 16 | 💾 Restore Trivy cache | `actions/cache/restore@v6` | `${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}` | No |
-| 17 | 🛡️ Setup Trivy | `$/ci/actions/setup-trivy` | `${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}` | No |
-| 18 | 🛡️ Scan npm dependencies with Trivy | `node "$CI_RUNTIME/src/runtime.js" build-scan --skip-dirs node_modules --skip-dirs dist --skip-dirs target` | `${{ !cancelled() && steps.trivy_setup.outcome == 'success' }}` | No |
-| 19 | 📤 Upload npm quality reports | `actions/upload-artifact@v7 · release-build-quality` | `${{ always() }}` | No |
-| 20 | 📊 Summarize build SBOM | `if [[ -n "${CI_RUNTIME:-}" ]]; then node "$CI_RUNTIME/src/runtime.js" sbom-summary; fi` | `${{ always() && fromJSON(inputs.config).security.sbom.build.enabled }}` | Yes |
-| 21 | 📤 Upload build SBOM | `actions/upload-artifact@v7 · release-build-sbom` | `${{ always() && fromJSON(inputs.config).security.sbom.build.enabled }}` | No |
-| 22 | 💾 Save Trivy cache | `actions/cache/save@v6` | `${{ !cancelled() && steps.trivy.outcome == 'success' && steps.trivy.outputs.cache-hit != 'true' }}` | No |
-| 23 | 💽 Disk diagnostics on failure | `$/ci/actions/disk` | `${{ failure() }}` | No |
+| 14 | 📊 Collect SonarCloud badge metrics | `node "$CI_RUNTIME/src/badge-sonar.js"` | `${{ !cancelled() && ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' \|\| github.ref_name == 'develop')) \|\| inputs.evidence_enabled == 'true') && steps.sonar_scan.outcome == 'success' }}` | Yes |
+| 15 | 📊 SonarCloud summary | `printf '## SonarCloud\n\n- Configuration check: %s\n- Analysis: %s\n- Quality gate step: %s\n' "$CONFIG_RESULT" "$SCAN_RESULT" "$GATE_RESULT" >> "$GITHUB_STEP_SUMMARY"` (see workflow for complete script) | `${{ !cancelled() && fromJSON(inputs.config).security.sonar.enabled }}` | Yes |
+| 16 | 📋 Generate npm SBOM | `rm -f target/bom.json target/bom.xml` (see workflow for complete script) | `${{ !cancelled() && steps.npm_install.outcome == 'success' && (fromJSON(inputs.config).security.sbom.build.enabled \|\| fromJSON(inputs.config).security.trivy.build.enabled) }}` | No |
+| 17 | 💾 Restore Trivy cache | `actions/cache/restore@v6` | `${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}` | No |
+| 18 | 🛡️ Setup Trivy | `$/ci/actions/setup-trivy` | `${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}` | No |
+| 19 | 🛡️ Scan npm dependency SBOM with Trivy | `node "$CI_RUNTIME/src/runtime.js" build-scan` | `${{ !cancelled() && steps.trivy_setup.outcome == 'success' && steps.npm_sbom.outcome == 'success' }}` | No |
+| 20 | 📤 Upload npm quality reports | `actions/upload-artifact@v7 · release-build-quality` | `${{ always() }}` | No |
+| 21 | 📊 Summarize build SBOM | `if [[ -n "${CI_RUNTIME:-}" ]]` (see workflow for complete script) | `${{ always() && (fromJSON(inputs.config).security.sbom.build.enabled \|\| fromJSON(inputs.config).security.trivy.build.enabled) }}` | Yes |
+| 22 | 📤 Upload build SBOM | `actions/upload-artifact@v7 · release-build-sbom` | `${{ always() && (fromJSON(inputs.config).security.sbom.build.enabled \|\| fromJSON(inputs.config).security.trivy.build.enabled) }}` | No |
+| 23 | 💾 Save Trivy cache | `actions/cache/save@v6` | `${{ !cancelled() && steps.trivy.outcome == 'success' && steps.trivy.outputs.cache-hit != 'true' }}` | No |
+| 24 | 💽 Disk diagnostics on failure | `$/ci/actions/disk` | `${{ failure() }}` | No |
 
 ### Artifact and cache paths
 
@@ -632,13 +654,14 @@ fi
 **📋 Generate npm SBOM**
 
 ```bash
+rm -f target/bom.json target/bom.xml
 npm run cyclonedx
 ```
 
-**🛡️ Scan npm dependencies with Trivy**
+**🛡️ Scan npm dependency SBOM with Trivy**
 
 ```bash
-node "$CI_RUNTIME/src/runtime.js" build-scan --skip-dirs node_modules --skip-dirs dist --skip-dirs target
+node "$CI_RUNTIME/src/runtime.js" build-scan
 ```
 
 **📊 Summarize build SBOM**
@@ -727,7 +750,7 @@ bash "$CI_RUNTIME/src/transfer-checksums.sh" write "$RUNNER_TEMP/ci-transfer"
 
 ## `docker-quality.yml`
 
-Load the exported images, verify local image identities, generate CycloneDX SBOMs and run Trivy on the final images. No rebuilding. The optional project `.trivyignore` is transferred unchanged as `trivyignore.txt` in `tmp-docker-images` and explicitly passed to Trivy.
+Load the exported images, verify local image identities, generate CycloneDX SBOMs and run Trivy on those SBOMs. No rebuilding. The optional project `.trivyignore` is transferred unchanged as `trivyignore.txt` in `tmp-docker-images` and explicitly passed to Trivy.
 
 | Input | Type | Required | Default |
 | --- | --- | --- | --- |
@@ -743,14 +766,15 @@ Runner: `${{ fromJSON(inputs.config).runners.docker_quality }}`.
 | 3 | 📥 Download tmp-docker-images | `actions/download-artifact@v8 · tmp-docker-images` | Default success gating | No |
 | 4 | 🔍 Verify transfer checksums | `bash "$CI_RUNTIME/src/transfer-checksums.sh" verify "$RUNNER_TEMP/ci-transfer/docker"` | Default success gating | No |
 | 5 | 📥 Import and verify Docker images | `node "$CI_RUNTIME/src/runtime.js" docker-import` | Default success gating | No |
-| 6 | 📦 Install Syft | `anchore/sbom-action/download-syft@v0.24.3` | `${{ fromJSON(inputs.config).security.sbom.docker.enabled }}` | No |
-| 7 | 📋 Generate Docker SBOM | `node "$CI_RUNTIME/src/runtime.js" docker-sbom` | `${{ fromJSON(inputs.config).security.sbom.docker.enabled }}` | No |
-| 8 | 💾 Restore Trivy cache | `actions/cache/restore@v6` | `${{ fromJSON(inputs.config).security.trivy.docker.enabled }}` | No |
-| 9 | 🛡️ Setup Trivy | `$/ci/actions/setup-trivy` | `${{ fromJSON(inputs.config).security.trivy.docker.enabled }}` | No |
-| 10 | 🛡️ Scan Docker images with Trivy | `node "$CI_RUNTIME/src/runtime.js" docker-scan` | `${{ fromJSON(inputs.config).security.trivy.docker.enabled }}` | No |
-| 11 | 📤 Upload release-docker-quality | `actions/upload-artifact@v7 · release-docker-quality` | `${{ always() }}` | No |
-| 12 | 💾 Save Trivy cache | `actions/cache/save@v6` | `${{ !cancelled() && steps.trivy.outcome == 'success' && steps.trivy.outputs.cache-hit != 'true' }}` | No |
-| 13 | 💽 Disk diagnostics | `$/ci/actions/disk` | `always()` | No |
+| 6 | 💾 Restore Trivy cache | `actions/cache/restore@v6` | `${{ fromJSON(inputs.config).security.trivy.docker.enabled \|\| fromJSON(inputs.config).security.sbom.docker.enabled }}` | No |
+| 7 | 🛡️ Setup Trivy | `$/ci/actions/setup-trivy` | `${{ fromJSON(inputs.config).security.trivy.docker.enabled \|\| fromJSON(inputs.config).security.sbom.docker.enabled }}` | No |
+| 8 | 📋 Generate Docker SBOM with Trivy | `node "$CI_RUNTIME/src/runtime.js" docker-sbom` | `${{ steps.trivy_setup.outcome == 'success' }}` | No |
+| 9 | 🛡️ Scan Docker SBOMs with Trivy | `node "$CI_RUNTIME/src/runtime.js" docker-scan` | `${{ !cancelled() && steps.trivy_setup.outcome == 'success' && fromJSON(inputs.config).security.trivy.docker.enabled }}` | No |
+| 10 | 📦 Install Syft | `anchore/sbom-action/download-syft@v0.24.3` | `${{ !cancelled() && steps.trivy_setup.outcome == 'success' && fromJSON(inputs.config).security.sbom.docker.enabled }}` | No |
+| 11 | 📋 Generate complementary Syft SBOM | `node "$CI_RUNTIME/src/runtime.js" docker-syft-sbom` | `${{ !cancelled() && steps.syft.outcome == 'success' }}` | No |
+| 12 | 📤 Upload release-docker-quality | `actions/upload-artifact@v7 · release-docker-quality` | `${{ always() }}` | No |
+| 13 | 💾 Save Trivy cache | `actions/cache/save@v6` | `${{ !cancelled() && steps.trivy.outcome == 'success' && steps.trivy.outputs.cache-hit != 'true' }}` | No |
+| 14 | 💽 Disk diagnostics | `$/ci/actions/disk` | `always()` | No |
 
 ### Artifact and cache paths
 
@@ -775,13 +799,19 @@ bash "$CI_RUNTIME/src/transfer-checksums.sh" verify "$RUNNER_TEMP/ci-transfer/do
 node "$CI_RUNTIME/src/runtime.js" docker-import
 ```
 
-**📋 Generate Docker SBOM**
+**📋 Generate Docker SBOM with Trivy**
 
 ```bash
 node "$CI_RUNTIME/src/runtime.js" docker-sbom
 ```
 
-**🛡️ Scan Docker images with Trivy**
+**📋 Generate complementary Syft SBOM**
+
+```bash
+node "$CI_RUNTIME/src/runtime.js" docker-syft-sbom
+```
+
+**🛡️ Scan Docker SBOMs with Trivy**
 
 ```bash
 node "$CI_RUNTIME/src/runtime.js" docker-scan
@@ -910,27 +940,30 @@ Runner: `${{ fromJSON(inputs.config).runners.publish }}`.
 | 3 | ⚙️ Initialize CI runtime | `$/ci` | Default success gating | No |
 | 4 | 📥 Download build metadata | `actions/download-artifact@v8 · build-metadata` | Default success gating | No |
 | 5 | 🔍 Verify build metadata | `node "$CI_RUNTIME/src/metadata.js" verify "$RUNNER_TEMP/ci-transfer/reports/build-metadata/build-metadata.json"` | Default success gating | No |
-| 6 | 📥 Download tmp-docker-images | `actions/download-artifact@v8 · tmp-docker-images` | `${{ inputs.docker_enabled == 'true' }}` | No |
-| 7 | 🔍 Verify Docker transfer checksums | `bash "$CI_RUNTIME/src/transfer-checksums.sh" verify "$RUNNER_TEMP/ci-transfer/docker"` | `${{ inputs.docker_enabled == 'true' }}` | No |
-| 8 | 📥 Import Docker images | `node "$CI_RUNTIME/src/runtime.js" docker-import` | `${{ inputs.docker_enabled == 'true' }}` | No |
-| 9 | 📥 Download tmp-helm-charts | `actions/download-artifact@v8 · tmp-helm-charts` | `${{ inputs.helm_enabled == 'true' }}` | No |
-| 10 | 🔍 Verify Helm transfer checksums | `bash "$CI_RUNTIME/src/transfer-checksums.sh" verify "$RUNNER_TEMP/ci-transfer/helm"` | `${{ inputs.helm_enabled == 'true' }}` | No |
-| 11 | ⚙️ Setup Helm | `azure/setup-helm@v5` | `inputs.helm_enabled == 'true'` | No |
-| 12 | 🔍 Validate registry configuration | `node "$CI_RUNTIME/src/runtime.js" registry-config` | Default success gating | No |
-| 13 | 📥 Download Docker SBOM reports | `actions/download-artifact@v8 · release-docker-quality` | `${{ steps.registry.outputs.docker == 'true' && fromJSON(inputs.config).security.sbom.docker.enabled }}` | No |
+| 6 | 📥 Download tmp-docker-images | `actions/download-artifact@v8 · tmp-docker-images` | `${{ inputs.publish_enabled == 'true' && inputs.docker_enabled == 'true' }}` | No |
+| 7 | 🔍 Verify Docker transfer checksums | `bash "$CI_RUNTIME/src/transfer-checksums.sh" verify "$RUNNER_TEMP/ci-transfer/docker"` | `${{ inputs.publish_enabled == 'true' && inputs.docker_enabled == 'true' }}` | No |
+| 8 | 📥 Import Docker images | `node "$CI_RUNTIME/src/runtime.js" docker-import` | `${{ inputs.publish_enabled == 'true' && inputs.docker_enabled == 'true' }}` | No |
+| 9 | 📥 Download tmp-helm-charts | `actions/download-artifact@v8 · tmp-helm-charts` | `${{ inputs.publish_enabled == 'true' && inputs.helm_enabled == 'true' }}` | No |
+| 10 | 🔍 Verify Helm transfer checksums | `bash "$CI_RUNTIME/src/transfer-checksums.sh" verify "$RUNNER_TEMP/ci-transfer/helm"` | `${{ inputs.publish_enabled == 'true' && inputs.helm_enabled == 'true' }}` | No |
+| 11 | ⚙️ Setup Helm | `azure/setup-helm@v5` | `inputs.publish_enabled == 'true' && inputs.helm_enabled == 'true'` | No |
+| 12 | 🔍 Validate registry configuration | `node "$CI_RUNTIME/src/runtime.js" registry-config` | `${{ inputs.publish_enabled == 'true' }}` | No |
+| 13 | 📥 Download Docker SBOM reports | `actions/download-artifact@v8 · release-docker-quality` | `${{ steps.registry.outputs.docker == 'true' && (fromJSON(inputs.config).security.sbom.docker.enabled \|\| fromJSON(inputs.config).security.trivy.docker.enabled) }}` | No |
 | 14 | 📦 Install Cosign | `sigstore/cosign-installer@v4.1.2` | `${{ steps.registry.outputs.docker == 'true' && inputs.cosign_kms_key != '' }}` | No |
-| 15 | 🔐 Configure AWS credentials | `aws-actions/configure-aws-credentials@v6.3.0` | `${{ steps.registry.outputs.docker == 'true' &#124;&#124; steps.registry.outputs.helm == 'true' }}` | No |
-| 16 | 🔐 Log in to Docker registry | `aws ecr get-login-password --region "$AWS_REGION" &#124; docker login --username AWS --password-stdin "$ECR_URL"` | `${{ steps.registry.outputs.docker == 'true' }}` | No |
+| 15 | 🔐 Configure AWS credentials | `aws-actions/configure-aws-credentials@v6.3.0` | `${{ steps.registry.outputs.docker == 'true' \|\| steps.registry.outputs.helm == 'true' }}` | No |
+| 16 | 🔐 Log in to Docker registry | `aws ecr get-login-password --region "$AWS_REGION" \| docker login --username AWS --password-stdin "$ECR_URL"` | `${{ steps.registry.outputs.docker == 'true' }}` | No |
 | 17 | 🚀 Publish Docker images | `node "$CI_RUNTIME/src/runtime.js" publish-docker` | `${{ steps.registry.outputs.docker == 'true' }}` | No |
 | 18 | 🔐 Sign published Docker digests | `node "$CI_RUNTIME/src/runtime.js" sign-docker` | `${{ steps.registry.outputs.docker == 'true' && inputs.cosign_kms_key != '' }}` | No |
-| 19 | 🔐 Log in to Helm registry | `aws ecr get-login-password --region "$AWS_REGION" &#124; helm registry login --username AWS --password-stdin "$ECR_URL"` | `${{ steps.registry.outputs.helm == 'true' }}` | No |
+| 19 | 🔐 Log in to Helm registry | `aws ecr get-login-password --region "$AWS_REGION" \| helm registry login --username AWS --password-stdin "$ECR_URL"` | `${{ steps.registry.outputs.helm == 'true' }}` | No |
 | 20 | 🚀 Publish Helm charts | `node "$CI_RUNTIME/src/runtime.js" publish-helm` | `${{ steps.registry.outputs.helm == 'true' }}` | No |
-| 21 | 📋 Generate publication provenance record | `node "$CI_RUNTIME/src/runtime.js" publication-checksums` | `${{ always() && (steps.registry.outputs.docker == 'true' &#124;&#124; steps.registry.outputs.helm == 'true') }}` | No |
-| 22 | 📤 Upload release-publication | `actions/upload-artifact@v7 · release-publication` | `${{ always() && (steps.registry.outputs.docker == 'true' &#124;&#124; steps.registry.outputs.helm == 'true') }}` | No |
-| 23 | 📥 Download release reports | `actions/download-artifact@v8 · release-*` | `${{ inputs.release_enabled == 'true' }}` | No |
-| 24 | 🚀 Create GitHub release | `node "$CI_RUNTIME/src/runtime.js" release` | `${{ inputs.release_enabled == 'true' }}` | No |
-| 25 | 📊 Publication summary | `describe() {` | `${{ always() }}` | Yes |
-| 26 | 💽 Disk diagnostics on failure | `$/ci/actions/disk` | `${{ failure() }}` | No |
+| 21 | 📋 Generate publication provenance record | `node "$CI_RUNTIME/src/runtime.js" publication-checksums` | `${{ always() && (steps.registry.outputs.docker == 'true' \|\| steps.registry.outputs.helm == 'true') }}` | No |
+| 22 | 📤 Upload release-publication | `actions/upload-artifact@v7 · release-publication` | `${{ always() && (steps.registry.outputs.docker == 'true' \|\| steps.registry.outputs.helm == 'true') }}` | No |
+| 23 | 📥 Download release reports | `actions/download-artifact@v8` | `${{ inputs.release_enabled == 'true' \|\| inputs.evidence_enabled == 'true' }}` | No |
+| 24 | 📥 Download release evidence test reports | `actions/download-artifact@v8` | `${{ inputs.evidence_enabled == 'true' }}` | Yes |
+| 25 | 📋 Generate release evidence | `python3 "$CI_RUNTIME/src/release-evidence.py"` | `${{ inputs.evidence_enabled == 'true' }}` | No |
+| 26 | 📤 Upload release evidence archive | `actions/upload-artifact@v7 · ci-evidence-${{ github.run_id }}-${{ github.run_attempt }}` | `${{ inputs.evidence_enabled == 'true' }}` | No |
+| 27 | 🚀 Create GitHub release | `node "$CI_RUNTIME/src/runtime.js" release` | `${{ inputs.release_enabled == 'true' }}` | No |
+| 28 | 📊 Publication summary | `describe() {` (see workflow for complete script) | `${{ always() }}` | Yes |
+| 29 | 💽 Disk diagnostics on failure | `$/ci/actions/disk` | `${{ failure() }}` | No |
 
 ### Artifact and cache paths
 
@@ -1092,17 +1125,17 @@ Runner: `${{ inputs.runner }}`.
 
 | # | Step | Action / command entry | Condition | Non-blocking step |
 | --- | --- | --- | --- | --- |
-| 1 | 🔍 Validate branches | `for branch in "$SOURCE_BRANCH" "$DESTINATION_BRANCH"; do` | Default success gating | No |
+| 1 | 🔍 Validate branches | `for branch in "$SOURCE_BRANCH" "$DESTINATION_BRANCH"` (see workflow for complete script) | Default success gating | No |
 | 2 | 🔐 Retrieve GitHub App token | `getsentry/action-github-app-token@v3` | Default success gating | No |
 | 3 | 📥 Checkout repository | `actions/checkout@v7` | Default success gating | No |
 | 4 | ⚙️ Initialize CI runtime | `$/ci` | Default success gating | No |
-| 5 | 📦 Install configuration dependencies | `if [[ -f "$CI_RUNTIME/package-lock.json" ]]; then` | Default success gating | No |
+| 5 | 📦 Install configuration dependencies | `if [[ -f "$CI_RUNTIME/package-lock.json" ]]` (see workflow for complete script) | Default success gating | No |
 | 6 | ⚙️ Read configuration | `node "$CI_RUNTIME/src/init.js"` | Default success gating | No |
 | 7 | ☕ Setup Java | `actions/setup-java@v6.3.0` | Default success gating | No |
 | 8 | 💾 Restore Maven cache | `actions/cache/restore@v6` | Default success gating | No |
 | 9 | 🏷️ Prepare release | `bash "$CI_RUNTIME/src/release.sh"` | Default success gating | No |
 | 10 | 🚀 Push release | `git push --atomic origin \` | `${{ !inputs.dry_run }}` | No |
-| 11 | 📊 Release summary | `if [[ "$PREPARE_RESULT" != success ]]; then` | `${{ always() }}` | Yes |
+| 11 | 📊 Release summary | `if [[ "$PREPARE_RESULT" != success ]]` (see workflow for complete script) | `${{ always() }}` | Yes |
 | 12 | 💾 Save Maven cache | `actions/cache/save@v6` | `${{ !cancelled() && steps.maven.outcome == 'success' && steps.maven.outputs.cache-hit != 'true' }}` | No |
 
 ### Artifact and cache paths
@@ -1200,13 +1233,13 @@ Runner: `${{ inputs.runner }}`.
 
 | # | Step | Action / command entry | Condition | Non-blocking step |
 | --- | --- | --- | --- | --- |
-| 1 | 🔍 Validate branches | `for branch in "$SOURCE_BRANCH" "$DESTINATION_BRANCH"; do` | Default success gating | No |
+| 1 | 🔍 Validate branches | `for branch in "$SOURCE_BRANCH" "$DESTINATION_BRANCH"` (see workflow for complete script) | Default success gating | No |
 | 2 | 🔐 Retrieve GitHub App token | `getsentry/action-github-app-token@v3` | Default success gating | No |
 | 3 | 📥 Checkout | `actions/checkout@v7` | Default success gating | No |
 | 4 | 🟢 Setup Node.js | `actions/setup-node@v7` | Default success gating | No |
 | 5 | 🏷️ Prepare release | `set -euo pipefail` | Default success gating | No |
 | 6 | 🚀 Push release | `git push --atomic origin \` | `${{ !inputs.dry_run }}` | No |
-| 7 | 📊 Release summary | `if [[ "$PREPARE_RESULT" != success ]]; then` | `${{ always() }}` | Yes |
+| 7 | 📊 Release summary | `if [[ "$PREPARE_RESULT" != success ]]` (see workflow for complete script) | `${{ always() }}` | Yes |
 
 ### Artifact and cache paths
 
@@ -1333,9 +1366,9 @@ Runner: `ubuntu-26.04`.
 | 1 | 📥 Checkout repository | `actions/checkout@v7` | Default success gating | No |
 | 2 | 📦 Install actionlint and ShellCheck | `work=$(mktemp -d)` | Default success gating | No |
 | 3 | 🔍 Validate workflows and shell scripts | `bash lint-workflows.sh` | Default success gating | No |
-| 4 | 📦 Install runtime dependencies | `if [[ -f ../ci/package-lock.json ]]; then` | Default success gating | No |
-| 5 | 📦 Install test dependencies | `if [[ -f package-lock.json ]]; then` | Default success gating | No |
-| 6 | 🔍 Validate Bash syntax | `while IFS= read -r -d '' script; do` | Default success gating | No |
+| 4 | 📦 Install runtime dependencies | `if [[ -f ../ci/package-lock.json ]]` (see workflow for complete script) | Default success gating | No |
+| 5 | 📦 Install test dependencies | `if [[ -f package-lock.json ]]` (see workflow for complete script) | Default success gating | No |
+| 6 | 🔍 Validate Bash syntax | `while IFS= read -r -d '' script` (see workflow for complete script) | Default success gating | No |
 | 7 | 🧪 Run unit and workflow validation tests | `npm test` | Default success gating | No |
 
 ### Artifact and cache paths

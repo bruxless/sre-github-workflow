@@ -57,7 +57,7 @@ describe('Integrity and publication provenance', () => {
     }));
     it('binds SBOM hashes to the actual pushed digest and signs by digest, not by tag', () => fixture(root => {
         const image = { name: 'app', namespace: 'bruxless', publish: true };
-        const config = { docker: { images: [image] }, helm: { charts: [] }, security: { sbom: { docker: { enabled: true } } } };
+        const config = { docker: { images: [image] }, helm: { charts: [] }, security: { sbom: { docker: { enabled: false } }, trivy: { docker: { enabled: true } } } };
         const sbom = '{"components":[]}';
         write(root, 'ci-transfer/docker/manifest.json', JSON.stringify({ version, images: [{ name: 'app', local_ref: `bruxless/app:${version}`, image_id: id }] }));
         write(root, 'ci-transfer/reports/build-metadata/build-metadata.json', JSON.stringify({ gitSha: 'c'.repeat(40) }));

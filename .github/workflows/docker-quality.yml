@@ -47,20 +47,9 @@ jobs:
         run: |
           node "$CI_RUNTIME/src/runtime.js" docker-import
 
-      - name: 📦 Install Syft
-        uses: anchore/sbom-action/download-syft@v0.24.3
-        if: ${{ fromJSON(inputs.config).security.sbom.docker.enabled }}
-
-      # Only publishable images receive an SBOM and vulnerability scan.
-      - name: 📋 Generate Docker SBOM
-        if: ${{ fromJSON(inputs.config).security.sbom.docker.enabled }}
-        shell: bash
-        run: |
-          node "$CI_RUNTIME/src/runtime.js" docker-sbom
-
       # Restore the vulnerability databases once for all image scans.
       - name: 💾 Restore Trivy cache
-        if: ${{ fromJSON(inputs.config).security.trivy.docker.enabled }}
+        if: ${{ fromJSON(inputs.config).security.trivy.docker.enabled || fromJSON(inputs.config).security.sbom.docker.enabled }}
         uses: actions/cache/restore@v6
         id: trivy
         with:
@@ -70,11 +59,19 @@ jobs:
             ${{ runner.os }}-trivy-docker-
             ${{ runner.os }}-trivy-
       - name: 🛡️ Setup Trivy
-        if: ${{ fromJSON(inputs.config).security.trivy.docker.enabled }}
+        id: trivy_setup
+        if: ${{ fromJSON(inputs.config).security.trivy.docker.enabled || fromJSON(inputs.config).security.sbom.docker.enabled }}
         uses: $/ci/actions/setup-trivy
-      - name: 🛡️ Compare Docker image scans with Trivy
+      - name: 📋 Generate Docker SBOM with Trivy
+        if: ${{ steps.trivy_setup.outcome == 'success' }}
+        env:
+          TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy
+          TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db:1,public.ecr.aws/aquasecurity/trivy-java-db:1
+        shell: bash
+        run: node "$CI_RUNTIME/src/runtime.js" docker-sbom
+      - name: 🛡️ Scan Docker SBOMs with Trivy
         id: security_scan
-        if: ${{ fromJSON(inputs.config).security.trivy.docker.enabled }}
+        if: ${{ !cancelled() && steps.trivy_setup.outcome == 'success' && fromJSON(inputs.config).security.trivy.docker.enabled }}
         env:
           CI_BADGE_METRICS: ${{ ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop')) || inputs.evidence_enabled == 'true') }}
           TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy
@@ -82,17 +79,17 @@ jobs:
           TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db:1,public.ecr.aws/aquasecurity/trivy-java-db:1
         shell: bash
         run: |
-          node "$CI_RUNTIME/src/runtime.js" compare-docker-scans
+          node "$CI_RUNTIME/src/runtime.js" docker-scan
 
-      - name: 📤 Upload Docker Trivy comparison details
-        if: ${{ always() && fromJSON(inputs.config).security.trivy.docker.enabled }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: docker-trivy-comparison
-          path: ${{ runner.temp }}/trivy-docker-comparison/
-          retention-days: 7
-          overwrite: true
-          if-no-files-found: ignore
+      # Retain Syft as complementary inventory, not as the scan input.
+      - name: 📦 Install Syft
+        id: syft
+        uses: anchore/sbom-action/download-syft@v0.24.3
+        if: ${{ !cancelled() && steps.trivy_setup.outcome == 'success' && fromJSON(inputs.config).security.sbom.docker.enabled }}
+      - name: 📋 Generate complementary Syft SBOM
+        if: ${{ !cancelled() && steps.syft.outcome == 'success' }}
+        shell: bash
+        run: node "$CI_RUNTIME/src/runtime.js" docker-syft-sbom
 
       # Preserve available reports even when a security check fails.
       - name: 📤 Upload release-docker-quality

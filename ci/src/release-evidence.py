@@ -147,13 +147,13 @@ def create_evidence(env):
             source = reports / artifact
             for path in files(source):
                 relative = path.relative_to(source).as_posix()
-                if artifact == 'release-docker-quality' and path.name.startswith('docker-sbom-') and path.suffix == '.json':
+                if artifact == 'release-docker-quality' and path.name.startswith(('docker-sbom-', 'docker-syft-sbom-')) and path.suffix == '.json':
                     folder = 'sbom/docker'
                 else:
                     folder = destination
                 allowed = (path.suffix == '.sarif' or
                            (artifact == 'release-build-sbom' and path.name.startswith('bom.') and path.suffix in ('.xml', '.json')) or
-                           (artifact == 'release-docker-quality' and path.name.startswith('docker-sbom-') and path.suffix == '.json') or
+                           (artifact == 'release-docker-quality' and path.name.startswith(('docker-sbom-', 'docker-syft-sbom-')) and path.suffix == '.json') or
                            (artifact == 'release-publication' and path.name in ('publication.json', 'subjects.sha256')))
                 if allowed:
                     add(f'{folder}/{relative}', path.read_bytes())

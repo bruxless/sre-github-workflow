@@ -226,7 +226,7 @@ it('does not publish registries or GitHub releases for evidence-only branches', 
 
 it('transfers the Maven SBOM before generating the existing build checksum manifest', () => {
     const build = workflows['maven-build.yml'].jobs.run.steps;
-    const validate = build.findIndex(step => step.name.includes('Transfer Maven SBOM for Trivy comparison'));
+    const validate = build.findIndex(step => step.name.includes('Validate and transfer Maven SBOM'));
     const install = build.findIndex(step => step.name.includes('Maven install'));
     const checksums = build.findIndex(step => step.name.includes('Generate transfer checksums'));
     expect(validate).toBeGreaterThan(install);
@@ -234,18 +234,23 @@ it('transfers the Maven SBOM before generating the existing build checksum manif
     expect(build[validate].run).toContain('target/bom.json "$RUNNER_TEMP/build/maven-bom.json"');
     expect(build[validate].if).toBe("${{ fromJSON(inputs.config).security.trivy.build.enabled }}");
     const quality = workflows['maven-quality.yml'].jobs.run.steps;
-    expect(quality.find(step => step.id === 'dependency_scan').run).toContain('compare-maven-scans');
-    expect(workflows['npm-quality.yml'].jobs.run.steps.find(step => step.id === 'dependency_scan').run).toContain('compare-npm-scans');
+    expect(quality.find(step => step.id === 'dependency_scan').run).toContain('build-scan');
+    expect(workflows['npm-quality.yml'].jobs.run.steps.find(step => step.id === 'dependency_scan').run).toContain('build-scan');
     expect(quality.findIndex(step => step.name.includes('Verify transfer checksums'))).toBeLessThan(quality.findIndex(step => step.id === 'dependency_scan'));
 });
 
-it('uses the temporary comparisons without changing Docker publication artifacts', () => {
+it('uses SBOM-only scans while preserving Docker publication artifacts', () => {
     const npm = workflows['npm-quality.yml'].jobs.run.steps;
-    expect(npm.find(step => step.id === 'dependency_scan').run).toContain('compare-npm-scans');
-    expect(npm.find(step => step.with?.name === 'build-trivy-comparison')).toBeDefined();
+    expect(npm.find(step => step.id === 'dependency_scan').run).toContain('build-scan');
+    expect(npm.find(step => step.id === 'dependency_scan').if).toContain("steps.npm_sbom.outcome == 'success'");
+    expect(npm.find(step => step.id === 'npm_sbom').if).toContain('security.trivy.build.enabled');
+    expect(npm.find(step => step.with?.name === 'build-trivy-comparison')).toBeUndefined();
     const docker = workflows['docker-quality.yml'].jobs.run.steps;
-    expect(docker.find(step => step.id === 'security_scan').run).toContain('compare-docker-scans');
-    expect(docker.find(step => step.with?.name === 'docker-trivy-comparison').with.path).toContain('trivy-docker-comparison/');
+    expect(docker.find(step => step.id === 'security_scan').run).toContain('docker-scan');
+    expect(docker.find(step => step.with?.name === 'docker-trivy-comparison')).toBeUndefined();
     expect(docker.find(step => step.name.includes('Generate Docker SBOM')).run).toContain('docker-sbom');
+    expect(docker.findIndex(step => step.id === 'trivy_setup')).toBeLessThan(docker.findIndex(step => step.name.includes('Generate Docker SBOM')));
+    expect(docker.findIndex(step => step.name.includes('Generate Docker SBOM'))).toBeLessThan(docker.findIndex(step => step.id === 'security_scan'));
     expect(docker.find(step => step.with?.name === 'release-docker-quality').with.path).toBe('${{ runner.temp }}/ci-reports');
+    expect(workflows['publish.yml'].jobs.run.steps.find(step => step.with?.name === 'release-docker-quality').if).toContain('security.trivy.docker.enabled');
 });

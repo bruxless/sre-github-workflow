@@ -4,7 +4,7 @@ Reusable GitHub Actions workflows for Java/Maven and JavaScript/npm projects. Sh
 
 ## Detailed documentation
 
-- [Trivy comparison experiment](docs/trivy-comparison.md): compare Maven, npm and Docker vulnerability scanning methods.
+- [SBOM vulnerability scanning](docs/sbom-scanning.md): build contracts, rollout and security policy.
 - [Release evidence bundle](docs/release-evidence.md): optional release traceability archive with checksums.
 - [Grafana Cloud CI dashboard](docs/grafana.md): optional metrics export, dashboard import and metric interpretation.
 - [Private CI badges](docs/badges.md): optional SVG badges, metrics, workflow run summary, compact Slack summary and README integration.
@@ -106,7 +106,7 @@ Family names match exactly or with a slash descendant. Tags are not publishing b
 | Helm Trivy | HIGH/CRITICAL misconfigurations, informational; default chart values only. |
 | SBOM | Builder and Docker enabled. |
 
-Scanner execution failures remain blocking. Trivy logs and GitHub job summaries identify every scanned target, its findings (severity, identifier, package, installed and fixed versions when available, and location), and its outcome. SARIF artifacts are unchanged. Blocking findings use a dedicated Trivy exit code (10); execution errors and invalid or missing reports fail the job separately. Override `security.sonar`, `security.hadolint`, `security.trivy.build`, `security.trivy.docker`, `security.trivy.helm`, `security.sbom.build`, and `security.sbom.docker` in project YAML. The Maven SBOM setting controls upload, not the Maven plugin itself. For npm it controls execution as well. Trivy is installed from a pinned release with SHA-256 verification; Hadolint explicitly invokes `/bin/hadolint`.
+Scanner execution failures remain blocking. Trivy logs and GitHub job summaries identify every scanned target, its findings (severity, identifier, package, installed and fixed versions when available, and location), and its outcome. SARIF artifacts are unchanged. Blocking findings use a dedicated Trivy exit code (10); execution errors and invalid or missing reports fail the job separately. Override `security.sonar`, `security.hadolint`, `security.trivy.build`, `security.trivy.docker`, `security.trivy.helm`, `security.sbom.build`, and `security.sbom.docker` in project YAML. Maven, npm and Docker vulnerability scans use CycloneDX SBOMs exclusively. Enabled scans require a valid SBOM and retain the scanned inventory regardless of the optional SBOM setting. Syft is retained as complementary Docker evidence when enabled; Helm misconfiguration checks are unchanged. Trivy is installed from a pinned release with SHA-256 verification; Hadolint explicitly invokes `/bin/hadolint`.
 
 ```yaml
 security:

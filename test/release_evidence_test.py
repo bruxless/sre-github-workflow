@@ -44,6 +44,7 @@ class ReleaseEvidenceTest(unittest.TestCase):
         self.report('release-build-quality/scan.sarif', '{}')
         self.report('release-build-quality/log.txt', 'secret-value')
         self.report('release-docker-quality/docker-sbom-service.json', '{}')
+        self.report('release-docker-quality/docker-syft-sbom-service.json', '{}')
         path, manifest = module.create_evidence(self.env)
         self.assertEqual(manifest['inventory']['testReports'], {'unit': 1, 'integration': 1, 'unclassified': 0})
         self.assertEqual(manifest['unreadableTestReports'], 1)
@@ -51,6 +52,7 @@ class ReleaseEvidenceTest(unittest.TestCase):
         with ZipFile(path) as archive:
             self.assertIn('security/build/scan.sarif', archive.namelist())
             self.assertIn('sbom/docker/docker-sbom-service.json', archive.namelist())
+            self.assertIn('sbom/docker/docker-syft-sbom-service.json', archive.namelist())
             for name in archive.namelist():
                 self.assertNotIn(b'secret-value', archive.read(name))
             checksums = archive.read('checksums.sha256').decode().splitlines()

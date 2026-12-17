@@ -187,8 +187,8 @@ helm:
 | `security.trivy.build.ignore_unfixed` | `false` | Exclude findings without known fixes when true. |
 | `security.trivy.build.fail_on_vulnerability` | `false` | Informational findings by default; technical failure still blocks. |
 | `security.trivy.build.timeout` | `7m` | Trivy timeout per invocation; passed to CLI. |
-| `security.sbom.docker.enabled` | `true` | Enable this scanner or SBOM operation. |
-| `security.sbom.build.enabled` | `true` | Maven: report upload; npm: execution and upload. |
+| `security.sbom.docker.enabled` | `true` | Retain complementary Syft inventory and generate Trivy SBOM even when the vulnerability scan is disabled. Active scans always generate and retain the Trivy SBOM. |
+| `security.sbom.build.enabled` | `true` | Retain builder SBOM even when the vulnerability scan is disabled; npm also generates it. Active scans always require and retain the SBOM. |
 | `docker.source` | `docker` | Template source (npm); Maven uses profiles instead. |
 | `docker.destination` | `target/docker` | Generated template directory (npm). |
 | `docker.defaults.namespace` | `bruxless` | Local image namespace; not the ECR repository prefix. |

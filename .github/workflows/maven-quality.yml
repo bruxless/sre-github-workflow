@@ -93,6 +93,7 @@ jobs:
         shell: bash
         run: bash "$CI_RUNTIME/src/transfer-checksums.sh" verify "$RUNNER_TEMP/build"
       - name: 📥 Restore Maven build
+        id: restore_build
         shell: bash
         run: |
           node "$CI_RUNTIME/src/metadata.js" verify "$RUNNER_TEMP/build/build-metadata.json"
@@ -207,9 +208,9 @@ jobs:
         if: ${{ !cancelled() && fromJSON(inputs.config).security.trivy.build.enabled }}
         id: trivy_setup
         uses: $/ci/actions/setup-trivy
-      - name: 🛡️ Compare Maven dependency scans with Trivy
+      - name: 🛡️ Scan Maven dependency SBOM with Trivy
         id: dependency_scan
-        if: ${{ !cancelled() && steps.trivy_setup.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.trivy_setup.outcome == 'success' && steps.restore_build.outcome == 'success' }}
         env:
           CI_BADGE_METRICS: ${{ ((fromJSON(inputs.config).badges.enabled && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'develop')) || inputs.evidence_enabled == 'true') }}
           TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy
@@ -217,21 +218,8 @@ jobs:
           TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db:1,public.ecr.aws/aquasecurity/trivy-java-db:1
         shell: bash
         run: |
-          node "$CI_RUNTIME/src/runtime.js" compare-maven-scans
+          node "$CI_RUNTIME/src/runtime.js" build-scan
 
-      - name: 📤 Upload Trivy comparison details
-        if: ${{ always() && fromJSON(inputs.config).security.trivy.build.enabled }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: build-trivy-comparison
-          path: |
-            ${{ runner.temp }}/ci-reports/trivy-build*.json
-            ${{ runner.temp }}/ci-reports/trivy-comparison.json
-          retention-days: 7
-          overwrite: true
-          if-no-files-found: ignore
-
-      # Keep the report for troubleshooting or release assets.
       - name: 📤 Upload release-build-quality
         uses: actions/upload-artifact@v7
         if: ${{ always() }}

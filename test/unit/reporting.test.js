@@ -64,7 +64,7 @@ describe('Readable CI diagnostics', () => {
         mkdirSync(join(root, 'ci-reports/publication'), { recursive: true });
         writeFileSync(join(root, 'ci-reports/publication/publication.json'), JSON.stringify({ images: [], charts: [] }));
         writeFileSync(join(root, 'docker'), `#!/bin/bash\nif [[ "$1" == image ]]; then echo sha256:example; fi\nif [[ "$1" == push && "$2" == */second:* ]]; then exit 1; fi\nif [[ "$1" == push ]]; then echo 'digest: sha256:${'a'.repeat(64)} size: 123'; fi\n`, { mode: 0o755 });
-        const env = { ...process.env, PATH: `${root}:${process.env.PATH}`, RUNNER_TEMP: root, PROJECT_VERSION: '1.0.0', ECR_URL: 'example.com', GITHUB_STEP_SUMMARY: join(root, 'summary.md'), CI_CONFIG: JSON.stringify({ docker: { images }, security: { sbom: { docker: { enabled: false } } } }) };
+        const env = { ...process.env, PATH: `${root}:${process.env.PATH}`, RUNNER_TEMP: root, PROJECT_VERSION: '1.0.0', ECR_URL: 'example.com', GITHUB_STEP_SUMMARY: join(root, 'summary.md'), CI_CONFIG: JSON.stringify({ docker: { images }, security: { sbom: { docker: { enabled: false } }, trivy: { docker: { enabled: false } } } }) };
         const result = spawnSync(process.execPath, [runtime, 'publish-docker'], { cwd: root, env, encoding: 'utf8' });
         const report = readFileSync(join(root, 'summary.md'), 'utf8');
         expect(result.status).toBe(1);

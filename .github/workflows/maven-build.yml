@@ -88,8 +88,8 @@ jobs:
           touch "$RUNNER_TEMP/reactor-start"
 
       - name: 🧹 Remove stale Maven SBOM
-        if: ${{ fromJSON(inputs.config).security.trivy.build.enabled }}
-        run: rm -f target/bom.json
+        if: ${{ fromJSON(inputs.config).security.trivy.build.enabled || fromJSON(inputs.config).security.sbom.build.enabled }}
+        run: rm -f target/bom.json target/bom.xml
 
       # Preserve the existing Maven lifecycle until the project POMs have been reviewed.
       - name: 🔨 Maven compile
@@ -141,17 +141,16 @@ jobs:
         run: |
           mvn -B install -Pci -DskipTests "-Dfull.build.number=$BUILD_NUMBER" --file "$POM_FILE"
 
-      - name: 📦 Transfer Maven SBOM for Trivy comparison
+      - name: 🔍 Validate and transfer Maven SBOM
         if: ${{ fromJSON(inputs.config).security.trivy.build.enabled }}
+        env:
+          PROJECT_VERSION: ${{ steps.version.outputs.project_version }}
         shell: bash
         run: |
           rm -f "$RUNNER_TEMP/build/maven-bom.json"
-          if [[ -f target/bom.json ]]; then
-            mkdir -p "$RUNNER_TEMP/build"
-            cp target/bom.json "$RUNNER_TEMP/build/maven-bom.json"
-          else
-            echo '::warning::SBOM unavailable; both filesystem scans will still run'
-          fi
+          node "$CI_RUNTIME/src/maven-sbom.js" target/bom.json "$PROJECT_VERSION"
+          mkdir -p "$RUNNER_TEMP/build"
+          cp target/bom.json "$RUNNER_TEMP/build/maven-bom.json"
 
       # Keep diagnostic reports even when the build fails.
       - name: 📊 Merge badge test metrics
@@ -197,13 +196,13 @@ jobs:
           overwrite: true
           if-no-files-found: ignore
       - name: 📊 Summarize build SBOM
-        if: ${{ always() && fromJSON(inputs.config).security.sbom.build.enabled }}
+        if: ${{ always() && (fromJSON(inputs.config).security.sbom.build.enabled || fromJSON(inputs.config).security.trivy.build.enabled) }}
         continue-on-error: true
         run: |
           if [[ -n "${CI_RUNTIME:-}" ]]; then node "$CI_RUNTIME/src/runtime.js" sbom-summary; fi
       - name: 📤 Upload release-build-sbom
         uses: actions/upload-artifact@v7
-        if: ${{ always() && fromJSON(inputs.config).security.sbom.build.enabled }}
+        if: ${{ always() && (fromJSON(inputs.config).security.sbom.build.enabled || fromJSON(inputs.config).security.trivy.build.enabled) }}
         with:
           name: release-build-sbom
           path: target/bom.*

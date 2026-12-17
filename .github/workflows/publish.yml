@@ -126,7 +126,7 @@ jobs:
         run: node "$CI_RUNTIME/src/runtime.js" registry-config
 
       - name: 📥 Download Docker SBOM reports
-        if: ${{ steps.registry.outputs.docker == 'true' && fromJSON(inputs.config).security.sbom.docker.enabled }}
+        if: ${{ steps.registry.outputs.docker == 'true' && (fromJSON(inputs.config).security.sbom.docker.enabled || fromJSON(inputs.config).security.trivy.docker.enabled) }}
         uses: actions/download-artifact@v8
         with:
           name: release-docker-quality

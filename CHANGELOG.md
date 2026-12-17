@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Temporary v2-trivy experiment: compare Maven, npm and Docker dependency scans without new configuration options.
+- Replace experimental Maven, npm and Docker comparisons with mandatory SBOM-based vulnerability scans when enabled. Preserve SARIF names, scan policies and metrics; bind the scanned Docker SBOM to publication and retain Syft as complementary inventory.
 
 - Make release evidence branch selection configurable (exact names; defaults to main); allow artifact-only evidence on successful non-release builds without changing publication rules.
 
