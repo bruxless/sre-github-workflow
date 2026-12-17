@@ -4,6 +4,6 @@
   "type": "module",
   "dependencies": {
     "yaml": "2.8.2",
-    "ajv": "8.17.1"
+    "ajv": "8.18.0"
   }
 }
