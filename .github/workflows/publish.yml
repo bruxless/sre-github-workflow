@@ -154,7 +154,7 @@ jobs:
           path: ${{ runner.temp }}/docker-quality
       - name: 📦 Install Cosign
         if: ${{ steps.registry.outputs.docker == 'true' && inputs.cosign_kms_key != '' }}
-        uses: sigstore/cosign-installer@v4.1.2
+        uses: sigstore/cosign-installer@v4.1.4
         with:
           cosign-release: 'v3.1.4'
 
